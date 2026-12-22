@@ -304,6 +304,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private Vec3 hitPos = Vec3.ZERO;
     private @Nullable Entity hitPreviousOwner;
     private boolean hitWasTracking;
+    /// Whether that hit could reflect it into a cosmic disc: a rainbow disc whose halo still holds (a broken one has
+    /// no halo to reflect; a flick on it only starts a new curve).
+    private boolean hitCanReflect;
     /// The flick target it curves toward, the closest it has come, and ticks spent tracking.
     private @Nullable Entity trackTarget;
     private double trackClosest;
@@ -449,10 +452,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         boolean flick = this.flickSeen || this.hitLook.dot(endLook) <= FLICK_COS;
         if (flick) {
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
-            this.setTheme(this.hitWasTracking ? THEME_COSMIC : THEME_RAINBOW);
+            this.setTheme(this.hitCanReflect ? THEME_COSMIC : THEME_RAINBOW);
             this.chain.clear();
             Entity target;
-            if (this.hitWasTracking) {
+            if (this.hitCanReflect) {
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
                 // ends up facing them
                 this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
@@ -466,9 +469,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.redirectedByPlayer();
                 target = this.flickTarget(player, endLook);
             }
-            if (this.hitWasTracking) this.cosmicStrike();
+            if (this.hitCanReflect) this.cosmicStrike();
             else this.rainbowStrike();
-            if (this.hitWasTracking) {
+            if (this.hitCanReflect) {
                 // Deflecting a special disc: it turns cosmic, and everyone who sees it gets a little screen shake
                 this.getEntityData().set(COSMIC, true);
                 this.getEntityData().set(FLICKER, player.getId());
@@ -1058,6 +1061,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.hitPos = this.position().add(0.0, RENDER_HEIGHT, 0.0);
                 this.hitPreviousOwner = previousOwner;
                 this.hitWasTracking = wasTracking;
+                this.hitCanReflect = wasTracking && !this.isUnstable();
             }
             else if (wasTracking && deflector instanceof Projectile) {
                 // Knocked by a projectile while tracking a flick target: back to its owner, passing through everything
@@ -1697,7 +1701,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     protected void onHitEntity(EntityHitResult entityHitResult) {
         Entity entity = entityHitResult.getEntity();
         boolean cosmic = this.isCosmic();
-        boolean special = this.isTracking() || this.theme == THEME_RAINBOW;
+        // Curving (the tech) chains on to the next; any rainbow disc hits harder
+        boolean special = this.isTracking();
+        boolean rainbow = special || this.theme == THEME_RAINBOW;
         this.endTracking(false);
         if (this.returning()) {
             this.returnHit(entity);
@@ -1728,7 +1734,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Cosmic: hits harder, and through a raised shield, knocking it down (at a fifth of the damage)
             f *= COSMIC_DAMAGE;
             if (entity instanceof LivingEntity living && Compat.breakShield(living)) f *= COSMIC_SHIELD_DAMAGE;
-        } else if (special) {
+        } else if (rainbow) {
             f *= SPECIAL_DAMAGE;
         }
 
