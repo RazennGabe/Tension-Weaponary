@@ -512,7 +512,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private boolean skipOnWater() {
         Vec3 velocity = this.getDeltaMovement();
         double horizontal = velocity.horizontalDistance();
-        if (velocity.y >= 0.0 || horizontal < 0.2 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
+        if (velocity.y >= 0.0 || horizontal < 1.0E-4 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
+        // The flatter it comes in, the slower it can be and still skip
+        double steepness = Math.min(1.0, -velocity.y / (horizontal * SKIP_MAX_SLOPE));
+        if (horizontal < SKIP_MIN_SPEED_FLAT + (SKIP_MIN_SPEED_STEEP - SKIP_MIN_SPEED_FLAT) * steepness) return false;
         BlockPos pos = this.blockPosition();
         net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
         if (!fluid.is(net.minecraft.tags.FluidTags.WATER)) {
@@ -526,7 +529,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setPos(this.getX(), surface + SURFACE_GAP, this.getZ());
         // The flatter it comes in, the flatter it leaves: a shallow skim bounces up only a little, a steep one almost
         // as steeply as it came
-        double steepness = Math.min(1.0, -velocity.y / (horizontal * SKIP_MAX_SLOPE));
         double rebound = SKIP_FLAT_REBOUND + (1.0 - SKIP_FLAT_REBOUND) * steepness;
         this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT * rebound, velocity.z * SKIP_FRICTION);
         this.markMoved();
@@ -680,7 +682,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Share of its vertical speed a skip off water gives back at the flattest angle (all of it at the steepest).
     private static final double SKIP_FLAT_REBOUND = 0.3;
     /// Horizontal speed kept by each skip off water.
-    private static final double SKIP_FRICTION = 0.95;
+    private static final double SKIP_FRICTION = 0.98;
+    /// Slowest horizontal speed (blocks per tick) that still skips: coming in flat, and at the steepest angle.
+    private static final double SKIP_MIN_SPEED_FLAT = 0.1;
+    private static final double SKIP_MIN_SPEED_STEEP = 0.35;
 
     public class EntityDist implements Comparator<EntityDist>{
 
