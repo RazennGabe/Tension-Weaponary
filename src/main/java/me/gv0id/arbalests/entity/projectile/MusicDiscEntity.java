@@ -638,9 +638,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
         this.sendShockwave(ModParticles.COSMIC_STRIKE, d, at.add(ahead), 0.0F, 0xFFFFFF);
         this.sendShockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, at, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
-        if (this.level() instanceof ServerLevel server) {
-            Compat.sendFar(server, ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
-        }
     }
 
     /// A flick's target: the living thing nearest the line the player ends up looking along, within FLICK_CONE of it
@@ -691,6 +688,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Curving onto the flick target, faster every tick, until it hits or misses (starts getting further away).
     private void tickTracking() {
+        if (this.sharpTurnCooldown > 0) this.sharpTurnCooldown--;
         if (this.isTracking() && this.BOOMERANG && (this.dealtDamage < 1 || this.countDown < 1)) {
             // Heading home already: a curve would fight the way back
             this.stopTracking();
@@ -735,10 +733,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? way : velocity.normalize();
-        // A cosmic disc closing in on a mob turns much sharper
-        double turn = this.isCosmic() && distance < COSMIC_SHARP_RANGE ? COSMIC_SHARP_TURN : TRACK_TURN;
+        // A cosmic disc closing in on a mob cuts sharply onto it, with a cosmic strike left behind it; then it can't
+        // again for a while
+        boolean sharp = this.isCosmic() && distance < COSMIC_SHARP_RANGE && this.sharpTurnCooldown <= 0
+                && heading.dot(way) < COSMIC_SHARP_NEEDED_COS;
+        double turn = sharp ? COSMIC_SHARP_TURN : TRACK_TURN;
         Vec3 turned = heading.scale(1.0 - turn).add(way.scale(turn));
         if (turned.lengthSqr() < 1.0E-6) turned = to;
+        if (sharp) {
+            this.sharpTurnCooldown = COSMIC_SHARP_COOLDOWN;
+            Vec3 now = turned.normalize();
+            this.sendShockwave(ModParticles.COSMIC_STRIKE, now,
+                    this.position().add(0.0, RENDER_HEIGHT, 0.0).subtract(now.scale(COSMIC_SHARP_STRIKE_BEHIND)), 0.0F, 0xFFFFFF);
+            this.cueShake();
+        }
         this.setDeltaMovement(turned.normalize().scale(speed));
         this.markMoved();
     }
@@ -870,7 +878,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double TRACK_TURN = 0.3;
     /// Within this of its target (blocks) a cosmic disc turns this much of the way each tick.
     private static final double COSMIC_SHARP_RANGE = 8.0;
-    private static final double COSMIC_SHARP_TURN = 0.7;
+    private static final double COSMIC_SHARP_TURN = 0.85;
+    /// A sharp turn is only taken when the target is off its heading by more than this (cosine; about 25 degrees),
+    /// then not again for COSMIC_SHARP_COOLDOWN ticks; its strike is left this far behind the disc.
+    private static final double COSMIC_SHARP_NEEDED_COS = 0.9;
+    private static final int COSMIC_SHARP_COOLDOWN = 20;
+    private static final double COSMIC_SHARP_STRIKE_BEHIND = 0.6;
+    private int sharpTurnCooldown;
 
     /// A cosmic disc never goes after players.
     private boolean skipsPlayer(Entity entity) {
@@ -1561,7 +1575,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.cueShake();
             if (type == ModParticles.DISC_BOOM) {
                 this.sendShockwave(ModParticles.COSMIC_STRIKE, facing, at, size, 0xFFFFFF);
-                if (this.level() instanceof ServerLevel server) Compat.sendFar(server, ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
             } else {
                 this.sendShockwave(ModParticles.COSMIC_RING, facing, at, ringSize,
                         java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
