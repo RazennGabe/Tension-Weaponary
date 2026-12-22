@@ -390,13 +390,38 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private static final double EGG_NUDGE = 0.3;
 
-    /// A tick after a player hit it: a flick if the player turned far from where they hit it, else a plain redirect.
+    /// Each tick after a player hit it, for up to FLICK_WINDOW ticks: watches where they look. Once they've turned far
+    /// enough (a flick) and stopped turning, or the window is up, the hit is settled.
+    private void watchHit() {
+        Player player = this.pendingHitter;
+        if (player == null) {
+            this.pendingHitTicks = 0;
+            return;
+        }
+        Vec3 look = player.getLookAngle();
+        if (this.hitLook.dot(look) <= FLICK_COS) this.flickSeen = true;
+        boolean settled = this.flickSeen && this.lastLook.dot(look) >= FLICK_SETTLED_COS;
+        this.lastLook = look;
+        if (--this.pendingHitTicks == 0 || settled) {
+            this.pendingHitTicks = 0;
+            this.settleHit();
+        }
+    }
+
+    /// Whether the player has turned far enough since the hit, and where they looked last tick.
+    private boolean flickSeen;
+    private Vec3 lastLook = Vec3.ZERO;
+    /// The look counts as stopped when it moves less than this (cosine; about 4 degrees) in a tick.
+    private static final double FLICK_SETTLED_COS = 0.9975;
+
+    /// Settles a player's hit: a flick if they turned far from where they hit it, else a plain redirect.
     private void settleHit() {
         Player player = this.pendingHitter;
         this.pendingHitter = null;
         if (player == null) return;
         Vec3 endLook = player.getLookAngle();
-        boolean flick = this.hitLook.dot(endLook) <= FLICK_COS;
+        this.hitEye = player.getEyePosition();
+        boolean flick = this.flickSeen || this.hitLook.dot(endLook) <= FLICK_COS;
         if (flick) {
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
             this.setTheme(this.hitWasTracking ? THEME_COSMIC : THEME_RAINBOW);
@@ -453,25 +478,40 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.strike(instabilityColour(this.instabilityFraction()));
     }
 
+    /// Where the player's hit effects go: where the disc was hit, moved on along its way until at least
+    /// HIT_EFFECT_CLEARANCE from the hitter's eyes, so they aren't drawn right in their face.
+    private Vec3 effectPos(Vec3 way) {
+        Vec3 at = this.hitPos;
+        if (way.lengthSqr() < 1.0E-6) return at;
+        Vec3 step = way.normalize().scale(0.1);
+        for (int i = 0; i < 40 && at.distanceTo(this.hitEye) < HIT_EFFECT_CLEARANCE; i++) at = at.add(step);
+        return at;
+    }
+
+    private Vec3 hitEye = Vec3.ZERO;
+    private static final double HIT_EFFECT_CLEARANCE = 1.6;
+
     /// The strike animation and its sonic boom ring where the player hit it, facing its way now.
     private void strike(int colour) {
         Vec3 d = this.getDeltaMovement();
+        Vec3 at = this.effectPos(d);
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-        this.shockwave(ModParticles.DISC_BOOM, d, this.hitPos.add(ahead), 0.0F, colour);
-        this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 0.0F, colour);
+        this.shockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
+        this.shockwave(ModParticles.DISC_STRIKE_RING, d, at, 0.0F, colour);
     }
 
     /// A flick's strike: the strike in a random hue, with rings running on through the rainbow from it.
     private void rainbowStrike() {
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
+        Vec3 at = this.effectPos(d);
         int colour = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-        this.sendShockwave(ModParticles.DISC_BOOM, d, this.hitPos.add(ahead), 0.0F, colour);
-        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, this.hitPos, RAINBOW_RING_SIZE, colour);
+        this.sendShockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
+        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE, colour);
         // A second, smaller one a tick later, half way round the rainbow
         this.echoTicks = 1;
-        this.echoAt = this.hitPos;
+        this.echoAt = at;
         this.echoFacing = d;
         this.echoHue = hue + 0.5F;
     }
@@ -495,11 +535,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void cosmicStrike() {
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
+        Vec3 at = this.effectPos(d);
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-        this.sendShockwave(ModParticles.COSMIC_STRIKE, d, this.hitPos.add(ahead), 0.0F, 0xFFFFFF);
-        this.sendShockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, this.hitPos, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
+        this.sendShockwave(ModParticles.COSMIC_STRIKE, d, at.add(ahead), 0.0F, 0xFFFFFF);
+        this.sendShockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, at, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
         if (this.level() instanceof ServerLevel server) {
-            server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, this.hitPos.x, this.hitPos.y, this.hitPos.z, 0, 0.0, 0.0, 0.0, 1.0);
+            server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
         }
     }
 
@@ -582,7 +623,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float COSMIC_SHIELD_DAMAGE = 0.2F;
 
     /// Ticks the game waits to see where a player ends up looking after hitting the disc.
-    private static final int FLICK_WINDOW = 1;
+    private static final int FLICK_WINDOW = 3;
     /// A flick: the player ends up looking at least this far (cosine; about 50 degrees) from where they hit it.
     private static final double FLICK_COS = 0.64;
     /// A flick's target: up to this far from the player, within this cone (cosine; about 20 degrees) of their look.
@@ -666,7 +707,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.movedAt = this.level().getGameTime();
         if (!this.level().isClientSide()) {
             this.tickEcho();
-            if (this.pendingHitTicks > 0 && --this.pendingHitTicks == 0) this.settleHit();
+            if (this.pendingHitTicks > 0) this.watchHit();
             this.tickTracking();
         }
         if (this.getStack() == null || this.getStack().getItem() == Items.AIR) {
@@ -931,6 +972,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.pendingHitTicks = FLICK_WINDOW;
                 this.pendingHitter = player;
                 this.hitLook = player.getLookAngle();
+                this.lastLook = this.hitLook;
+                this.flickSeen = false;
                 this.hitPos = this.position().add(0.0, RENDER_HEIGHT, 0.0);
                 this.hitPreviousOwner = previousOwner;
                 this.hitWasTracking = wasTracking;
