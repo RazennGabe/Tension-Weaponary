@@ -472,7 +472,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// On the way back it bounces off blocks for this long, then passes through them.
     private static final int RETURN_SOLID_TICKS = 20;
     /// How hard it bounces off blocks on the way back.
-    private static final double RETURN_BOUNCE = 0.3;
+    private static final double RETURN_BOUNCE = 1.0;
 
     private int flightTicks;
     /// Entities already hit on the way back, so each is hit once.
