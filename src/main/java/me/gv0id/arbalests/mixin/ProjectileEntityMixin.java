@@ -27,6 +27,15 @@ public class ProjectileEntityMixin {
     *///?} else {
     boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){
     //?}
+        // A cosmic disc pays other projectiles no mind (they go on to meet it as anything else); an egg turns it a
+        // little, and an end crystal goes off in a cosmic boom
+        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity cosmic && cosmic.isCosmic()) {
+            if (!cosmic.level().isClientSide()) {
+                if ((Object) this instanceof me.gv0id.arbalests.entity.projectile.EndCrystalProjectileEntity crystal) cosmic.crystalBoom(crystal);
+                else if ((Object) this instanceof net.minecraft.world.entity.projectile.ThrownEgg egg) cosmic.eggNudge(egg.getDeltaMovement());
+            }
+            return false;
+        }
         // A broken disc can't be redirected
         if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity hit && (hit.isUnstable() || hit.isGhost())) return false;
         // The projectile that was hit counts as the deflector (vanilla passes the hit entity)

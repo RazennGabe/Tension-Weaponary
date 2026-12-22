@@ -110,6 +110,20 @@ public final class CosmicParticles {
         return baked.contents().name().equals(bakedName) ? baked : original;
     }
 
+    /// The middle of one of the mod's particle sprites, as atlas UVs.
+    public static float[] spriteCentre(String name) {
+        var id = Arbalests.identifierOf(name);
+        //? if >=1.21.9 {
+        /*TextureAtlasSprite sprite = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(id);
+        *///?} else {
+        if (!(Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES) instanceof TextureAtlas atlas)) {
+            return new float[] {0.0F, 0.0F};
+        }
+        TextureAtlasSprite sprite = atlas.getSprite(id);
+        //?}
+        return new float[] {(sprite.getU0() + sprite.getU1()) / 2.0F, (sprite.getV0() + sprite.getV1()) / 2.0F};
+    }
+
     public static Mode mode() {
         if (mode == null) {
             mode = readMode();

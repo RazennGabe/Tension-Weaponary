@@ -118,6 +118,8 @@ public class CustomEnderPearlEntity extends ThrownEnderpearl{
             Vec3 shooterVel = entity.getDeltaMovement();
             Vec3 explosionPos = Vec3.ZERO;
             if (swap != null){
+                // A flicked disc swapped away loses its target
+                if (swap instanceof MusicDiscEntity disc) disc.loseTarget();
                 shooterVel = swap.getDeltaMovement();
                 shooterPos = swap.position();
 

@@ -135,6 +135,7 @@ stonecutter parameters {
                 move("net.minecraft.world.entity.projectile.AbstractHurtingProjectile", "net.minecraft.world.entity.projectile.hurtingprojectile.AbstractHurtingProjectile")
                 move("net.minecraft.world.entity.projectile.Fireball", "net.minecraft.world.entity.projectile.hurtingprojectile.Fireball")
                 move("net.minecraft.world.entity.projectile.Snowball", "net.minecraft.world.entity.projectile.throwableitemprojectile.Snowball")
+                move("net.minecraft.world.entity.projectile.ThrownEgg", "net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEgg")
                 move("net.minecraft.world.entity.projectile.ThrowableItemProjectile", "net.minecraft.world.entity.projectile.throwableitemprojectile.ThrowableItemProjectile")
                 move("net.minecraft.world.entity.projectile.ThrownEnderpearl", "net.minecraft.world.entity.projectile.throwableitemprojectile.ThrownEnderpearl")
                 move("net.minecraft.world.entity.projectile.windcharge.", "net.minecraft.world.entity.projectile.hurtingprojectile.windcharge.")

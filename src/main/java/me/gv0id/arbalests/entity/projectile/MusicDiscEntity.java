@@ -88,8 +88,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The player who last flicked the disc (entity id), and a count of flicks: their screen shakes a little.
     private static final EntityDataAccessor<Integer> FLICKER = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FLICK_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
-    /// Cosmic: flicked, and tracking its target. It goes silent, trails the end's starfield instead of its colour,
-    /// hits harder and breaks through shields.
+    /// Cosmic: a special (flicked, tracking) disc flicked again. Until it hits or misses it goes silent, trails the
+    /// end's starfield instead of its colour, hits twice as hard, breaks through shields, sets off end crystals in a
+    /// cosmic boom, and brushes other projectiles off.
     private static final EntityDataAccessor<Boolean> COSMIC = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.Consumer<MusicDiscEntity> FLICK_SHAKE = disc -> {};
@@ -323,6 +324,52 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return this.getEntityData().get(COSMIC);
     }
 
+    /// Loses its flick target (and so stops being special or cosmic), e.g. when an ender pearl swaps it away.
+    public void loseTarget() {
+        this.stopTracking();
+    }
+
+    public static boolean isCrystal(Entity entity) {
+        return entity instanceof net.minecraft.world.entity.boss.enderdragon.EndCrystal || entity instanceof EndCrystalProjectileEntity;
+    }
+
+    /// Projectiles a cosmic disc pays no mind to: they meet it as they would anything else.
+    public static boolean brushedOff(Entity entity) {
+        return (entity instanceof AbstractArrow && !(entity instanceof MusicDiscEntity))
+                || entity instanceof net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge
+                || entity instanceof net.minecraft.world.entity.projectile.Fireball
+                || entity instanceof net.minecraft.world.entity.projectile.Snowball
+                || entity instanceof net.minecraft.world.entity.projectile.ThrownEgg;
+    }
+
+    /// A cosmic disc meeting an end crystal: a cosmic boom that takes both.
+    public void crystalBoom(Entity crystal) {
+        Entity owner = this.getOwner();
+        if (crystal instanceof EndCrystalProjectileEntity projectile) {
+            projectile.cosmicExplosion(this.damageSources().explosion(this, owner), owner == null ? this : owner);
+        } else {
+            crystal.discard();
+            Compat.explode(this.level(), this, this.damageSources().explosion(this, owner), null,
+                    crystal.getX(), crystal.getY(), crystal.getZ(), 6.0F, false, Level.ExplosionInteraction.BLOCK,
+                    ModParticles.COSMIC_BOOM_EMITTER, ModParticles.COSMIC_BOOM_EMITTER,
+                    net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.DRAGON_FIREBALL_EXPLODE));
+            this.level().playSound(null, crystal.getX(), crystal.getY(), crystal.getZ(), net.minecraft.sounds.SoundEvents.TOTEM_USE,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 5.5F, 1.0F);
+        }
+        this.discard();
+    }
+
+    /// An egg breaking on a cosmic disc turns it a little its way.
+    public void eggNudge(Vec3 eggMotion) {
+        Vec3 v = this.getDeltaMovement();
+        double speed = v.length();
+        if (speed < 1.0E-4 || eggMotion.lengthSqr() < 1.0E-8) return;
+        this.setDeltaMovement(v.scale(1.0 / speed).add(eggMotion.normalize().scale(EGG_NUDGE)).normalize().scale(speed));
+        this.markMoved();
+    }
+
+    private static final double EGG_NUDGE = 0.3;
+
     /// A tick after a player hit it: a flick if the player turned far from where they hit it, else a plain redirect.
     private void settleHit() {
         Player player = this.pendingHitter;
@@ -336,7 +383,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
                 // ends up facing them
                 this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
-                this.breakHalo();
+                this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
+                this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
                 Entity back = this.hitPreviousOwner;
                 boolean facingOwner = back != null && back.isAlive() && back != player
                         && back.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize().dot(endLook) >= OWNER_FAVOUR_COS;
@@ -346,12 +394,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 target = this.flickTarget(player, endLook);
             }
             this.rainbowStrike();
-            this.getEntityData().set(FLICKER, player.getId());
-            this.getEntityData().set(FLICK_CUES, this.getEntityData().get(FLICK_CUES) + 1);
+            if (this.hitWasTracking) {
+                // Deflecting a special disc: it turns cosmic, and everyone who sees it gets a little screen shake
+                this.getEntityData().set(COSMIC, true);
+                this.getEntityData().set(FLICKER, player.getId());
+                this.getEntityData().set(FLICK_CUES, this.getEntityData().get(FLICK_CUES) + 1);
+            }
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK, 1.0F, 0.95F + this.random.nextFloat() * 0.1F);
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK_CHIME, 0.8F, 1.2F + this.random.nextFloat() * 0.2F);
             if (target != null) {
-                this.getEntityData().set(COSMIC, true);
                 this.trackTarget = target;
                 this.trackClosest = Double.MAX_VALUE;
                 this.trackTicks = 0;
@@ -451,8 +502,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.stopTracking();
     }
 
-    /// A cosmic disc's damage (times), and the share of it that gets through a shield.
-    private static final float COSMIC_DAMAGE = 1.5F;
+    /// A special (flicked) disc's damage and a cosmic one's (times), and the share of a cosmic hit that gets through
+    /// a shield.
+    private static final float SPECIAL_DAMAGE = 1.5F;
+    private static final float COSMIC_DAMAGE = 2.0F;
     private static final float COSMIC_SHIELD_DAMAGE = 0.2F;
 
     /// Ticks the game waits to see where a player ends up looking after hitting the disc.
@@ -820,6 +873,19 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// that was hit (at speed 1, whatever it had) and treat it as a mob hit for the other (which nearly stops it).
     @Override
     protected void onHit(HitResult hitResult) {
+        if (this.isCosmic() && hitResult instanceof EntityHitResult cosmicHit) {
+            Entity hit = cosmicHit.getEntity();
+            if (isCrystal(hit)) {
+                if (!this.level().isClientSide()) this.crystalBoom(hit);
+                return;
+            }
+            if (brushedOff(hit)) {
+                // The other projectile meets it as it would anything: arrows glance off, charges and fireballs go
+                // off, snowballs and eggs break (an egg nudging it a little)
+                if (!this.level().isClientSide()) ((me.gv0id.arbalests.mixin.ProjectileInvoker) hit).arbalests$onHit(new EntityHitResult(this));
+                return;
+            }
+        }
         if (hitResult instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof MusicDiscEntity other) {
             if (!this.level().isClientSide() && !this.isTracking() && !other.isTracking()) this.collideWith(other);
             return;
@@ -1378,6 +1444,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     protected void onHitEntity(EntityHitResult entityHitResult) {
         Entity entity = entityHitResult.getEntity();
         boolean cosmic = this.isCosmic();
+        boolean special = this.isTracking();
         this.stopTracking();
         if (this.returning()) {
             this.returnHit(entity);
@@ -1386,7 +1453,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (entity.equals(lastAffected))
             return;
         // Broken: it knocks a raised shield out of its holder's hands, and stops there
-        if (this.isUnstable() && entity instanceof LivingEntity living && Compat.breakShield(living)) {
+        if (!cosmic && this.isUnstable() && entity instanceof LivingEntity living && Compat.breakShield(living)) {
             this.lastAffected = entity;
             this.setDeltaMovement(Vec3.ZERO);
             this.deflectSound();
@@ -1407,6 +1474,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Cosmic: hits harder, and through a raised shield, knocking it down (at a fifth of the damage)
             f *= COSMIC_DAMAGE;
             if (entity instanceof LivingEntity living && Compat.breakShield(living)) f *= COSMIC_SHIELD_DAMAGE;
+        } else if (special) {
+            f *= SPECIAL_DAMAGE;
         }
 
         this.dealtDamage--;

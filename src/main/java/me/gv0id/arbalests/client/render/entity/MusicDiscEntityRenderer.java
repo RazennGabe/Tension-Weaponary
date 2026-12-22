@@ -72,10 +72,15 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         if (musicDiscEntityState.cosmicTrail.size() > 1) {
             java.util.List<Vec3> trail = musicDiscEntityState.cosmicTrail;
             Vec3 cameraAt = ClientCompat.position(ClientCompat.camera()).subtract(musicDiscEntityState.x, musicDiscEntityState.y, musicDiscEntityState.z);
+            // The mod's cosmic shader (the black middle of the ender trail texture shows its starfield), or vanilla's
+            // end portal where the cosmic particles are baked (shader packs, versions without the custom shader)
+            boolean ours = me.gv0id.arbalests.client.particles.CosmicParticles.useShader();
+            RenderType type = ours ? ClientCompat.endCutout(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES) : ClientCompat.endPortal();
+            float[] uv = ours ? me.gv0id.arbalests.client.particles.CosmicParticles.spriteCentre("ender_trail") : new float[] {0.0F, 0.0F};
             //? if >=1.21.9 {
-            /*vertexConsumerProvider.submitCustomGeometry(matrixStack, ClientCompat.endPortal(), (pose, consumer) -> cosmicTrail(trail, cameraAt, pose, consumer));
+            /*vertexConsumerProvider.submitCustomGeometry(matrixStack, type, (pose, consumer) -> cosmicTrail(trail, cameraAt, pose, consumer, uv));
             *///?} else {
-            cosmicTrail(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(ClientCompat.endPortal()));
+            cosmicTrail(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(type), uv);
             //?}
         }
 
@@ -130,7 +135,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
     private static final float COSMIC_TRAIL_WIDTH = 0.22F;
 
     /// A ribbon through the points, facing the camera, as quads (both windings, so it shows from either side).
-    private static void cosmicTrail(java.util.List<Vec3> points, Vec3 camera, PoseStack.Pose pose, VertexConsumer out) {
+    private static void cosmicTrail(java.util.List<Vec3> points, Vec3 camera, PoseStack.Pose pose, VertexConsumer out, float[] uv) {
         int count = points.size();
         Vec3[] left = new Vec3[count];
         Vec3[] right = new Vec3[count];
@@ -145,13 +150,13 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         }
         for (int i = 0; i < count - 1; i++) {
             Vec3 a = left[i], b = right[i], c = right[i + 1], d = left[i + 1];
-            vertex(out, pose, a); vertex(out, pose, b); vertex(out, pose, c); vertex(out, pose, d);
-            vertex(out, pose, d); vertex(out, pose, c); vertex(out, pose, b); vertex(out, pose, a);
+            vertex(out, pose, a, uv); vertex(out, pose, b, uv); vertex(out, pose, c, uv); vertex(out, pose, d, uv);
+            vertex(out, pose, d, uv); vertex(out, pose, c, uv); vertex(out, pose, b, uv); vertex(out, pose, a, uv);
         }
     }
 
-    private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 at) {
-        out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z);
+    private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 at, float[] uv) {
+        out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setUv(uv[0], uv[1]);
     }
 
     public static LayerDefinition getHighlightTexturedModelData() {
