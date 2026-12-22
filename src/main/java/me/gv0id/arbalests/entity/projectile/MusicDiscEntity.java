@@ -232,9 +232,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
                 }
 
-                // Solid for a while on the way back (it bounces off blocks), then it passes through them
+                // Solid for a while on the way back (it bounces off blocks), then it may pass through them, but only
+                // while it is flying straight at its owner: going any other way it still bounces
                 if (this.inGroundTime > 0) this.passing = true;
-                boolean passThrough = this.passing || this.returnTimer >= RETURN_SOLID_TICKS;
+                boolean passThrough = (this.passing || this.returnTimer >= RETURN_SOLID_TICKS) && this.headingAt(owner);
                 if (passThrough && !this.isNoPhysics()) this.setInGround(false);
                 this.setNoPhysics(passThrough);
                 if (passThrough && !this.level().isClientSide()) {
@@ -385,7 +386,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.returning() && this.getOwner() != null) {
             // On the way back it only glances off blocks, until it starts passing through them; too slow to get
             // clear (stuck in a corner) and it passes through right away
-            this.bounceOff(blockHitResult, vel, RETURN_BOUNCE);
+            this.bounceOff(blockHitResult, vel, RETURN_BOUNCE, this.getOwner());
             if (slow) this.passing = true;
         } else if (BOOMERANG && this.getOwner() != null) {
             // A thrown disc bounces with no limit on the count: it heads back when its flight time runs out, and each
@@ -412,12 +413,37 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// the block): the block still gets its hit, the disc is put just off the face, out of the block, and leaves
     /// with the part of its speed along the face kept (BOUNCE_FRICTION) and the part into the face reversed (scaled by `strength`).
     private void bounceOff(BlockHitResult hit, Vec3 velocity, double strength) {
+        this.bounceOff(hit, velocity, strength, null);
+    }
+
+    /// Whether the disc is flying straight at the entity (within PASS_THROUGH_ANGLE of the line to its eyes).
+    private boolean headingAt(Entity target) {
+        Vec3 velocity = this.getDeltaMovement();
+        Vec3 toTarget = target.getEyePosition().subtract(this.position());
+        if (velocity.lengthSqr() < 1.0E-6 || toTarget.lengthSqr() < 1.0E-6) return true;
+        return velocity.normalize().dot(toTarget.normalize()) >= PASS_THROUGH_COS;
+    }
+
+    /// As above, and with a target, the bounce is steered toward it (RETURN_AIM of the way), keeping its speed and
+    /// never back into the face it hit.
+    private void bounceOff(BlockHitResult hit, Vec3 velocity, double strength, @Nullable Entity aimAt) {
         net.minecraft.world.level.block.state.BlockState state = this.level().getBlockState(hit.getBlockPos());
         state.onProjectileHit(this.level(), state, hit, this);
         Vec3 face = Compat.unitVec(hit.getDirection());
         Vec3 into = face.scale(velocity.dot(face));
         Vec3 along = velocity.subtract(into);
         Vec3 bounced = along.scale(BOUNCE_FRICTION).subtract(into.scale(strength));
+        if (aimAt != null && bounced.lengthSqr() > 1.0E-6) {
+            Vec3 toTarget = aimAt.getEyePosition().subtract(hit.getLocation());
+            if (toTarget.lengthSqr() > 1.0E-6) {
+                double speed = bounced.length();
+                Vec3 steered = bounced.normalize().scale(1.0 - RETURN_AIM).add(toTarget.normalize().scale(RETURN_AIM));
+                // Out of the face, at least a little
+                double out = steered.dot(face);
+                if (out < 0.1) steered = steered.add(face.scale(0.1 - out));
+                bounced = steered.normalize().scale(speed);
+            }
+        }
         Vec3 contact = hit.getLocation().add(face.scale(SURFACE_GAP));
         //? if <1.21.2 {
         // This version's arrow tick still moves the disc by its speed after the hit: start that move from the contact
@@ -545,6 +571,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final int RETURN_SOLID_TICKS = 20;
     /// How hard it bounces off blocks on the way back.
     private static final double RETURN_BOUNCE = 1.0;
+    /// How much of the way a bounce on the way back is turned toward the owner.
+    private static final double RETURN_AIM = 0.6;
+    /// On the way back it only passes through blocks while flying at its owner, within about 25 degrees.
+    private static final double PASS_THROUGH_COS = Math.cos(Math.toRadians(25.0));
 
     private int flightTicks;
     /// Entities already hit on the way back, so each is hit once.
