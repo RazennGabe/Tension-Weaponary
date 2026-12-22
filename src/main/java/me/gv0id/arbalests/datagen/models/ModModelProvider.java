@@ -1,6 +1,7 @@
 package me.gv0id.arbalests.datagen.models;
 //? if >=1.21.2 {
 
+// Item models are generated with the 1.21.4 node and shared by 1.21.1 (see build.fabric.gradle.kts).
 //? if fabric {
 
 import me.gv0id.arbalests.item.ItemVariation;
@@ -344,7 +345,6 @@ public class ModModelProvider extends FabricModelProvider {
 }
 //?}
 //?} else {
-/*/// Item models are generated with the 1.21.4 node and shared by 1.21.1 (see build.fabric.gradle.kts).
-public class ModModelProvider {
+/*public class ModModelProvider {
 }
 *///?}

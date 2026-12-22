@@ -94,9 +94,9 @@ public class HeldItemRendererMixin {
                     matrices.scale(1.0F, 1.0F, 1.0F + g * 0.2F);
                     matrices.mulPose(Axis.YN.rotationDegrees((float)i * 45.0F));
                 } else {
+                    // since 1.21.11 swingArm no longer applies the hand position itself
                     //? if >=1.21.11 {
-                    /*// since 1.21.11 swingArm no longer applies the hand position itself
-                    this.applyItemArmTransform(matrices, arm, equipProgress);
+                    /*this.applyItemArmTransform(matrices, arm, equipProgress);
                     this.swingArm(swingProgress, matrices, i, arm);
                     *///?} else {
                     this.swingArm(swingProgress, equipProgress, matrices, i, arm);

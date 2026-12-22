@@ -1,4 +1,5 @@
 package me.gv0id.arbalests.client.property.numeric;
+// Item model properties are registered with vanilla from 1.21.2 on; 1.21.1 uses LegacyItemModels instead.
 //? if >=1.21.2 {
 
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties;
@@ -15,7 +16,6 @@ public class ModNumericProperties {
     }
 }
 //?} else {
-/*/// Item model properties are registered with vanilla from 1.21.2 on; 1.21.1 uses LegacyItemModels instead.
-public class ModNumericProperties {
+/*public class ModNumericProperties {
 }
 *///?}

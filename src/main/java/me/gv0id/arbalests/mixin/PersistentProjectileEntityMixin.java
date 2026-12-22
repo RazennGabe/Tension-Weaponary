@@ -47,6 +47,7 @@ public abstract class PersistentProjectileEntityMixin extends Projectile {
         }
     }
 
+    // On 1.21.1 arrows move inside tick(): there the sonic boom ignores block collisions instead.
 
     //? if >=1.21.2 {
     @Inject( method = "Lnet/minecraft/world/entity/projectile/AbstractArrow;stepMoveAndHit(Lnet/minecraft/world/phys/BlockHitResult;)V", at = @At("HEAD"), cancellable = true)
@@ -93,8 +94,7 @@ public abstract class PersistentProjectileEntityMixin extends Projectile {
         }
     }
     //?} else {
-    /*// 1.21.1 moves arrows inside tick(): the sonic boom ignores block collisions there.
-    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "tick", at = @At(value = "INVOKE",
+    /*@com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "tick", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"))
     private BlockHitResult arbalests$passThroughBlocks(Level level, net.minecraft.world.level.ClipContext context,
                                                       com.llamalad7.mixinextras.injector.wrapoperation.Operation<BlockHitResult> original) {

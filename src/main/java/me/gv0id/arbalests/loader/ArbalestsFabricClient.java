@@ -20,6 +20,7 @@ import net.minecraft.world.entity.EntityType;
 public class ArbalestsFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        // No item model definitions on 1.21.1: load the layer models they use and draw them ourselves
         //? if >=1.21.2 {
         // Fabric API widens the vanilla ID mappers, so register into them directly
         ModNumericProperties.initialization(net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties.ID_MAPPER::put);
@@ -27,8 +28,7 @@ public class ArbalestsFabricClient implements ClientModInitializer {
         ModSelectProperties.initialization(net.minecraft.client.renderer.item.properties.select.SelectItemModelProperties.ID_MAPPER::put);
         ModTintSource.initialization(net.minecraft.client.color.item.ItemTintSources.ID_MAPPER::put);
         //?} else {
-        /*// No item model definitions on 1.21.1: load the layer models they use and draw them ourselves
-        net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin.register(
+        /*net.fabricmc.fabric.api.client.model.loading.v1.PreparableModelLoadingPlugin.register(
                 (resources, executor) -> java.util.concurrent.CompletableFuture.supplyAsync(
                         () -> me.gv0id.arbalests.client.render.item.LegacyItemModels.reload(resources), executor),
                 (models, context) -> context.addModels(models));

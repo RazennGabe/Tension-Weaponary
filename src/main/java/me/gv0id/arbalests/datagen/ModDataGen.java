@@ -18,11 +18,11 @@ public class ModDataGen implements DataGeneratorEntrypoint {
     @Override
     public void onInitializeDataGenerator(FabricDataGenerator fabricDataGenerator) {
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
+        // 1.21.1 reuses the 1.21.4 item models (see build.fabric.gradle.kts)
         //? if >=1.21.2 {
         pack.addProvider(ModModelProvider::new);
         //?} else {
-        /*// 1.21.1 reuses the 1.21.4 item models (see build.fabric.gradle.kts)
-        *///?}
+        /**///?}
         pack.addProvider(ModValueLookupEntityTagProvider::new);
         pack.addProvider(ModValueLookupItemTagProvider::new);
         pack.addProvider(ModValueLookupEnchantmentTagProvider::new);

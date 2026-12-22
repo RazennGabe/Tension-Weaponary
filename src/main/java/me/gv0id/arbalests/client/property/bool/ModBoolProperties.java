@@ -1,4 +1,5 @@
 package me.gv0id.arbalests.client.property.bool;
+// Item model properties are registered with vanilla from 1.21.2 on; 1.21.1 uses LegacyItemModels instead.
 //? if >=1.21.2 {
 
 import me.gv0id.arbalests.Arbalests;
@@ -20,7 +21,6 @@ public class ModBoolProperties {
 
 }
 //?} else {
-/*/// Item model properties are registered with vanilla from 1.21.2 on; 1.21.1 uses LegacyItemModels instead.
-public class ModBoolProperties {
+/*public class ModBoolProperties {
 }
 *///?}
