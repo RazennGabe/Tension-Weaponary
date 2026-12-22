@@ -46,9 +46,16 @@ public class AngularBoomlParticle extends ArbParticle {
     /// Lit by the world where it is, like the water it lies on (otherwise always fully bright).
     boolean worldLit;
 
+    /// With worldLit: at least this light level (0 to 15), so it still shows where the world is dark.
+    int minLight;
+
     @Override
     public int getLightColor(float tint) {
-        return this.worldLit ? super.getLightColor(tint) : 15728880;
+        if (!this.worldLit) return 15728880;
+        int light = super.getLightColor(tint);
+        int block = Math.max((light >> 4) & 0xF, this.minLight);
+        int sky = Math.max((light >> 20) & 0xF, this.minLight);
+        return block << 4 | sky << 20;
     }
 
 
@@ -149,7 +156,8 @@ public class AngularBoomlParticle extends ArbParticle {
 
         private boolean glowing;
 
-        /// Fully bright even where the water is dark (the water-coloured ones are otherwise lit like the water).
+        /// Lit at least half bright (light 8 of 15) even where the water is dark (the water-coloured ones are
+        /// otherwise lit like the water).
         public Factory glowing() {
             this.glowing = true;
             return this;
@@ -248,7 +256,8 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.lateFade = this.lateFade;
             streakParticle.growth = this.growth;
             if (this.water) {
-                streakParticle.worldLit = !this.glowing;
+                streakParticle.worldLit = true;
+                if (this.glowing) streakParticle.minLight = 8;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
                         net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
                 // The water's colour, mixed with the disc's (half and half unless water only)
