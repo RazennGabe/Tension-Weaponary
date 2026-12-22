@@ -425,6 +425,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (flick) {
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
             this.setTheme(this.hitWasTracking ? THEME_COSMIC : THEME_RAINBOW);
+            this.chain.clear();
             Entity target;
             if (this.hitWasTracking) {
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
@@ -577,13 +578,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 to = target.getBoundingBox().getCenter().subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
         double distance = to.length();
         if (distance > this.trackClosest + TRACK_MISS_MARGIN) {
-            this.stopTracking();
+            // Missed: a cosmic disc goes on to the next one, anything else stops curving
+            this.chain.add(target.getId());
+            Entity next = this.isCosmic() ? this.nextChainTarget() : null;
+            if (next == null) {
+                this.stopTracking();
+                return;
+            }
+            this.trackTarget = next;
+            this.trackClosest = Double.MAX_VALUE;
             return;
         }
         this.trackClosest = Math.min(this.trackClosest, distance);
         Vec3 velocity = this.getDeltaMovement();
         double speed = Math.min(TRACK_MAX_SPEED, Math.max(velocity.length(), TRACK_MIN_SPEED) * TRACK_ACCELERATION);
-        Vec3 way = this.overWater(to.normalize());
+        Vec3 way = target.isInWater() ? to.normalize() : this.overWater(to.normalize());
         if (way == null) {
             this.stopTracking();
             return;
@@ -621,6 +630,33 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!water) return way;
         Vec3 flat = new Vec3(way.x, 0.0, way.z);
         return flat.lengthSqr() < 0.04 ? null : flat.normalize();
+    }
+
+    /// What a flicked disc has hit (or missed) on this run, by entity id, so it goes on to others.
+    private final java.util.Set<Integer> chain = new java.util.HashSet<>();
+    /// Enemies a rainbow disc goes into, one after another.
+    private static final int RAINBOW_CHAIN = 5;
+    /// How far a chaining disc looks for the next one.
+    private static final double CHAIN_RANGE = 24.0;
+
+    /// The nearest living thing the disc can see within CHAIN_RANGE that it hasn't hit this run (not its owner).
+    private @Nullable Entity nextChainTarget() {
+        Vec3 from = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        Entity owner = this.getOwner();
+        Entity best = null;
+        double bestDistance = Double.MAX_VALUE;
+        for (Entity entity : this.level().getEntities(this, this.getBoundingBox().inflate(CHAIN_RANGE))) {
+            if (!(entity instanceof LivingEntity) || !entity.isAlive() || entity.isSpectator() || entity == owner
+                    || entity instanceof net.minecraft.world.entity.decoration.ArmorStand || this.chain.contains(entity.getId())) continue;
+            Vec3 centre = entity.getBoundingBox().getCenter();
+            double distance = centre.distanceTo(from);
+            if (distance > CHAIN_RANGE || distance >= bestDistance) continue;
+            if (this.level().clip(new net.minecraft.world.level.ClipContext(from, centre, net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, this)).getType() != HitResult.Type.MISS) continue;
+            best = entity;
+            bestDistance = distance;
+        }
+        return best;
     }
 
     /// Back to its owner with no hitbox (through mobs, players and projectiles), unredirectable until caught.
@@ -1039,6 +1075,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     protected boolean canHitEntity(Entity entity) {
         if (entity == this.clashedWith && this.level().getGameTime() <= this.clashedUntil) return false;
         if (this.ghost) return false;
+        // A chaining disc passes what it already hit
+        if (this.isTracking() && this.chain.contains(entity.getId())) return false;
         // A disc tracking a flick target is safe from other discs (and leaves them be)
         if (entity instanceof MusicDiscEntity other && (this.isTracking() || other.isTracking() || other.ghost)) return false;
         return super.canHitEntity(entity);
@@ -1373,6 +1411,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Skips off the water's surface like a flat stone when it comes in shallow and fast: put back on the surface,
     /// bounced up. Returns whether it skipped.
     private boolean skipOnWater() {
+        // Curving onto something underwater: it breaks through the surface instead
+        if (this.trackTarget != null && this.trackTarget.isInWater()) return false;
         Vec3 velocity = this.getDeltaMovement();
         double horizontal = velocity.horizontalDistance();
         if (velocity.y >= 0.0 || horizontal < 1.0E-4 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
@@ -1673,6 +1713,30 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
         }
 
+
+        // Chaining: a rainbow disc goes on into up to RAINBOW_CHAIN enemies, a cosmic one through every one it can
+        // reach until it runs out of time or of enemies
+        if (special || cosmic) {
+            this.chain.add(entity.getId());
+            Entity next = cosmic || this.chain.size() < RAINBOW_CHAIN ? this.nextChainTarget() : null;
+            if (next != null) {
+                if (!cosmic) {
+                    // A rainbow disc turns off what it hit toward the next
+                    Vec3 to = next.getBoundingBox().getCenter().subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
+                    this.setDeltaMovement(to.normalize().scale(Math.max(this.getDeltaMovement().length(), TRACK_MIN_SPEED)));
+                    this.lockRing(ModParticles.DISC_STRIKE_RING, REDIRECT_RING_SIZE);
+                    this.markMoved();
+                }
+                // (a cosmic disc pierces on, curving to the next)
+                this.trackTarget = next;
+                this.trackHeading = null;
+                this.trackClosest = Double.MAX_VALUE;
+                if (cosmic) this.getEntityData().set(COSMIC, true);
+                this.dealtDamage = Math.max(this.dealtDamage, 1);
+                this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
+                return;
+            }
+        }
 
         if (dealtDamage > 0){
 
