@@ -122,12 +122,23 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             matrixStack.translate(0,0.15,0);
             matrixStack.scale(1.4F , 1.4F, 1.4F);
             matrixStack.mulPose(new Quaternionf().rotationYXZ(m * (float) (Math.PI / 180.0), ClientCompat.xRot(camera) * (float) (Math.PI / 180.0), (float)Math.PI));
+            // It shakes harder the closer it is to breaking
+            float shake = f * f * HALO_SHAKE;
+            if (shake > 0.0F) {
+                float age = musicDiscEntityState.ageInTicks;
+                matrixStack.translate(Mth.sin(age * 13.7F) * shake, Mth.sin(age * 17.3F + 1.9F) * shake, 0.0F);
+                matrixStack.mulPose(Axis.ZP.rotationDegrees(Mth.sin(age * 11.1F + 4.2F) * shake * HALO_SHAKE_TWIST));
+            }
             ClientCompat.part(vertexConsumerProvider, this.highlight, matrixStack, ClientCompat.translucent(HighlightModels.CIRCLE_HIGHLIGHT_TEXTURE), 15728880, col);
             matrixStack.popPose();
         }
     }
 
 
+
+    /// How far the halo shakes when about to break (in its own size), and how much it twists with it (degrees per unit).
+    private static final float HALO_SHAKE = 0.07F;
+    private static final float HALO_SHAKE_TWIST = 60.0F;
 
     /// Trails in water, drawn here (before the water) rather than as particles (after it, hidden by its surface).
     //? if >=1.21.9 {

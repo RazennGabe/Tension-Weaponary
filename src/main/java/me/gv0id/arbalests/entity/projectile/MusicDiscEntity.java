@@ -106,6 +106,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double FLICK_SHAKE_DEGREES = 0.8;
     private static final double SMALL_SHAKE_DEGREES = 0.3;
 
+    /// The bigger shake (a halo breaking, a disc turning cosmic) for those who see it.
+    private void cueBreakShake() {
+        if (this.level().isClientSide()) return;
+        this.getEntityData().set(FLICK_CUES, this.getEntityData().get(FLICK_CUES) + 1);
+    }
+
     /// A small shake for those who see it (at most once a tick).
     private void cueShake() {
         if (this.level().isClientSide() || this.lastShake == this.level().getGameTime()) return;
@@ -280,6 +286,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The halo breaks: a rainbow shockwave, rings of every hue growing out from the disc. From then on it is a rainbow
     /// disc, the same as a flicked one but with its halo broken instead of empowered.
     private void breakHalo() {
+        this.cueBreakShake();
         this.setTheme(THEME_RAINBOW);
         this.chain.clear();
         Vec3 d = this.getDeltaMovement();
@@ -497,6 +504,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
                 // ends up facing them
                 this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
+                this.cueBreakShake();
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
                 Entity back = this.hitPreviousOwner;
@@ -513,7 +521,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 // Deflecting a special disc: it turns cosmic, and everyone who sees it gets a little screen shake
                 this.getEntityData().set(COSMIC, true);
                 this.getEntityData().set(FLICKER, player.getId());
-                this.getEntityData().set(FLICK_CUES, this.getEntityData().get(FLICK_CUES) + 1);
             }
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK, 1.0F, 0.95F + this.random.nextFloat() * 0.1F);
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK_CHIME, 0.8F, 1.2F + this.random.nextFloat() * 0.2F);
@@ -525,7 +532,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         if (this.hitWasTracking) {
-            // A plain hit while it tracked a flick target: back to its owner, passing through everything
+            // A plain hit while it tracked a flick target (a deflect): its halo breaks, and it goes back to its owner,
+            // passing through everything
+            if (!this.isUnstable()) {
+                this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
+                this.breakHalo();
+            }
             this.returnAsGhost(this.hitPreviousOwner);
             return;
         }
