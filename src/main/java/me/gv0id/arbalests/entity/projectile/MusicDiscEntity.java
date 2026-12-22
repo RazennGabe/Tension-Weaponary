@@ -273,7 +273,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }
-        if (this.isInWater()){
+        // The game only notices water at the start of a tick, so a disc that just dived in would sit a whole tick under
+        // the surface before skipping (dipping its trail into the water): check where it is now
+        boolean inWater = this.isInWater() || this.level().getFluidState(this.blockPosition()).is(net.minecraft.tags.FluidTags.WATER);
+        if (inWater){
             if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
                 wasInWater = false;
             } else {
@@ -646,7 +649,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Only off the top of the water, not deeper down
         if (!this.level().getFluidState(pos.above()).isEmpty()) return false;
         double surface = pos.getY() + fluid.getHeight(this.level(), pos);
-        this.setPos(this.getX(), surface + SURFACE_GAP, this.getZ());
+        // Back to where this tick's move crossed the surface (not where it ended up, under it)
+        double x = this.getX(), z = this.getZ();
+        if (this.yo > surface && this.yo > this.getY()) {
+            double t = Math.max(0.0, Math.min(1.0, (this.yo - surface) / (this.yo - this.getY())));
+            x = Mth.lerp(t, this.xo, this.getX());
+            z = Mth.lerp(t, this.zo, this.getZ());
+        }
+        this.setPos(x, surface + SURFACE_GAP, z);
         // The flatter it comes in, the flatter it leaves: a shallow skim bounces up only a little, a steep one almost
         // as steeply as it came
         double rebound = SKIP_FLAT_REBOUND + (1.0 - SKIP_FLAT_REBOUND) * steepness;
@@ -820,7 +830,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// How far each disc's clash ring sits from the middle, toward its own disc.
     private static final double CLASH_RING_GAP = 0.06;
     private static final double WALL_REFERENCE_SPEED = 1.0;
-    private static final double WATER_REFERENCE_SPEED = 1.2;
+    private static final double WATER_REFERENCE_SPEED = 0.6;
     private static final int WAKE_INTERVAL = 3;
     /// Slowest horizontal speed (blocks per tick) that still skips: coming in flat, and at the steepest angle.
     private static final double SKIP_MIN_SPEED_FLAT = 0.1;
