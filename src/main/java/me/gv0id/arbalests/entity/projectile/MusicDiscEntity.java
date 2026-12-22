@@ -2585,6 +2585,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     protected boolean tryPickup(Player player) {
+        // (a one of a kind disc with nowhere to go stays out: see hasRoom)
+        if (this.isBound() && !hasRoom(player, this.getPickupItem())) return false;
         if (parryCountDown <= 0 || !BOOMERANG){
             return super.tryPickup(player) || (this.isNoPhysics() || this.returning()) && this.ownedBy(player) && player.getInventory().add(this.getPickupItem());
         }
@@ -2604,6 +2606,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return new ItemStack(ModItems.COPPER_DISC);
     }
 
+    /// Whether the stack really fits in the player's inventory. (In creative, adding to a full inventory says it
+    /// worked and throws the stack away: a one of a kind disc mustn't be taken that way.)
+    private static boolean hasRoom(Player player, ItemStack stack) {
+        return player.getInventory().getFreeSlot() >= 0 || player.getInventory().getSlotWithRemainingSpace(stack) >= 0;
+    }
+
     @Override
     public void playerTouch(Player player) {
         if (this.isRevengeful()) {
@@ -2611,7 +2619,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             java.util.UUID previous = CosmicDiscs.previousOwner(this.getStack());
             boolean wasTheirs = player.getUUID().equals(previous);
             if (this.inGroundTime > 0 && !wasTheirs && !this.level().isClientSide() && this.shakeTime <= 0
-                    && player.getInventory().add(this.getPickupItem())) {
+                    && hasRoom(player, this.getPickupItem()) && player.getInventory().add(this.getPickupItem())) {
                 player.take(this, 1);
                 this.discard();
                 return;
@@ -2626,7 +2634,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (!this.returning() && !this.isInert() && !this.grounded && this.inGroundTime < 1) return;
             ItemStack taken = this.getPickupItem();
             if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
-            if (player.getInventory().add(taken)) {
+            if (hasRoom(player, taken) && player.getInventory().add(taken)) {
                 player.take(this, 1);
                 this.discard();
             } else if (this.returning()) {
