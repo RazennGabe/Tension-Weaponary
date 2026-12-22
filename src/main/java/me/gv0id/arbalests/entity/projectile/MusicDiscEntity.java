@@ -179,6 +179,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             countDown--;
         }
         super.tick();
+        if (this.level().isClientSide()) {
+            this.tickDiscNormal();
+        }
         if (this.isInWater()){
             if (!wasInWater){
                 boolean b = this.level().getBlockState(this.blockPosition()).isAir();
@@ -514,6 +517,41 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.inGroundTime < 1) {
             this.spin += ROTATION_SPEED;
         }
+    }
+
+    /// The normal of the disc's face, on the client. It is carried along the flight path: each tick it only loses
+    /// the part along the new direction of flight, so the disc stays in the plane of its motion and turns only as
+    /// much as the path does. Yaw and pitch, worked out from the velocity, swing wildly when it flies straight up or
+    /// down, or bounces back, and the disc and its trail twisted with them.
+    private Vec3 discNormal;
+    private Vec3 discNormalO;
+
+    private void tickDiscNormal() {
+        if (this.discNormal == null) {
+            this.discNormal = new Vec3(0.0, 1.0, 0.0);
+        }
+        this.discNormalO = this.discNormal;
+        Vec3 velocity = this.getDeltaMovement();
+        if (this.inGroundTime < 1 && velocity.lengthSqr() > 1.0E-6) {
+            Vec3 direction = velocity.normalize();
+            Vec3 normal = this.discNormal.subtract(direction.scale(this.discNormal.dot(direction)));
+            if (normal.lengthSqr() < 1.0E-4) {
+                // Flying straight along the old normal: any face across the flight will do
+                normal = direction.cross(Math.abs(direction.x) < 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 0.0, 1.0));
+            }
+            this.discNormal = normal.normalize();
+        }
+    }
+
+    public Vec3 getDiscNormal(float partialTick) {
+        if (this.discNormal == null) return new Vec3(0.0, 1.0, 0.0);
+        Vec3 normal = this.discNormalO.lerp(this.discNormal, partialTick);
+        return normal.lengthSqr() < 1.0E-6 ? this.discNormal : normal.normalize();
+    }
+
+    @Override
+    public Vec3 trailNormal(float partialTick) {
+        return this.getDiscNormal(partialTick);
     }
 
     /// The disc is drawn around this point, so its trail starts here too.

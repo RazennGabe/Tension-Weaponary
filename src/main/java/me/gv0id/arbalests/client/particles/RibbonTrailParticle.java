@@ -79,9 +79,14 @@ public class RibbonTrailParticle extends ArbParticle {
     }
 
     /// A point of the path; flat trails also take the entity's orientation (the same rotation its renderer uses).
-    private Point point(Vec3 pos, float time, float yaw, float pitch) {
+    private Point point(Vec3 pos, float time, float yaw, float pitch, float partialTick) {
         float width = this.width * this.sourceWidth();
         if (!this.flat) return new Point(pos, time, width);
+        if (this.target instanceof RibbonTrailEffect.Source source) {
+            Vec3 normal = source.trailNormal(partialTick);
+            // The side is worked out along the path when drawing
+            if (normal != null) return new Point(pos, time, width, normal, normal);
+        }
         org.joml.Quaternionf rotation = new org.joml.Quaternionf()
                 .rotationY((yaw - 90.0F) * Mth.DEG_TO_RAD)
                 .rotateZ((pitch + 90.0F) * Mth.DEG_TO_RAD)
@@ -100,7 +105,7 @@ public class RibbonTrailParticle extends ArbParticle {
         if (!this.points.isEmpty() && this.points.getLast().pos.distanceToSqr(pos) < 1.0E-6) {
             return;
         }
-        this.points.add(this.point(pos, this.age, this.target.getYRot(), this.target.getXRot()));
+        this.points.add(this.point(pos, this.age, this.target.getYRot(), this.target.getXRot(), 1.0F));
         this.setPos(pos.x, pos.y, pos.z);
     }
 
@@ -131,7 +136,7 @@ public class RibbonTrailParticle extends ArbParticle {
             if (point.time <= now) path.add(point);
         }
         if (this.target != null) {
-            path.add(this.point(this.anchor(tickDelta), now, this.target.getViewYRot(tickDelta), this.target.getViewXRot(tickDelta)));
+            path.add(this.point(this.anchor(tickDelta), now, this.target.getViewYRot(tickDelta), this.target.getViewXRot(tickDelta), tickDelta));
         }
         // Clip the tail where its points reach the end of their life.
         while (path.size() > 1 && now - path.get(1).time >= this.length) {
@@ -171,9 +176,20 @@ public class RibbonTrailParticle extends ArbParticle {
             float life = (float) (fromHead[i] / total);
             double half = point.width * Mth.lerp(life, 1.0F, this.endWidth) * 0.5;
             if (point.side != null) {
-                // Lies in the entity's plane, curved slightly out of it so it still shows edge-on
-                side = point.side;
+                // Lies in the entity's plane: across the path, within the plane. Kept pointing the same way as the
+                // last point's, so the lens never flips over between two points.
                 normal = point.normal;
+                Vec3 tangent = curve.get(Math.min(i + 1, count - 1)).pos.subtract(curve.get(Math.max(i - 1, 0)).pos);
+                side = tangent.cross(normal);
+                if (side.lengthSqr() < 1.0E-10) {
+                    side = lastSide != null ? lastSide : point.side;
+                }
+                side = side.normalize();
+                if (lastSide != null && side.dot(lastSide) < 0) {
+                    side = side.scale(-1);
+                }
+                normal = side.cross(tangent.lengthSqr() < 1.0E-10 ? normal.cross(side) : tangent);
+                normal = normal.lengthSqr() < 1.0E-10 ? point.normal : normal.normalize();
             } else {
                 Vec3 tangent = curve.get(Math.min(i + 1, count - 1)).pos.subtract(curve.get(Math.max(i - 1, 0)).pos);
                 side = tangent.cross(cameraPos.subtract(point.pos));

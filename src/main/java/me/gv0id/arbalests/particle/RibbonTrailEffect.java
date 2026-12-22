@@ -63,6 +63,11 @@ public record RibbonTrailEffect(ParticleType<RibbonTrailEffect> type, int color,
         default net.minecraft.world.phys.Vec3 trailOrigin(float partialTick) {
             return null;
         }
+
+        /// The normal of the entity's plane, for flat trails, if the entity keeps its own; else its yaw and pitch.
+        default net.minecraft.world.phys.Vec3 trailNormal(float partialTick) {
+            return null;
+        }
     }
 
     public float red() { return (this.color >> 16 & 0xFF) / 255.0F; }

@@ -12,6 +12,7 @@ public class MusicDiscEntityState extends EntityRenderState {
     public float pitch;
     public float yaw;
     public Vec3 direction;
+    public Vec3 normal;
     public Entity owner;
     public boolean onGround;
 }

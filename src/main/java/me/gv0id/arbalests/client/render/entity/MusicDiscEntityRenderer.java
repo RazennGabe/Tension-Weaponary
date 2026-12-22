@@ -71,9 +71,9 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
         matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT, 0);
 
-        matrixStack.mulPose(Axis.YP.rotationDegrees(musicDiscEntityState.yaw - 90.0F));
-        matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.pitch + 90.0F));
-        matrixStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+        // Turn the item's face (its Z axis) to the disc's normal; the spin below turns it within that plane
+        Vec3 normal = musicDiscEntityState.normal;
+        matrixStack.mulPose(new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F, (float) normal.x, (float) normal.y, (float) normal.z));
 
         if (!musicDiscEntityState.itemRenderState.isEmpty()) {
             matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.rotation));
@@ -139,6 +139,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         super.extractRenderState(musicDiscEntity, musicDiscEntityState, f);
         musicDiscEntityState.yaw = musicDiscEntity.getYRot(f);
         musicDiscEntityState.pitch = musicDiscEntity.getXRot(f);
+        musicDiscEntityState.normal = musicDiscEntity.getDiscNormal(f);
         musicDiscEntityState.direction = musicDiscEntity.getDeltaMovement().normalize();
         ItemStack itemStack = musicDiscEntity.getStack();
         this.itemModelManager.updateForNonLiving(musicDiscEntityState.itemRenderState, itemStack, ItemDisplayContext.FIXED, musicDiscEntity);
