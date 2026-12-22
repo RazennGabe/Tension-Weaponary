@@ -516,7 +516,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
                 Entity back = this.hitPreviousOwner;
-                boolean facingOwner = back != null && back.isAlive() && back != player
+                boolean facingOwner = back != null && back.isAlive() && back != player && !(back instanceof Player)
                         && back.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize().dot(endLook) >= OWNER_FAVOUR_COS;
                 target = facingOwner ? back : this.flickTarget(player, endLook);
             } else {
@@ -676,7 +676,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         double bestCos = FLICK_CONE_COS;
         for (Entity entity : this.level().getEntities(player, player.getBoundingBox().inflate(FLICK_RANGE))) {
             if (!(entity instanceof LivingEntity) || !entity.isAlive() || entity == this || entity.isSpectator()
-                    || this.chain.contains(entity.getId())) continue;
+                    || this.chain.contains(entity.getId()) || this.skipsPlayer(entity)) continue;
             Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
             double distance = to.length();
             if (distance > FLICK_RANGE || distance < 1.0E-3) continue;
@@ -735,7 +735,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? way : velocity.normalize();
-        Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(way.scale(TRACK_TURN));
+        // A cosmic disc closing in on a mob turns much sharper
+        double turn = this.isCosmic() && distance < COSMIC_SHARP_RANGE ? COSMIC_SHARP_TURN : TRACK_TURN;
+        Vec3 turned = heading.scale(1.0 - turn).add(way.scale(turn));
         if (turned.lengthSqr() < 1.0E-6) turned = to;
         this.setDeltaMovement(turned.normalize().scale(speed));
         this.markMoved();
@@ -825,7 +827,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         double bestDistance = Double.MAX_VALUE;
         for (Entity entity : this.level().getEntities(this, this.getBoundingBox().inflate(CHAIN_RANGE))) {
             if (!(entity instanceof LivingEntity) || !entity.isAlive() || entity.isSpectator() || entity == owner
-                    || entity instanceof net.minecraft.world.entity.decoration.ArmorStand || this.chain.contains(entity.getId())) continue;
+                    || entity instanceof net.minecraft.world.entity.decoration.ArmorStand || this.chain.contains(entity.getId())
+                    || this.skipsPlayer(entity)) continue;
             Vec3 centre = entity.getBoundingBox().getCenter();
             double distance = centre.distanceTo(from);
             if (distance > CHAIN_RANGE || distance >= bestDistance) continue;
@@ -865,6 +868,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Tracking: share of the way it turns toward the target each tick, speed gained each tick (times), its least
     /// and most speed, how much further than its closest it can get before it has missed, and the longest it tracks.
     private static final double TRACK_TURN = 0.3;
+    /// Within this of its target (blocks) a cosmic disc turns this much of the way each tick.
+    private static final double COSMIC_SHARP_RANGE = 8.0;
+    private static final double COSMIC_SHARP_TURN = 0.7;
+
+    /// A cosmic disc never goes after players.
+    private boolean skipsPlayer(Entity entity) {
+        return entity instanceof Player && (this.theme == THEME_COSMIC || this.isCosmic());
+    }
     private static final double TRACK_ACCELERATION = 1.06;
     private static final double TRACK_MIN_SPEED = 0.8;
     private static final double TRACK_MAX_SPEED = 3.5;
