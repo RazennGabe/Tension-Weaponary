@@ -42,6 +42,8 @@ public final class DiscSongPlayer {
     private static final float HIT_VOLUME = 0.9F;
     /// The note played when the disc turns back.
     private static final float RETURN_VOLUME = 1.0F;
+    /// The chance, each tick in flight, of a note particle coming off the disc.
+    private static final double FLIGHT_PARTICLE_CHANCE = 0.25;
 
     private static final Map<MusicDiscEntity, Player> PLAYERS = new WeakHashMap<>();
     /// Songs read so far, by file; an empty list stands for a missing or broken file.
@@ -114,6 +116,8 @@ public final class DiscSongPlayer {
         private final Song song;
         private double last = -1.0;
         private int next;
+        /// The colour of the note particles: the note-block colour (0 to 1) of the last melody note played.
+        private double colour = Math.random();
 
         private Player(ItemStack record, Song song) {
             this.record = record;
@@ -153,6 +157,23 @@ public final class DiscSongPlayer {
             }
             this.playUntil(disc, chords, now);
             this.last = now;
+            if (disc.getDeltaMovement().lengthSqr() > 0.01 && Math.random() < FLIGHT_PARTICLE_CHANCE) flightParticle(disc);
+        }
+
+        /// A note particle at a random point around the rim, in the plane of the disc's face, coloured like the note
+        /// the song is on.
+        private void flightParticle(MusicDiscEntity disc) {
+            Vec3 normal = disc.getDiscNormal(1.0F);
+            // Two directions in the disc's plane
+            Vec3 helper = Math.abs(normal.y) < 0.9 ? new Vec3(0.0, 1.0, 0.0) : new Vec3(1.0, 0.0, 0.0);
+            Vec3 u = normal.cross(helper).normalize();
+            Vec3 v = normal.cross(u).normalize();
+            double angle = Math.random() * Math.PI * 2.0;
+            double radius = 0.3 + Math.random() * 0.3;
+            Vec3 at = disc.position().add(0.0, MusicDiscEntity.RENDER_HEIGHT, 0.0)
+                    .add(u.scale(Math.cos(angle) * radius)).add(v.scale(Math.sin(angle) * radius));
+            disc.level().addParticle(net.minecraft.core.particles.ParticleTypes.NOTE, at.x, at.y, at.z,
+                    this.colour, 0.0, 0.0);
         }
 
         /// The note that starts on this tick of the song, on the given instrument, with note particles. False, and
@@ -180,7 +201,10 @@ public final class DiscSongPlayer {
             // A few chords a tick at most, so a hitch doesn't play a pile of notes at once
             for (int played = 0; this.next < chords.size() && chords.get(this.next).time() <= time; this.next++) {
                 if (played++ >= 4) continue;
-                play(disc, chords.get(this.next), null, VOLUME);
+                Chord chord = chords.get(this.next);
+                play(disc, chord, null, VOLUME);
+                Note top = chord.notes().get(0);
+                if (!top.drum()) this.colour = (Math.floorMod(top.key() - 54, 24)) / 24.0;
             }
         }
 
