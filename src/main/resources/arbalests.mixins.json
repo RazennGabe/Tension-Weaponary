@@ -5,6 +5,7 @@
   "mixins": [
     "ChunkGeneratorMixin",
     "CosmicCompassMixin",
+    "EndermanMixin",
     "EntityMixin",
     "ExplosionImplMixin",
     "FireworkRocketItemMixin",
