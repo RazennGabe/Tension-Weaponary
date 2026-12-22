@@ -53,6 +53,7 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.07F, 6).faded(0.85F).fixedSize(1.07F));
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_CLASH_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.09F, 7).faded(0.92F).fixedSize());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_STRIKE_RING, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F, 6).faded(0.85F));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_LOCK_RING, sprites -> new AngularBoomlParticle.Factory(sprites, 0.035F, 6).faded(0.85F));
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_TARGET_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F, 6).faded(0.92F).sizedByParameter());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WAKE_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.03F, 8).faded(0.85F).waterTinted().waterOnly().sizedByParameter());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.075F).waterMaterial().sizedByParameter());

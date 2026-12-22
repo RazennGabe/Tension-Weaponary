@@ -275,7 +275,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }
-        if (this.targetRingIn > 0 && --this.targetRingIn == 0) this.shockwave(ModParticles.DISC_TARGET_BOOM);
+        if (this.targetRingIn > 0 && --this.targetRingIn == 0) this.shockwave(ModParticles.DISC_LOCK_RING);
         if (this.isInWater()){
             if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
                 wasInWater = false;
@@ -544,7 +544,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
         // White for impacts (struck by a player, hitting a block), otherwise the colour of the disc it carries
-        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_STRIKE_RING || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
+        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_STRIKE_RING || type == ModParticles.DISC_LOCK_RING || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
                         ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
                 at.x, at.y, at.z, 1, 0, 0, 0, 0);

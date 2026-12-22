@@ -32,6 +32,8 @@ public class ModParticles{
     public static final ParticleType<AngularColoredParticleEffect> DISC_CLASH_BOOM = register("disc_clash_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// The sonic boom ring with a player's strike: white, like the strike.
     public static final ParticleType<AngularColoredParticleEffect> DISC_STRIKE_RING = register("disc_strike_ring", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    /// Setting off toward a target, a tick after locking on: white and small.
+    public static final ParticleType<AngularColoredParticleEffect> DISC_LOCK_RING = register("disc_lock_ring", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Skipping on water: flat on the surface.
     public static final ParticleType<AngularColoredParticleEffect> DISC_WATER_BOOM = register("disc_water_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Hitting a mob and flying on to the next target, a tick later, facing the new way.
