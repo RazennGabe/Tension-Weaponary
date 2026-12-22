@@ -62,6 +62,81 @@ public final class CosmicDiscs {
         return cosmic;
     }
 
+    /// The inventory slot of a recovery compass the player carries, or -1.
+    public static int recoveryCompass(Player player) {
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            if (inventory.getItem(i).is(net.minecraft.world.item.Items.RECOVERY_COMPASS)) return i;
+        }
+        return -1;
+    }
+
+    /// The recovery compass becomes a Cosmic Compass: it points to where the Cosmic Disc was made, in the End, and
+    /// spins anywhere else.
+    public static void bindCompass(Player player, int slot, net.minecraft.core.BlockPos at) {
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        ItemStack compass = new ItemStack(net.minecraft.world.item.Items.COMPASS);
+        compass.set(DataComponents.LODESTONE_TRACKER, new net.minecraft.world.item.component.LodestoneTracker(
+                java.util.Optional.of(net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.END, at)), false));
+        compass.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_compass"));
+        compass.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        compass.set(DataComponents.RARITY, Rarity.EPIC);
+        ItemStack old = inventory.getItem(slot);
+        if (old.getCount() <= 1) {
+            inventory.setItem(slot, compass);
+        } else {
+            old.shrink(1);
+            if (!inventory.add(compass)) {
+                player.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), compass));
+            }
+        }
+    }
+
+    /// Somewhere safe for a new Cosmic Disc to land in the End by at: on a small End island raised there, or, on or
+    /// by a structure, on whatever is under it. Null: nowhere (it falls).
+    public static @Nullable Vec3 landing(ServerLevel end, Vec3 at) {
+        int y = (int) Math.max(40, Math.min(100, Math.round(at.y)));
+        net.minecraft.core.BlockPos top = net.minecraft.core.BlockPos.containing(at.x, y, at.z);
+        int cx = top.getX() >> 4, cz = top.getZ() >> 4;
+        boolean nearStructure = false;
+        for (int dx = -STRUCTURE_CLEARANCE; dx <= STRUCTURE_CLEARANCE && !nearStructure; dx++) {
+            for (int dz = -STRUCTURE_CLEARANCE; dz <= STRUCTURE_CLEARANCE && !nearStructure; dz++) {
+                net.minecraft.world.level.chunk.ChunkAccess chunk = end.getChunk(cx + dx, cz + dz,
+                        net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_REFERENCES, true);
+                if (chunk != null && chunk.getAllReferences().values().stream().anyMatch(refs -> !refs.isEmpty())) nearStructure = true;
+            }
+        }
+        if (nearStructure) {
+            end.getChunk(cx, cz);
+            int ground = end.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, top.getX(), top.getZ());
+            return ground > end.getMinY() ? new Vec3(at.x, ground + 0.25, at.z) : null;
+        }
+        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) end.getChunk(cx + dx, cz + dz);
+        island(end, top);
+        return new Vec3(top.getX() + 0.5, top.getY() + 1.25, top.getZ() + 0.5);
+    }
+
+    /// A small End island, its flat top at top, narrowing downward (like the End's own small islands).
+    private static void island(ServerLevel end, net.minecraft.core.BlockPos top) {
+        net.minecraft.util.RandomSource random = end.getRandom();
+        net.minecraft.world.level.block.state.BlockState stone = net.minecraft.world.level.block.Blocks.END_STONE.defaultBlockState();
+        float radius = 4.0F + random.nextInt(3);
+        for (int y = 0; radius > 0.5F; y--) {
+            int reach = (int) Math.ceil(radius);
+            for (int x = -reach; x <= reach; x++) {
+                for (int z = -reach; z <= reach; z++) {
+                    if (x * x + z * z > (radius + 1.0F) * (radius + 1.0F)) continue;
+                    net.minecraft.core.BlockPos at = top.offset(x, y, z);
+                    if (end.getBlockState(at).isAir()) end.setBlock(at, stone, 3);
+                }
+            }
+            radius -= 1.0F + random.nextFloat() * 0.5F;
+        }
+    }
+
+    /// No island within this many chunks of a structure.
+    private static final int STRUCTURE_CLEARANCE = 4;
+
     public static @Nullable ServerPlayer onlineOwner(MinecraftServer server, ItemStack stack) {
         UUID owner = owner(stack);
         return owner == null ? null : server.getPlayerList().getPlayer(owner);

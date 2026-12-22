@@ -426,6 +426,22 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A cosmic disc meeting an end crystal: a cosmic boom that takes both.
     public void crystalBoom(Entity crystal) {
+        // (made first, so the explosion's ender pearls can follow it through)
+        Vec3 made = this.level() instanceof ServerLevel madeIn && !this.isCosmicDisc() && this.isCosmic() ? this.becomeCosmicDisc(madeIn) : null;
+        me.gv0id.arbalests.util.CosmicPortal.pearlTarget = made;
+        try {
+            this.crystalExplosion(crystal);
+        } finally {
+            me.gv0id.arbalests.util.CosmicPortal.pearlTarget = null;
+        }
+        if (this.level() instanceof ServerLevel server && this.isCosmicDisc()) {
+            // A Cosmic Disc goes back to its owner through a small cosmic explosion
+            CosmicDiscs.portalAway(server, this.position(), this.getStack());
+        }
+        this.discard();
+    }
+
+    private void crystalExplosion(Entity crystal) {
         Entity owner = this.getOwner();
         if (crystal instanceof EndCrystalProjectileEntity projectile) {
             projectile.cosmicExplosion(this.damageSources().explosion(this, owner), owner == null ? this : owner);
@@ -439,22 +455,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                     net.minecraft.sounds.SoundSource.PLAYERS, 5.5F, 1.0F);
             if (this.level() instanceof ServerLevel server) me.gv0id.arbalests.util.CosmicPortal.cosmicExplosion(server, crystal.position());
         }
-        if (this.level() instanceof ServerLevel server) {
-            if (this.isCosmicDisc()) {
-                // A Cosmic Disc goes back to its owner through a small cosmic explosion
-                CosmicDiscs.portalAway(server, this.position(), this.getStack());
-            } else if (this.isCosmic()) {
-                this.becomeCosmicDisc(server);
-            }
-        }
-        this.discard();
     }
 
     /// The cosmic disc that blew up an end crystal is drawn through to the End, at the matching spot, and is a
     /// Cosmic Disc from then on, its maker's alone. Just made, it only falls (and with no End yet, it is lost).
-    private void becomeCosmicDisc(ServerLevel level) {
+    /// With a recovery compass on its maker, the compass is bound to where it lands, and a small End island is raised
+    /// there for it to land on (unless that is on or by a structure, where it lands on what is there). Returns where
+    /// it lands, or null when there is none.
+    private @Nullable Vec3 becomeCosmicDisc(ServerLevel level) {
         Player maker = this.flicker != null ? this.flicker : this.getOwner() instanceof Player player ? player : null;
-        if (maker == null) return;
+        if (maker == null) return null;
         ItemStack stack = CosmicDiscs.make(this.getStack(), maker);
         ServerLevel to;
         Vec3 at;
@@ -464,12 +474,19 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         } else {
             to = me.gv0id.arbalests.util.CosmicPortal.end(level);
             at = me.gv0id.arbalests.util.CosmicPortal.endPos(level, this.position());
-            if (to == null || at == null) return;
+            if (to == null || at == null) return null;
+        }
+        int compass = CosmicDiscs.recoveryCompass(maker);
+        if (compass >= 0) {
+            Vec3 safe = CosmicDiscs.landing(to, at);
+            if (safe != null) at = safe;
+            CosmicDiscs.bindCompass(maker, compass, net.minecraft.core.BlockPos.containing(at));
         }
         MusicDiscEntity disc = new MusicDiscEntity(to, maker, stack, 0, false, true);
         disc.setPos(at.x, at.y, at.z);
         disc.becomeInert();
         to.addFreshEntity(disc);
+        return at;
     }
 
     // - - - Cosmic Discs - - -

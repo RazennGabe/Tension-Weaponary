@@ -23,6 +23,8 @@ public final class CosmicPortal {
     private static final double PEARL_RANGE = 12.0;
 
     private static boolean endSeen;
+    /// Where this explosion's ender pearls go instead of the End's platform: a Cosmic Disc it just made.
+    public static @Nullable Vec3 pearlTarget;
 
     private CosmicPortal() {
     }
@@ -34,16 +36,18 @@ public final class CosmicPortal {
         @Nullable ServerLevel end = end(level);
         @Nullable Vec3 there = end == null ? null : endPos(level, pos);
         if (end != null && there != null) boom(end, there);
+        // Pearls land on the End's obsidian platform, or by a Cosmic Disc this explosion made (taking their thrower
+        // through only if they hit something there)
+        Vec3 pearlsTo = pearlTarget != null ? pearlTarget.add(0.0, 1.5, 0.0)
+                : Vec3.atBottomCenterOf(ServerLevel.END_SPAWN_POINT).add(0.0, 1.5, 0.0);
         for (Entity pearl : level.getEntities((Entity) null, new AABB(pos, pos).inflate(PEARL_RANGE),
                 e -> e.isAlive() && e.position().distanceTo(pos) <= PEARL_RANGE && isPearl(e))) {
-            if (end != null && there != null) {
-                Vec3 to = endPos(level, pearl.position());
-                if (to != null) {
-                    teleport(pearl, end, to);
-                    continue;
-                }
+            if (end != null) {
+                pearl.setDeltaMovement(Vec3.ZERO);
+                teleport(pearl, end, pearlsTo);
+            } else if (level.dimension() != Level.END) {
+                pearl.discard();
             }
-            if (level.dimension() != Level.END) pearl.discard();
         }
     }
 
