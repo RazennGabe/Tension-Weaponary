@@ -1001,6 +1001,19 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return best;
     }
 
+    /// Whether a disc on a run (tech) has got too far from its thrower, still heading away: TECH_LEASH blocks, or
+    /// GLIDER_LEASH chasing an elytra flier.
+    private boolean pastTechLeash() {
+        Entity owner = this.getOwner();
+        if (owner == null || owner.level() != this.level()) return false;
+        Vec3 away = this.position().subtract(owner.position());
+        double leash = this.chasingGlider() ? GLIDER_LEASH : TECH_LEASH;
+        return away.lengthSqr() > leash * leash && this.getDeltaMovement().dot(away) > 0.0;
+    }
+
+    private static final double TECH_LEASH = 64.0;
+    private static final double GLIDER_LEASH = 128.0;
+
     /// Curving onto the flick target, faster every tick, until it hits or misses (starts getting further away).
     private void tickTracking() {
         if (this.sharpTurnCooldown > 0) this.sharpTurnCooldown--;
@@ -1008,6 +1021,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // (time spent chasing an elytra flier doesn't count: that lasts until it catches or loses them)
         if (this.isCosmic() && this.isTracking() && !this.chasingGlider() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
             this.stopTracking();
+            return;
+        }
+        if (this.isTracking() && this.pastTechLeash()) {
+            // Too far from its thrower: the run is over and it comes back
+            this.stopTracking();
+            this.BOOMERANG = true;
+            this.dealtDamage = 0;
+            this.countDown = 0;
             return;
         }
         if (this.isTracking() && this.BOOMERANG && (this.dealtDamage < 1 || this.countDown < 1)) {
