@@ -136,6 +136,21 @@ public class AngularBoomlParticle extends ArbParticle {
             return this;
         }
 
+        private boolean waterOnly;
+        private boolean sized;
+
+        /// Only the water's colour, not mixed with the disc's.
+        public Factory waterOnly() {
+            this.waterOnly = true;
+            return this;
+        }
+
+        /// Scaled again by the effect's previous roll (a size the spawner chose).
+        public Factory sizedByParameter() {
+            this.sized = true;
+            return this;
+        }
+
         public Factory fixedSize() {
             this.fixedSize = true;
             return this;
@@ -173,13 +188,19 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.scale = this.scale;
             streakParticle.quadSize *= this.scale;
             streakParticle.lifetime = this.lifetime;
+            if (this.sized && parameters.getPrevRoll() > 0.0F) {
+                streakParticle.scale *= parameters.getPrevRoll();
+                streakParticle.quadSize *= parameters.getPrevRoll();
+            }
             streakParticle.fixedSize = this.fixedSize;
             if (this.water) {
                 streakParticle.worldLit = true;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
                         net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
-                // Half the water's colour, half the disc's
-                streakParticle.setColor((((colour >> 16) & 0xFF) / 255.0F + parameters.getRed()) / 2.0F,
+                // The water's colour, mixed with the disc's (half and half unless water only)
+                float wr = ((colour >> 16) & 0xFF) / 255.0F, wg = ((colour >> 8) & 0xFF) / 255.0F, wb = (colour & 0xFF) / 255.0F;
+                if (this.waterOnly) streakParticle.setColor(wr, wg, wb);
+                else streakParticle.setColor((((colour >> 16) & 0xFF) / 255.0F + parameters.getRed()) / 2.0F,
                         (((colour >> 8) & 0xFF) / 255.0F + parameters.getGreen()) / 2.0F,
                         ((colour & 0xFF) / 255.0F + parameters.getBlue()) / 2.0F);
             }

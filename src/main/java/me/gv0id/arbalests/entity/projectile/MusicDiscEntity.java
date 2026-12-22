@@ -105,6 +105,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private boolean passing;
     /// Ticks left passing through the block the returning disc chose to clip through (rather than bounce off).
     private int clipTicks;
+    /// Ticks until the ring for setting off toward a new target (0: none pending).
+    private int targetRingIn;
 
     public MusicDiscEntity(EntityType<? extends MusicDiscEntity> entityType, Level world) {
         super(entityType, world);
@@ -273,11 +275,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }
+        if (this.targetRingIn > 0 && --this.targetRingIn == 0) this.shockwave(ModParticles.DISC_TARGET_BOOM);
         if (this.isInWater()){
             if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
                 wasInWater = false;
             } else {
+                // Breaking through the surface
+                if (!wasInWater) this.surfaceRing();
                 wasInWater = true;
+                this.wakeRings();
             }
         } else if (inGroundTime < 1){
             wasInWater = false;
@@ -474,8 +480,31 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.shockwave(type, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0));
     }
 
+    /// A small ring flat on the water where the disc broke through its surface.
+    private void surfaceRing() {
+        BlockPos pos = this.blockPosition();
+        for (int i = 0; i < 3 && !this.level().getFluidState(pos.above()).isEmpty(); i++) pos = pos.above();
+        net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
+        if (!fluid.is(net.minecraft.tags.FluidTags.WATER) || !this.level().getFluidState(pos.above()).isEmpty()) return;
+        double surface = pos.getY() + fluid.getHeight(this.level(), pos);
+        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()));
+    }
+
+    /// Rings in the water's colour while it flies fast underwater, every WAKE_INTERVAL ticks, bigger the faster.
+    private void wakeRings() {
+        double speed = this.getDeltaMovement().length();
+        if (speed < WAKE_MIN_SPEED || this.tickCount % WAKE_INTERVAL != 0) return;
+        this.shockwave(ModParticles.DISC_WAKE_BOOM, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0),
+                (float) (speed / WAKE_MIN_SPEED));
+    }
+
     /// A shockwave ring at a point, its face toward the given direction.
     private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at) {
+        this.shockwave(type, facing, at, 0.0F);
+    }
+
+    /// As above; size is passed to rings that are sized by their spawner (0 for none).
+    private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size) {
         if (!(this.level() instanceof ServerLevel server)) return;
         Vec3 d = facing;
         if (d.lengthSqr() < 1.0E-6) return;
@@ -486,7 +515,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // In the colour of the disc it carries
         int colour = this.music().getAccentColor();
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
-                        ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, 0F, yaw, pitch),
+                        ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
                 at.x, at.y, at.z, 1, 0, 0, 0, 0);
     }
 
@@ -686,6 +715,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double SKIP_FLAT_REBOUND = 0.3;
     /// Horizontal speed kept by each skip off water.
     private static final double SKIP_FRICTION = 0.98;
+    /// Speed kept each tick underwater (arrows keep 0.6).
+    private static final float WATER_INERTIA = 0.9F;
+    /// Underwater wake rings: from this speed (blocks per tick), every this many ticks.
+    private static final double WAKE_MIN_SPEED = 0.6;
+    private static final int WAKE_INTERVAL = 3;
     /// Slowest horizontal speed (blocks per tick) that still skips: coming in flat, and at the steepest angle.
     private static final double SKIP_MIN_SPEED_FLAT = 0.1;
     private static final double SKIP_MIN_SPEED_STEEP = 0.35;
@@ -756,6 +790,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
                 double vel = this.getDeltaMovement().length();
                 vec3d = targetPos.add(this.position().reverse()).normalize().scale(vel * 1);
+                // A ring a tick later, as it sets off for the next target
+                this.targetRingIn = 1;
             }
             else {
                 Compat.deflect(this, ProjectileDeflection.REVERSE, entity, this.getOwner(), false);
@@ -998,6 +1034,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.pickup != Pickup.ALLOWED) {
             super.tickDespawn();
         }
+    }
+
+    @Override
+    protected float getWaterInertia() {
+        return WATER_INERTIA;
     }
 
     public int getColor() {

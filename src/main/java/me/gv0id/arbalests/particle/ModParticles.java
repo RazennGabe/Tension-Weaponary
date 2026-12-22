@@ -30,6 +30,10 @@ public class ModParticles{
     public static final ParticleType<AngularColoredParticleEffect> DISC_BOOM = register("disc_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Skipping on water: flat on the surface.
     public static final ParticleType<AngularColoredParticleEffect> DISC_WATER_BOOM = register("disc_water_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    /// Hitting a mob and flying on to the next target, a tick later, facing the new way.
+    public static final ParticleType<AngularColoredParticleEffect> DISC_TARGET_BOOM = register("disc_target_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    /// Flying fast underwater, in the water's colour; its size (times the base) rides in the previous-roll slot.
+    public static final ParticleType<AngularColoredParticleEffect> DISC_WAKE_BOOM = register("disc_wake_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Bouncing off a block: smaller and quicker still, flat on the block's face.
     public static final ParticleType<AngularColoredParticleEffect> DISC_WALL_BOOM = register("disc_wall_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
 
