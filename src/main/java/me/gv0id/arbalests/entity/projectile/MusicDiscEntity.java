@@ -748,7 +748,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
     private static final double WALL_REFERENCE_SPEED = 1.0;
-    private static final double WATER_REFERENCE_SPEED = 0.4;
+    private static final double WATER_REFERENCE_SPEED = 1.2;
     private static final int WAKE_INTERVAL = 3;
     /// Slowest horizontal speed (blocks per tick) that still skips: coming in flat, and at the steepest angle.
     private static final double SKIP_MIN_SPEED_FLAT = 0.1;
