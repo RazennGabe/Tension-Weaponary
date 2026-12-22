@@ -8,7 +8,7 @@ import net.minecraft.sounds.SoundEvent;
 /// The mod's own sounds, all CC0, from Kenney's Impact Sounds: see
 /// assets/arbalests/sounds/copper_disc/CREDITS.txt.
 public final class ModSounds {
-    /// Being thrown: a tin knock.
+    /// Being thrown: a heavy bell, played quietly under the vanilla trident throw.
     public static final SoundEvent COPPER_DISC_THROW = register("entity.copper_disc.throw");
     /// Bouncing off or landing on a block: a heavy glass impact.
     public static final SoundEvent COPPER_DISC_BOUNCE = register("entity.copper_disc.bounce");

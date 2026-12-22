@@ -1,7 +1,7 @@
 All CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ - converted to mono Ogg Vorbis.
 
 Kenney "Impact Sounds" (kenney.nl), see LICENSE-Kenney-Impact-Sounds-CC0.txt:
-  throw_tin_medium_0..4.ogg     <- impact_tin_medium_000..004     (throwing)
+  throw_bell_heavy_0..4.ogg     <- impact_bell_heavy_000..004     (throwing, quietly under the trident throw)
   hit_plate_heavy_0..4.ogg      <- impact_plate_heavy_000..004    (hitting a mob)
   water_generic_light_0..4.ogg  <- impact_generic_light_000..004  (skipping off water)
   strike_mining_0..4.ogg        <- impact_mining_000..004         (turning back, deflected by a player)

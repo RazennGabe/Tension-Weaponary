@@ -121,7 +121,11 @@ public class CopperDiscItem extends Item {
             itemStack.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
         }
         world.playSound(
-                null, user.getX(), user.getY(), user.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_THROW, SoundSource.PLAYERS, 0.8F, 1.0F / (world.getRandom().nextFloat() * 0.2F + 0.9F)
+                null, user.getX(), user.getY(), user.getZ(), net.minecraft.sounds.SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.5F, 0.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F)
+        );
+        // With a quiet bell under it
+        world.playSound(
+                null, user.getX(), user.getY(), user.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_THROW, SoundSource.PLAYERS, 0.25F, 1.0F / (world.getRandom().nextFloat() * 0.2F + 0.9F)
         );
         if (world instanceof ServerLevel serverWorld) {
             ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();
