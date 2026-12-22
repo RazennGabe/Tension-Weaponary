@@ -375,10 +375,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (wasCosmic && spend) this.spend();
     }
 
-    /// A spent cosmic disc: no trail, nothing redirects it, and it heads home to its owner through everything.
+    /// A spent cosmic disc: no trail, nothing redirects it, and it heads home to its owner through everything. A true
+    /// Cosmic Disc only heads home.
     private void spend() {
-        this.getEntityData().set(SPENT, true);
-        this.ghost = true;
+        // (a true Cosmic Disc keeps its halo: it comes home as it is, and its owner can still deflect it)
+        if (!this.isCosmicDisc()) {
+            this.getEntityData().set(SPENT, true);
+            this.ghost = true;
+        }
         this.BOOMERANG = true;
         this.dealtDamage = 0;
         this.countDown = 0;
@@ -852,7 +856,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.cosmicRunTicks = 0;
             return;
         }
-        if (this.hitWasTracking) {
+        // (a true Cosmic Disc's halo never breaks: on a run it is deflected like any other time)
+        if (this.hitWasTracking && !this.isCosmicDisc()) {
             // A plain hit while it tracked a flick target (a deflect): its halo breaks, and it goes back to its owner,
             // passing through everything
             if (!this.isUnstable()) {
