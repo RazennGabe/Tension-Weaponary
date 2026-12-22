@@ -178,7 +178,10 @@ public class AngularBoomlParticle extends ArbParticle {
                 streakParticle.worldLit = true;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
                         net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
-                streakParticle.setColor(((colour >> 16) & 0xFF) / 255.0F, ((colour >> 8) & 0xFF) / 255.0F, (colour & 0xFF) / 255.0F);
+                // Half the water's colour, half the disc's
+                streakParticle.setColor((((colour >> 16) & 0xFF) / 255.0F + parameters.getRed()) / 2.0F,
+                        (((colour >> 8) & 0xFF) / 255.0F + parameters.getGreen()) / 2.0F,
+                        ((colour & 0xFF) / 255.0F + parameters.getBlue()) / 2.0F);
             }
             streakParticle.startAlpha = streakParticle.alpha * this.opacity;
             streakParticle.setAlpha(streakParticle.startAlpha);

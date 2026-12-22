@@ -300,6 +300,29 @@ public class CopperDiscItem extends Item {
         public ParticleType<RibbonTrailEffect> getParticleType() { return particleType; }
         public int getColor() { return color; }
 
+        /// The disc's colour for its effects (rings): its trail colour, or for a textured trail, the average colour of
+        /// that texture (brightened).
+        public int getAccentColor() {
+            return switch (this) {
+                case NONE -> ARGB.colorFromFloat(1F, 0.925F, 0.356F, 0.178F);
+                case D13 -> ARGB.colorFromFloat(1F, 0.694F, 0.650F, 0.406F);
+                case D_5 -> ARGB.colorFromFloat(1F, 0.278F, 0.822F, 0.795F);
+                case D_CHIRP -> ARGB.colorFromFloat(1F, 0.894F, 0.206F, 0.217F);
+                case D_CREATOR -> ARGB.colorFromFloat(1F, 0.578F, 0.645F, 0.455F);
+                case D_CREATOR_MUSIC_BOX -> ARGB.colorFromFloat(1F, 0.837F, 0.482F, 0.263F);
+                case D_FAR -> ARGB.colorFromFloat(1F, 0.366F, 0.782F, 0.318F);
+                case D_MELLOHI -> ARGB.colorFromFloat(1F, 0.607F, 0.406F, 0.694F);
+                case D_OTHERSIDE -> ARGB.colorFromFloat(1F, 0.370F, 0.730F, 0.629F);
+                case D_PIGSTEP -> ARGB.colorFromFloat(1F, 0.944F, 0.425F, 0.156F);
+                case D_PRECIPICE -> ARGB.colorFromFloat(1F, 0.610F, 0.587F, 0.490F);
+                case D_RELIC -> ARGB.colorFromFloat(1F, 0.571F, 0.554F, 0.529F);
+                case D_WARD -> ARGB.colorFromFloat(1F, 0.454F, 0.743F, 0.357F);
+                // A black ring would vanish against most things
+                case D_STAL -> ARGB.colorFromFloat(1F, 0.25F, 0.25F, 0.25F);
+                default -> this.color;
+            };
+        }
+
         @Override
         public String getSerializedName() {
             if (this.item == null) {

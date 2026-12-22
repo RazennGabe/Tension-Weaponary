@@ -483,7 +483,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // The ring's face points along (-sin p sin y, cos p, -sin p cos y) for pitch p and yaw y, in degrees
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
-        server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type, 1F, 1F, 1F, 0F, yaw, pitch, 0F, yaw, pitch),
+        // In the colour of the disc it carries
+        int colour = this.music().getAccentColor();
+        server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
+                        ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, 0F, yaw, pitch),
                 at.x, at.y, at.z, 1, 0, 0, 0, 0);
     }
 
@@ -1007,10 +1010,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return this.inGroundTime < 1 && !this.isInWater() ? 1.0F : 0.0F;
     }
 
+    /// The music disc it carries (or none), which sets its trail and colours.
+    private CopperDiscItem.Music music() {
+        ArrayList<ItemStack> list = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(Objects.requireNonNull(getStack().get(DataComponents.CHARGED_PROJECTILES))));
+        return CopperDiscItem.getMusic(list.isEmpty()? null : list.getFirst());
+    }
+
     private void spawnParticles(int amount) {
         if (amount <= 0) return;
-        ArrayList<ItemStack> list = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(Objects.requireNonNull(getStack().get(DataComponents.CHARGED_PROJECTILES))));
-        CopperDiscItem.Music music = CopperDiscItem.getMusic(list.isEmpty()? null : list.getFirst());
+        CopperDiscItem.Music music = this.music();
         RibbonTrailEffect.attach(music.getParticleType(), music.getColor(), this, 0.5F, 8);
     }
 
