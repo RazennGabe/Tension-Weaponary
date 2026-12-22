@@ -142,6 +142,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             //this.setVelocity(this.getVelocity().add(0,Math.min( (float)(ROTATION_SPEED * (this.getVelocity().lengthSquared()) / 1000), 0.04),0));
         }
         Entity owner = this.getOwner();
+        if (BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner == null && !this.level().isClientSide()) {
+            // Nobody to return to (the owner left, or was never loaded back): stop flying and drop like an item
+            this.BOOMERANG = false;
+            this.setNoPhysics(false);
+            this.setNoGravity(false);
+        }
         if ( BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner != null){
             if (!this.isOwnerAlive()) {
                 if (this.level() instanceof ServerLevel serverWorld && this.pickup == Pickup.ALLOWED) {
@@ -161,7 +167,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
                 }
 
-                this.setNoPhysics(true);
+                // Solid for a while on the way back (it bounces off blocks), then it passes through them
+                boolean passThrough = this.returnTimer >= RETURN_SOLID_TICKS;
+                if (passThrough && !this.isNoPhysics()) this.setInGround(false);
+                this.setNoPhysics(passThrough);
+                if (passThrough && !this.level().isClientSide()) {
+                    // Arrows passing through blocks hit nothing: look for entities along this tick's move
+                    EntityHitResult hit = this.findHitEntity(this.position(), this.position().add(this.getDeltaMovement()));
+                    if (hit != null) this.returnHit(hit.getEntity());
+                }
                 Vec3 vec3d = owner.getEyePosition().add(Compat.unitVec(owner.getNearestViewDirection()).scale(0.5)).subtract(this.getEyePosition());
                 //this.setPos(this.getX(), this.getY() + vec3d.y * 0.015 * (double)returnSpeed, this.getZ());
                 double d = 0.05 * (double)returnSpeed;
@@ -178,22 +192,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (dealtDamage > 0 && countDown > 0){
             countDown--;
         }
+        if (BOOMERANG && !this.returning() && ++this.flightTicks >= MAX_FLIGHT_TICKS) {
+            countDown = 0;
+        }
         super.tick();
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }
         if (this.isInWater()){
-            if (!wasInWater){
-                boolean b = this.level().getBlockState(this.blockPosition()).isAir();
-                boolean a = this.level().getBlockState(BlockPos.containing(this.position().add(0D,1D,0D))).isAir();
-                double blockLevel = this.position().y - this.getBlockY();
-                if (Math.abs(this.getXRot()) < 45 && (b || (!b && blockLevel > 0.1 && a))){
-                    this.setDeltaMovement(this.getDeltaMovement().multiply(1,-BOUNCE_STRENGHT,1));
-                }
+            if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
+                wasInWater = false;
+            } else {
+                wasInWater = true;
             }
-
-            wasInWater = true;
         } else if (inGroundTime < 1){
+            wasInWater = false;
             spawnParticles(1);
         }
 
@@ -207,7 +220,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Nullable
     @Override
     protected EntityHitResult findHitEntity(Vec3 currentPosition, Vec3 nextPosition) {
-        return this.dealtDamage < 1 ? null : super.findHitEntity(currentPosition, nextPosition);
+        if (this.dealtDamage < 1 && !this.returning()) return null;
+        EntityHitResult hit = super.findHitEntity(currentPosition, nextPosition);
+        if (hit != null && this.returning() && (hit.getEntity() == this.getOwner() || this.returnHits.contains(hit.getEntity().getId()))) {
+            return null;
+        }
+        return hit;
     }
 
     public Vec3 bounce( BlockHitResult blockHitResult,Vec3 entityVel, double bounceStrenght){
@@ -245,6 +263,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         countDown = LIFE_CYCLE * 2;
         lastAffected = null;
         returnTimer = 0;
+        flightTicks = 0;
+        returnHits.clear();
 
         if(deflector instanceof Projectile projectile) this.setOwner(projectile.getOwner());
         if(deflector instanceof Player playerEntity) this.setOwner(playerEntity);
@@ -318,20 +338,121 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
         }
 
-        Vec3 eyePos = this.getEyePosition();
         Vec3 vel = this.getDeltaMovement();
-        super.onHitBlock(blockHitResult);
-
-        if (vel.lengthSqr() > 0.5 && dealtDamage > 0){
-            this.setXRot(getXRot() + 20F * (float)(Math.random() > 0.5 ? -1 : 1));
-            this.setDeltaMovement(bounce(blockHitResult,vel, BOUNCE_STRENGHT));
-            this.setInGround(false);
+        if (this.returning()) {
+            // On the way back it only glances off blocks, until it starts passing through them
+            this.bounceOff(blockHitResult, vel, RETURN_BOUNCE);
+        } else if (vel.lengthSqr() > 0.5 && dealtDamage > 0) {
+            this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
+            this.addFlightTime();
             dealtDamage--;
-        }
-        else {
+        } else {
+            // Too slow, or out of bounces: stick like an arrow
             dealtDamage = 0;
+            super.onHitBlock(blockHitResult);
         }
     }
+
+    /// Bounces off the face it hit. Vanilla's arrow hit isn't run (it moves the disc back, stops it and sticks it in
+    /// the block): the block still gets its hit, the disc is put just off the face, out of the block, and leaves
+    /// with the part of its speed along the face slowed a little and the part into the face reversed and halved.
+    private void bounceOff(BlockHitResult hit, Vec3 velocity, double strength) {
+        net.minecraft.world.level.block.state.BlockState state = this.level().getBlockState(hit.getBlockPos());
+        state.onProjectileHit(this.level(), state, hit, this);
+        Vec3 face = Compat.unitVec(hit.getDirection());
+        Vec3 into = face.scale(velocity.dot(face));
+        Vec3 along = velocity.subtract(into);
+        Vec3 bounced = along.scale(BOUNCE_FRICTION).subtract(into.scale(strength));
+        Vec3 contact = hit.getLocation().add(face.scale(SURFACE_GAP));
+        //? if <1.21.2 {
+        // This version's arrow tick still moves the disc by its speed after the hit: start that move from the contact
+        this.setPos(contact.subtract(bounced));
+        //?} else {
+        /*this.setPos(contact);
+        *///?}
+        this.setDeltaMovement(bounced);
+        this.setInGround(false);
+        this.markMoved();
+        this.playSound(SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F + this.random.nextFloat() * 0.2F);
+    }
+
+    /// Skips off the water's surface like a flat stone when it comes in shallow and fast: put back on the surface,
+    /// bounced up. Returns whether it skipped.
+    private boolean skipOnWater() {
+        Vec3 velocity = this.getDeltaMovement();
+        double horizontal = velocity.horizontalDistance();
+        if (velocity.y >= 0.0 || horizontal < 0.3 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
+        BlockPos pos = this.blockPosition();
+        net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
+        if (!fluid.is(net.minecraft.tags.FluidTags.WATER)) {
+            pos = pos.below();
+            fluid = this.level().getFluidState(pos);
+            if (!fluid.is(net.minecraft.tags.FluidTags.WATER)) return false;
+        }
+        // Only off the top of the water, not deeper down
+        if (!this.level().getFluidState(pos.above()).isEmpty()) return false;
+        double surface = pos.getY() + fluid.getHeight(this.level(), pos);
+        this.setPos(this.getX(), surface + SURFACE_GAP, this.getZ());
+        this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT, velocity.z * SKIP_FRICTION);
+        this.markMoved();
+        this.playSound(SoundEvents.GENERIC_SPLASH, 0.5F, 1.6F + this.random.nextFloat() * 0.2F);
+        this.addFlightTime();
+        return true;
+    }
+
+    /// Sends the changed speed to clients right away.
+    private void markMoved() {
+        //? if >=1.21.11 {
+        /*this.needsSync = true;
+        *///?} else {
+        this.hasImpulse = true;
+        //?}
+    }
+
+    /// Flight time each bounce (off a block or water) adds, and the most flight time it can have left.
+    private static final float BOUNCE_TIME = 6;
+    private static final float MAX_COUNTDOWN = 30;
+    /// Longest the disc flies out before it returns, however much it bounces.
+    private static final int MAX_FLIGHT_TICKS = 100;
+    /// On the way back it bounces off blocks for this long, then passes through them.
+    private static final int RETURN_SOLID_TICKS = 20;
+    /// How hard it bounces off blocks on the way back.
+    private static final double RETURN_BOUNCE = 0.3;
+
+    private int flightTicks;
+    /// Entities already hit on the way back, so each is hit once.
+    private final java.util.Set<Integer> returnHits = new java.util.HashSet<>();
+
+    private void addFlightTime() {
+        if (!this.returning()) {
+            this.countDown = Math.min(this.countDown + BOUNCE_TIME, MAX_COUNTDOWN);
+        }
+    }
+
+    /// Hit on the way back: damage and knockback, without turning the disc from its way home.
+    private void returnHit(Entity entity) {
+        if (entity == this.getOwner() || !this.returnHits.add(entity.getId())) return;
+        Entity owner = this.getOwner();
+        DamageSource damageSource = this.damageSources().trident(entity, owner == null ? this : owner);
+        float damage = this.pDmg;
+        if (this.level() instanceof ServerLevel serverWorld) {
+            damage = EnchantmentHelper.modifyDamage(serverWorld, Objects.requireNonNull(this.getWeaponItem()), entity, damageSource, damage);
+        }
+        if (Compat.hurtOrSimulate(entity, damageSource, damage) && entity instanceof LivingEntity livingEntity) {
+            this.doKnockback(livingEntity, damageSource);
+            this.doPostHurtEffects(livingEntity);
+        }
+        this.playSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.2F);
+    }
+
+    /// How far off a surface a bounce puts the disc.
+    private static final double SURFACE_GAP = 0.05;
+    /// Speed kept along a block's face when bouncing off it.
+    private static final double BOUNCE_FRICTION = 0.8;
+    /// Steepest dive (down per horizontal) that still skips off water.
+    private static final double SKIP_MAX_SLOPE = 0.6;
+    /// Horizontal speed kept by each skip off water.
+    private static final double SKIP_FRICTION = 0.85;
 
     public class EntityDist implements Comparator<EntityDist>{
 
@@ -355,6 +476,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected void onHitEntity(EntityHitResult entityHitResult) {
         Entity entity = entityHitResult.getEntity();
+        if (this.returning()) {
+            this.returnHit(entity);
+            return;
+        }
         if (entity.equals(lastAffected))
             return;
 
@@ -591,6 +716,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     //?}
 
     private void saveExtra(SaveData data) {
+        // Everything the flight depends on, so a disc loaded back (a relog, a chunk reload) carries on as it was
+        data.putBoolean("Boomerang", this.BOOMERANG);
+        data.putInt("HitsLeft", this.dealtDamage);
+        data.putFloat("CountDown", this.countDown);
+        data.putInt("ReturnTimer", this.returnTimer);
+        data.putInt("FlightTicks", this.flightTicks);
+        data.putFloat("Damage", this.pDmg);
+        data.putBoolean("JukeboxUsed", this.interactedWithJukebox);
         data.putStack("Item", this.getStack());
         if (!this.getStack().isEmpty()) {
             data.putFloat("ItemRotation", this.getRotation());
@@ -598,6 +731,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private void loadExtra(SaveData data) {
+        this.BOOMERANG = data.getBoolean("Boomerang", this.BOOMERANG);
+        this.dealtDamage = data.getInt("HitsLeft", this.dealtDamage);
+        this.countDown = data.getFloat("CountDown", this.countDown);
+        this.returnTimer = data.getInt("ReturnTimer", this.returnTimer);
+        this.flightTicks = data.getInt("FlightTicks", this.flightTicks);
+        this.pDmg = data.getFloat("Damage", this.pDmg);
+        this.interactedWithJukebox = data.getBoolean("JukeboxUsed", this.interactedWithJukebox);
         ItemStack itemStack = data.getStack("Item");
         this.setHeldItemStack(itemStack);
         if (!itemStack.isEmpty()) {
