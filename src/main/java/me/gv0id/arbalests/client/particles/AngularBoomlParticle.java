@@ -240,7 +240,10 @@ public class AngularBoomlParticle extends ArbParticle {
         public Particle createParticle(AngularColoredParticleEffect parameters, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
         //?}
             AngularBoomlParticle streakParticle = new AngularBoomlParticle(clientWorld, d, e, f, this.spriteProvider);
-            streakParticle.setColor(parameters.getRed(),parameters.getGreen(), parameters.getBlue());
+            // (lightened: moved toward white; the water-tinted ones lighten the water's colour instead, below)
+            float toWhite = this.water ? 0.0F : this.lighten;
+            streakParticle.setColor(Mth.lerp(toWhite, parameters.getRed(), 1.0F), Mth.lerp(toWhite, parameters.getGreen(), 1.0F),
+                    Mth.lerp(toWhite, parameters.getBlue(), 1.0F));
             streakParticle.setAlpha(parameters.getAlpha());
             streakParticle.roll = parameters.getLerpedRoll(1);
             streakParticle.yaw = parameters.getLerpedYaw(1);
