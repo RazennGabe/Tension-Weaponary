@@ -512,7 +512,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private boolean skipOnWater() {
         Vec3 velocity = this.getDeltaMovement();
         double horizontal = velocity.horizontalDistance();
-        if (velocity.y >= 0.0 || horizontal < 0.3 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
+        if (velocity.y >= 0.0 || horizontal < 0.2 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
         BlockPos pos = this.blockPosition();
         net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
         if (!fluid.is(net.minecraft.tags.FluidTags.WATER)) {
@@ -672,7 +672,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Speed kept along a block's face when bouncing off it.
     private static final double BOUNCE_FRICTION = 1.0;
     /// Steepest dive (down per horizontal) that still skips off water.
-    private static final double SKIP_MAX_SLOPE = 0.6;
+    private static final double SKIP_MAX_SLOPE = 1.2;
     /// Horizontal speed kept by each skip off water.
     private static final double SKIP_FRICTION = 0.95;
 
