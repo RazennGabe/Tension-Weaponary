@@ -29,6 +29,8 @@ public class AngularBoomlParticle extends ArbParticle {
     float startAlpha = 1.0F;
     /// For textures that grow by themselves: grown only a little (4% a tick), and fading only over its last third.
     boolean fixedSize;
+    /// How much a fixed-size one still grows each tick.
+    float growth = 1.04F;
 
     protected AngularBoomlParticle(ClientLevel clientWorld, double d, double e, double f, SpriteSet spriteProvider) {
         super(clientWorld, d, e, f, spriteProvider);
@@ -52,7 +54,7 @@ public class AngularBoomlParticle extends ArbParticle {
     public void tick() {
         if (this.fixedSize) {
             // The texture grows by itself: only a little more on top
-            this.quadSize *= 1.04F;
+            this.quadSize *= this.growth;
             if (this.age > this.lifetime * 2 / 3) this.alpha -= this.startAlpha * 3.0F / this.lifetime;
             if (this.age++ >= this.lifetime) this.remove();
             else this.setSpriteFromAge(this.spriteProvider);
@@ -154,9 +156,16 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         public Factory fixedSize() {
+            return this.fixedSize(1.04F);
+        }
+
+        public Factory fixedSize(float growth) {
             this.fixedSize = true;
+            this.growth = growth;
             return this;
         }
+
+        private float growth = 1.04F;
 
         private boolean fixedSize;
 
@@ -195,6 +204,7 @@ public class AngularBoomlParticle extends ArbParticle {
                 streakParticle.quadSize *= parameters.getPrevRoll();
             }
             streakParticle.fixedSize = this.fixedSize;
+            streakParticle.growth = this.growth;
             if (this.water) {
                 streakParticle.worldLit = true;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
