@@ -45,6 +45,12 @@ public class ArbalestsFabricClient implements ClientModInitializer {
         me.gv0id.arbalests.client.render.item.LegacyItemModels.modelLookup =
                 id -> net.minecraft.client.Minecraft.getInstance().getModelManager().getModel(id);
         *///?}
+        //? if <1.21.2 {
+        /*// The cosmic shader (from 1.21.2 on it is loaded through its render type)
+        net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback.EVENT.register(context -> context.register(
+                me.gv0id.arbalests.client.render.RenderLayer.END_CUTOUT_SHADER_ID, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX,
+                shader -> me.gv0id.arbalests.client.render.RenderLayer.endCutoutShader = shader));
+        *///?}
 
         ModParticles.register(new ModParticles.Registrar() {
             @Override

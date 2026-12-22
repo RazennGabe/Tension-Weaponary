@@ -2172,8 +2172,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The trail only grows while the disc flies: not once it is stuck in the ground or in water.
     @Override
     public float trailWidth() {
-        return this.inGroundTime < 1 && !this.isCosmic() && !this.isSpent() ? 1.0F : 0.0F;
+        // Once a disc has been cosmic it has no normal trail for the rest of its flight
+        if (this.isCosmic()) this.beenCosmic = true;
+        else if (this.inGroundTime > 4) this.beenCosmic = false;
+        return this.inGroundTime < 1 && !this.isCosmic() && !this.isSpent() && !this.beenCosmic ? 1.0F : 0.0F;
     }
+
+    /// Whether it has been cosmic on this flight (client side, for its trail).
+    private boolean beenCosmic;
 
     @Override
     public float trailWidth(ParticleType<RibbonTrailEffect> type) {

@@ -213,6 +213,11 @@ public class RibbonTrailParticle extends ArbParticle {
             this.target = null;
         }
         this.updateWet();
+        // A cosmic trail goes at once when its disc stops being cosmic, rather than trailing off
+        if (this.cosmic && this.target != null && this.sourceWidth() <= 0.0F) {
+            this.remove();
+            return;
+        }
         if (this.target != null) {
             this.record();
         }

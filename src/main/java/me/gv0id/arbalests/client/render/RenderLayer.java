@@ -291,4 +291,31 @@ public class RenderLayer {
                     )
     );
     //?}
+    //? if <1.21.2 {
+    /*public static final net.minecraft.resources.ResourceLocation STARS = me.gv0id.arbalests.Arbalests.identifierOf("textures/particle/white_stars.png");
+    public static final net.minecraft.resources.ResourceLocation END_CUTOUT_SHADER_ID = me.gv0id.arbalests.Arbalests.identifierOf("rendertype_end_cutout_legacy");
+
+    /// The cosmic shader, loaded by the loader's shader registration (null until then, or if it failed to load).
+    public static net.minecraft.client.renderer.ShaderInstance endCutoutShader;
+
+    public static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.RenderType> END_CUTOUT = net.minecraft.Util.memoize(
+            texture -> net.minecraft.client.renderer.RenderType.create(
+                    "arbalests_end_cutout",
+                    com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX,
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS,
+                    1536,
+                    false,
+                    false,
+                    net.minecraft.client.renderer.RenderType.CompositeState.builder()
+                            .setShaderState(new net.minecraft.client.renderer.RenderStateShard.ShaderStateShard(() -> endCutoutShader))
+                            .setTextureState(net.minecraft.client.renderer.RenderStateShard.MultiTextureStateShard.builder()
+                                    .add(texture, false, false)
+                                    .add(net.minecraft.client.renderer.blockentity.TheEndPortalRenderer.END_SKY_LOCATION, false, false)
+                                    .add(STARS, false, false)
+                                    .build())
+                            .setTransparencyState(net.minecraft.client.renderer.RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                            .setOutputState(net.minecraft.client.renderer.RenderStateShard.PARTICLES_TARGET)
+                            .setWriteMaskState(net.minecraft.client.renderer.RenderStateShard.COLOR_DEPTH_WRITE)
+                            .createCompositeState(false)));
+    *///?}
 }

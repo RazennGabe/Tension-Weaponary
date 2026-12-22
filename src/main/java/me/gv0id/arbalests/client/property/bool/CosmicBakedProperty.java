@@ -22,7 +22,7 @@ public class CosmicBakedProperty implements ConditionalItemModelProperty {
     public static final MapCodec<CosmicBakedProperty> CODEC = MapCodec.unit(new CosmicBakedProperty());
 
     public static boolean baked() {
-        //? if >=1.21.2 && <1.21.9 {
+        //? if <1.21.9 {
         return !CosmicParticles.useShader();
         //?} else {
         /*return true;

@@ -81,7 +81,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.rotation));
             int j = this.getLight(musicDiscEntityState.glow, 15728880, i);
             matrixStack.scale(0.5F, 0.5F, 0.5F);
-            //? if >=1.21.2 && <1.21.9 {
+            //? if <1.21.9 {
             if (musicDiscEntityState.cosmicShader) {
                 // The cosmic disc through the cosmic shader: its black shows the end's starfield
                 RenderType cosmicType = ClientCompat.endCutout(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);

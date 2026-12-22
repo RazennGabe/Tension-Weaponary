@@ -59,7 +59,10 @@ public final class CosmicParticles {
 
     /// Whether cosmic particles should draw with the custom end-portal shader right now.
     public static boolean useShader() {
-        //? if >=1.21.2 && <1.21.11 {
+        //? if <1.21.11 {
+        //? if <1.21.2 {
+        /*if (me.gv0id.arbalests.client.render.RenderLayer.endCutoutShader == null) return false;
+        *///?}
         long now = System.nanoTime();
         if (now - lastCheck > 500_000_000L || lastCheck == 0) {
             // Particles ask several times per frame; the shader pack state only changes when the player switches packs

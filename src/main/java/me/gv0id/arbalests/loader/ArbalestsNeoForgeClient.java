@@ -48,6 +48,16 @@ public class ArbalestsNeoForgeClient {
         });
         me.gv0id.arbalests.client.render.item.LegacyItemModels.modelLookup = id -> net.minecraft.client.Minecraft.getInstance()
                 .getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(id));
+        // The cosmic shader (from 1.21.2 on it is loaded through its render type)
+        modBus.addListener(net.neoforged.neoforge.client.event.RegisterShadersEvent.class, event -> {
+            try {
+                event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                                me.gv0id.arbalests.client.render.RenderLayer.END_CUTOUT_SHADER_ID, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                        shader -> me.gv0id.arbalests.client.render.RenderLayer.endCutoutShader = shader);
+            } catch (java.io.IOException e) {
+                Arbalests.LOGGER.error("Couldn't load the cosmic shader", e);
+            }
+        });
         ^///?}
 
         //? if <26.4 {

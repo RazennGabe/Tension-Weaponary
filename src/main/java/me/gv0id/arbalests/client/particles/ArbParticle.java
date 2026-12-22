@@ -150,9 +150,10 @@ public abstract class ArbParticle
         return this.isCosmic() && CosmicParticles.useShader() ? ParticleRenderType.CUSTOM : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
     *///?} else {
-    /*@Override
+    /*// Cosmic particles go in the CUSTOM batch, which ParticleEngineCosmicMixin draws with the end-portal shader
+    @Override
     public ParticleRenderType getRenderType() {
-        return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        return this.isCosmic() && CosmicParticles.useShader() ? ParticleRenderType.CUSTOM : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
     }
     *///?}
 }
