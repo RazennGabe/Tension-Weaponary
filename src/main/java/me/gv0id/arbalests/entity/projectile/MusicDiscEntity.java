@@ -275,7 +275,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }
-        if (this.targetRingIn > 0 && --this.targetRingIn == 0) this.shockwave(ModParticles.DISC_LOCK_RING);
+        if (this.targetRingIn > 0 && --this.targetRingIn == 0) {
+            Vec3 d = this.getDeltaMovement();
+            Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(LOCK_RING_AHEAD);
+            this.shockwave(ModParticles.DISC_LOCK_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(ahead));
+        }
         if (this.isInWater()){
             if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
                 wasInWater = false;
@@ -361,8 +365,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
             double vel = this.getDeltaMovement().length();
             this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
-            // Locking onto its first target: the same ring a tick later as setting off for the next one
-            this.targetRingIn = 1;
+            // Locking onto its first target: the same ring a moment later as setting off for the next one
+            this.targetRingIn = LOCK_RING_DELAY;
         }
         else {
             this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
@@ -753,6 +757,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double WAKE_MIN_SPEED = 0.6;
     /// How far ahead of the disc (blocks) the strike animation appears.
     private static final double STRIKE_EFFECT_AHEAD = 0.4;
+    /// The ring for setting off toward a target: this many ticks after the lock, this far ahead of the disc.
+    private static final int LOCK_RING_DELAY = 2;
+    private static final double LOCK_RING_AHEAD = 0.3;
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
@@ -829,8 +836,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
                 double vel = this.getDeltaMovement().length();
                 vec3d = targetPos.add(this.position().reverse()).normalize().scale(vel * 1);
-                // A ring a tick later, as it sets off for the next target
-                this.targetRingIn = 1;
+                // A ring a moment later, as it sets off for the next target
+                this.targetRingIn = LOCK_RING_DELAY;
             }
             else {
                 Compat.deflect(this, ProjectileDeflection.REVERSE, entity, this.getOwner(), false);

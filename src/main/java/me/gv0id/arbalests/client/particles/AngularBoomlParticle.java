@@ -29,6 +29,8 @@ public class AngularBoomlParticle extends ArbParticle {
     float startAlpha = 1.0F;
     /// For textures that grow by themselves: grown only a little (4% a tick), and fading only over its last third.
     boolean fixedSize;
+    /// Fades only over its last third.
+    boolean lateFade;
     /// How much a fixed-size one still grows each tick.
     float growth = 1.04F;
 
@@ -60,7 +62,8 @@ public class AngularBoomlParticle extends ArbParticle {
             else this.setSpriteFromAge(this.spriteProvider);
             return;
         }
-        this.alpha -= this.startAlpha / this.lifetime;
+        if (!this.lateFade) this.alpha -= this.startAlpha / this.lifetime;
+        else if (this.age > this.lifetime * 2 / 3) this.alpha -= this.startAlpha * 3.0F / this.lifetime;
         float full = this.quadSize / this.scale;
         // A shorter life grows it as fast, to the same final size
         this.quadSize = (full + 0.02F * full * full * (10.0F / this.lifetime)) * this.scale;
@@ -144,7 +147,7 @@ public class AngularBoomlParticle extends ArbParticle {
         private float shade = 1.0F;
 
         /// Looks like the water's surface it lies on: the biome's water colour times the water texture's lighter
-        /// streaks (vanilla water_still runs 0.65 to 1 grey, around 0.69), at the water texture's alpha (180/255).
+        /// streaks (vanilla water_still runs 0.65 to 1 grey, around 0.69), a little more see-through than the water.
         public Factory waterMaterial() {
             this.water = true;
             this.waterOnly = true;
@@ -154,7 +157,8 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         private static final float WATER_CREST = 0.9F;
-        private static final float WATER_ALPHA = 180.0F / 255.0F;
+        /// Water itself is drawn at 180/255; this is a little more see-through.
+        private static final float WATER_ALPHA = 0.5F;
         private boolean sized;
 
         /// Only the water's colour, not mixed with the disc's.
@@ -166,6 +170,14 @@ public class AngularBoomlParticle extends ArbParticle {
         /// Scaled again by the effect's previous roll (a size the spawner chose).
         public Factory sizedByParameter() {
             this.sized = true;
+            return this;
+        }
+
+        private boolean lateFade;
+
+        /// Fades only over its last third, like the strike animation.
+        public Factory lateFade() {
+            this.lateFade = true;
             return this;
         }
 
@@ -218,6 +230,7 @@ public class AngularBoomlParticle extends ArbParticle {
                 streakParticle.quadSize *= parameters.getPrevRoll();
             }
             streakParticle.fixedSize = this.fixedSize;
+            streakParticle.lateFade = this.lateFade;
             streakParticle.growth = this.growth;
             if (this.water) {
                 streakParticle.worldLit = true;
