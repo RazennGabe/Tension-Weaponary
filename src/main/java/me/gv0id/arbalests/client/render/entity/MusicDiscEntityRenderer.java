@@ -29,6 +29,7 @@ import net.minecraft.client.renderer.item.ItemModelResolver;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
@@ -84,19 +85,24 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         matrixStack.popPose();
 
 
-        if (!musicDiscEntityState.onGround){
+        // The halo; gone once instability has broken it
+        if (!musicDiscEntityState.onGround && !musicDiscEntityState.broken){
             Camera camera = ClientCompat.camera();
             float mod = 0.8f;
             float p = (float) Math.sin(musicDiscEntityState.ageInTicks * mod);
             p *= 0.1F;
             float m = -ClientCompat.yRot(camera);
 
+            // White (or red, for someone else's disc), turning yellow then orange and stronger as it gets unstable
+            float f = musicDiscEntityState.instability;
+            int tint = MusicDiscEntity.instabilityColour(f);
+            float tr = ((tint >> 16) & 0xFF) / 255F, tg = ((tint >> 8) & 0xFF) / 255F, tb = (tint & 0xFF) / 255F;
             int col;
             if (musicDiscEntityState.owner instanceof LocalPlayer){
-                col = ARGB.colorFromFloat(0.2f,1F,1F,1F);
+                col = ARGB.colorFromFloat(0.2f + 0.3f * f, tr, tg, tb);
             }
             else {
-                col = ARGB.colorFromFloat(0.6f,1F,0.180F,0.180F);
+                col = ARGB.colorFromFloat(0.6f, Mth.lerp(f, 1F, tr), Mth.lerp(f, 0.180F, tg), Mth.lerp(f, 0.180F, tb));
             }
             matrixStack.pushPose();
             matrixStack.translate(0,0.15,0);
@@ -147,5 +153,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.glow = musicDiscEntity.getType() == EntityType.GLOW_ITEM_FRAME;
         musicDiscEntityState.owner = musicDiscEntity.getOwner();
         musicDiscEntityState.onGround = musicDiscEntity.ground;
+        musicDiscEntityState.instability = musicDiscEntity.instabilityFraction();
+        musicDiscEntityState.broken = musicDiscEntity.isUnstable();
     }
 }

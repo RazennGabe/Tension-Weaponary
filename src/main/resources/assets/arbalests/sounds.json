@@ -182,5 +182,35 @@
         "attenuation_distance": 48
       }
     ]
+  },
+  "entity.copper_disc.shatter": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.shatter",
+    "sounds": [
+      {
+        "name": "minecraft:random/glass1"
+      },
+      {
+        "name": "minecraft:random/glass2"
+      },
+      {
+        "name": "minecraft:random/glass3"
+      }
+    ]
+  },
+  "entity.copper_disc.shatter_chime": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/break1"
+      },
+      {
+        "name": "minecraft:block/amethyst/break2"
+      },
+      {
+        "name": "minecraft:block/amethyst/break3"
+      },
+      {
+        "name": "minecraft:block/amethyst/break4"
+      }
+    ]
   }
 }

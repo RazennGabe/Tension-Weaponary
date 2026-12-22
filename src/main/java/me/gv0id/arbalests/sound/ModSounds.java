@@ -20,6 +20,9 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
     /// A pick-like strike: the sound of turning back, and under a deflection by a player.
     public static final SoundEvent COPPER_DISC_STRIKE = register("entity.copper_disc.strike");
+    /// The halo breaking at full instability: vanilla's glass break, and the amethyst break as a chime under it.
+    public static final SoundEvent COPPER_DISC_SHATTER = register("entity.copper_disc.shatter");
+    public static final SoundEvent COPPER_DISC_SHATTER_CHIME = register("entity.copper_disc.shatter_chime");
 
     private ModSounds() {
     }

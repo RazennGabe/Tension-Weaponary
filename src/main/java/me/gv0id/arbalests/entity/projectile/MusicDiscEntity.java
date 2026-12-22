@@ -81,6 +81,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// water more easily and climbs toward the surface in water, all growing exponentially with it (see spinPower).
     /// It fades slowly in flight, faster in water.
     private static final EntityDataAccessor<Float> SPIN = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
+    /// Instability: goes up each time a player redirects the disc (faster for a crossbow-shot one), tinting its hits and
+    /// halo from white to yellow to orange. At MAX_INSTABILITY the halo breaks in a rainbow shockwave and the disc
+    /// can't be redirected any more, and breaks through shields.
+    private static final EntityDataAccessor<Float> INSTABILITY = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
     /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
 
     /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
@@ -193,6 +197,77 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.spinAmount *= inWater ? SPIN_KEEP_WATER : SPIN_KEEP;
         if (Math.abs(this.spinAmount - this.getEntityData().get(SPIN)) > 0.02F) this.getEntityData().set(SPIN, this.spinAmount);
     }
+
+    public float getInstability() {
+        return this.getEntityData().get(INSTABILITY);
+    }
+
+    /// How far along to breaking (0 to 1).
+    public float instabilityFraction() {
+        return Math.min(1.0F, this.getInstability() / MAX_INSTABILITY);
+    }
+
+    /// Broken: can't be redirected, breaks through shields.
+    public boolean isUnstable() {
+        return this.getInstability() >= MAX_INSTABILITY;
+    }
+
+    /// Set for a disc shot from the crossbow: it breaks after MAX_CROSSBOW_REDIRECTS redirects.
+    private boolean fromCrossbow;
+
+    public void markCrossbowShot() {
+        this.fromCrossbow = true;
+    }
+
+    /// White, then yellow, then orange as the disc gets more unstable (f from 0 to 1).
+    public static int instabilityColour(float f) {
+        float g, b;
+        if (f < 0.5F) {
+            float t = f / 0.5F;
+            g = Mth.lerp(t, 1.0F, 0.92F);
+            b = Mth.lerp(t, 1.0F, 0.3F);
+        } else {
+            float t = (f - 0.5F) / 0.5F;
+            g = Mth.lerp(t, 0.92F, 0.5F);
+            b = Mth.lerp(t, 0.3F, 0.1F);
+        }
+        return 255 << 16 | (int) (g * 255) << 8 | (int) (b * 255);
+    }
+
+    /// A player redirected the disc: more unstable, faster and spinning faster; at the limit, it breaks.
+    private void redirectedByPlayer() {
+        if (this.isUnstable()) return;
+        float step = this.fromCrossbow ? MAX_INSTABILITY / MAX_CROSSBOW_REDIRECTS : 1.0F;
+        float instability = Math.min(MAX_INSTABILITY, this.getInstability() + step);
+        this.getEntityData().set(INSTABILITY, instability);
+        this.setDeltaMovement(this.getDeltaMovement().scale(1.0 + SPEED_PER_INSTABILITY * instability));
+        this.setSpinAmount(this.spinAmount + SPIN_PER_INSTABILITY * step);
+        if (instability >= MAX_INSTABILITY) this.breakHalo();
+    }
+
+    /// The halo breaks: a rainbow shockwave, rings of every hue growing out from the disc.
+    private void breakHalo() {
+        Vec3 d = this.getDeltaMovement();
+        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        for (int i = 0; i < RAINBOW_RINGS; i++) {
+            int colour = java.awt.Color.HSBtoRGB(i / (float) RAINBOW_RINGS, 0.75F, 1.0F) & 0xFFFFFF;
+            this.shockwave(ModParticles.DISC_STRIKE_RING, d, at, RAINBOW_BASE_SIZE + RAINBOW_SIZE_STEP * i, colour);
+        }
+        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
+        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
+    }
+
+    /// Instability at which the halo breaks; redirects a crossbow-shot disc takes to get there.
+    public static final float MAX_INSTABILITY = 10.0F;
+    private static final float MAX_CROSSBOW_REDIRECTS = 3.0F;
+    /// Each redirect speeds the disc up by this share per point of instability (so the 10th is 1.5 times).
+    private static final double SPEED_PER_INSTABILITY = 0.05;
+    /// Spin added per point of instability gained.
+    private static final float SPIN_PER_INSTABILITY = 0.12F;
+    /// The rainbow shockwave: rings, the first one's size, and how much bigger each next one is.
+    private static final int RAINBOW_RINGS = 7;
+    private static final float RAINBOW_BASE_SIZE = 1.0F;
+    private static final float RAINBOW_SIZE_STEP = 0.3F;
 
     /// Spin of a thrown disc, and of one shot from the crossbow.
     public static final float THROW_SPIN = 1.0F;
@@ -417,6 +492,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /*public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
     *///?}
         if (source.getEntity() != null && source.getDirectEntity() != source.getEntity()) return false;
+        // Broken: nothing redirects it any more
+        if (this.isUnstable()) return false;
         //? if >=1.21.2 {
         return super.hurtServer(world, source, amount);
         //?} else {
@@ -489,9 +566,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (deflector instanceof Player) {
                 // Struck by a player: spinning at least as fast as when thrown
                 this.setSpinAmount(Math.max(this.spinAmount, THROW_SPIN));
-                this.strikeEffect(ModParticles.DISC_BOOM);
-                // With a small white sonic boom ring
-                this.shockwave(ModParticles.DISC_STRIKE_RING);
+                this.redirectedByPlayer();
+                // The strike and its sonic boom ring, white turning yellow then orange as it gets unstable
+                int tint = instabilityColour(this.instabilityFraction());
+                Vec3 d = this.getDeltaMovement();
+                Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+                this.shockwave(ModParticles.DISC_BOOM, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(ahead), 0.0F, tint);
+                this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0), 0.0F, tint);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
             }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
@@ -764,6 +845,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// As above; size is passed to rings that are sized by their spawner (0 for none).
     private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size) {
+        // White for impacts (struck by a player, hitting a block), otherwise the colour of the disc it carries
+        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_STRIKE_RING || type == ModParticles.DISC_LOCK_RING || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
+        this.shockwave(type, facing, at, size, colour);
+    }
+
+    private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size, int colour) {
         if (!(this.level() instanceof ServerLevel server)) return;
         Vec3 d = facing;
         if (d.lengthSqr() < 1.0E-6) return;
@@ -771,10 +858,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // The ring's face points along (-sin p sin y, cos p, -sin p cos y) for pitch p and yaw y, in degrees
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
-        // White for impacts (struck by a player, hitting a block), otherwise the colour of the disc it carries
         // Nudged a random hair along its facing, so two rings in the same place never sit at exactly the same depth
         at = at.add(d.scale(DEPTH_JITTER_MIN + this.random.nextDouble() * (DEPTH_JITTER_MAX - DEPTH_JITTER_MIN)));
-        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_STRIKE_RING || type == ModParticles.DISC_LOCK_RING || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
                         ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
                 at.x, at.y, at.z, 1, 0, 0, 0, 0);
@@ -1058,6 +1143,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (entity.equals(lastAffected))
             return;
+        // Broken: it knocks a raised shield out of its holder's hands, and stops there
+        if (this.isUnstable() && entity instanceof LivingEntity living && Compat.breakShield(living)) {
+            this.lastAffected = entity;
+            this.setDeltaMovement(Vec3.ZERO);
+            this.deflectSound();
+            return;
+        }
 
         countDown = LIFE_CYCLE;
         Entity lastTarget = lastAffected;
@@ -1314,6 +1406,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         data.putFloat("Damage", this.pDmg);
         data.putBoolean("JukeboxUsed", this.interactedWithJukebox);
         data.putFloat("Spin", this.spinAmount);
+        data.putFloat("Instability", this.getInstability());
+        data.putBoolean("FromCrossbow", this.fromCrossbow);
         data.putStack("Item", this.getStack());
         if (!this.getStack().isEmpty()) {
             data.putFloat("ItemRotation", this.getRotation());
@@ -1329,6 +1423,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.pDmg = data.getFloat("Damage", this.pDmg);
         this.interactedWithJukebox = data.getBoolean("JukeboxUsed", this.interactedWithJukebox);
         this.setSpinAmount(data.getFloat("Spin", this.spinAmount));
+        this.getEntityData().set(INSTABILITY, data.getFloat("Instability", 0.0F));
+        this.fromCrossbow = data.getBoolean("FromCrossbow", this.fromCrossbow);
         ItemStack itemStack = data.getStack("Item");
         this.setHeldItemStack(itemStack);
         if (!itemStack.isEmpty()) {
@@ -1379,6 +1475,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(ITEM_STACK, getDefaultPickupItem());
         builder.define(ROTATION, 0F);
         builder.define(SPIN, THROW_SPIN);
+        builder.define(INSTABILITY, 0.0F);
     }
 
     private void setAsStackHolder(ItemStack stack) {

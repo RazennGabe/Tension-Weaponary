@@ -252,6 +252,37 @@ public final class Compat {
         *///?}
     }
 
+    /// Knocks down a raised shield like an axe does (on cooldown, lowered, with the shield-break sound). False if the
+    /// entity isn't blocking.
+    public static boolean breakShield(net.minecraft.world.entity.LivingEntity entity) {
+        if (!entity.isBlocking()) return false;
+        //? if >=1.21.4 {
+        ItemStack shield = entity.getItemBlockingWith();
+        //?} else {
+        /*ItemStack shield = entity.getUseItem();
+        *///?}
+        if (shield == null) return false;
+        if (entity instanceof net.minecraft.world.entity.player.Player player) {
+            //? if >=1.21.2 {
+            player.getCooldowns().addCooldown(shield, SHIELD_BREAK_TICKS);
+            //?} else {
+            /*player.getCooldowns().addCooldown(shield.getItem(), SHIELD_BREAK_TICKS);
+            *///?}
+        }
+        entity.stopUsingItem();
+        //? if >=1.21.5 {
+        /*net.minecraft.sounds.SoundEvent sound = net.minecraft.sounds.SoundEvents.SHIELD_BREAK.value();
+        *///?} else {
+        net.minecraft.sounds.SoundEvent sound = net.minecraft.sounds.SoundEvents.SHIELD_BREAK;
+        //?}
+        entity.level().playSound(null, entity.getX(), entity.getY(), entity.getZ(), sound, net.minecraft.sounds.SoundSource.PLAYERS,
+                0.8F, 0.8F + entity.level().getRandom().nextFloat() * 0.4F);
+        return true;
+    }
+
+    /// Ticks a shield knocked down by breakShield stays unusable (an axe's 5 seconds).
+    public static final int SHIELD_BREAK_TICKS = 100;
+
     /// Stands in for the world-border bounce check on versions without it (projectiles bounce from 1.21.2 on).
     public static final boolean WORLD_BORDER_BOUNCE_UNSUPPORTED = false;
 

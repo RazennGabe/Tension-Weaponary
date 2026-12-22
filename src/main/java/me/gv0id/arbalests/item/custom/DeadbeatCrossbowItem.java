@@ -757,6 +757,8 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         // Shot from the crossbow: spinning much faster than a throw, with a sonic boom as it leaves
         disc.setSpinAmount(MusicDiscEntity.CROSSBOW_SPIN);
         disc.launchBoom();
+        // and it gets unstable three times as fast
+        disc.markCrossbowShot();
         return disc;
     }
     // Sonic Boom
