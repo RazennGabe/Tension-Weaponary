@@ -127,8 +127,8 @@ public final class CosmicDiscs {
         }
     }
 
-    /// Using a Cosmic Compass calls its Cosmic Disc back: from wherever it is it comes through a cosmic portal to the
-    /// player (its owner). Returns whether it came.
+    /// Using a Cosmic Compass calls its Cosmic Disc back to the player (its owner): loaded in their dimension it flies
+    /// back to them; from anywhere else it comes through a cosmic portal. Returns whether it came.
     public static boolean summon(ServerPlayer user, ItemStack compass) {
         UUID id = compass.get(ModDataComponentTypes.COSMIC_COMPASS);
         MinecraftServer server = user.level().getServer();
@@ -152,6 +152,12 @@ public final class CosmicDiscs {
         if (track.entity() != null) {
             ServerLevel level = server.getLevel(track.pos().dimension());
             net.minecraft.world.entity.Entity entity = level == null ? null : level.getEntity(track.entity());
+            // Loaded where its owner is, and theirs (claimed): it just turns and flies back to them
+            if (entity instanceof MusicDiscEntity disc && disc.isAlive() && level == user.level() && !disc.isInert()) {
+                disc.recall(user);
+                return true;
+            }
+            // Anywhere else (another dimension, inactive): through a portal
             if (entity instanceof MusicDiscEntity disc && disc.isAlive()) {
                 CosmicPortal.boom(level, disc.position());
                 stack = disc.getStack().copy();

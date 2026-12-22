@@ -1217,6 +1217,17 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     /// Back to its owner with no hitbox (through mobs, players and projectiles), unredirectable until caught.
+    /// Called back by its owner's Cosmic Compass: it turns (or lifts off the ground) and flies home to them, passing
+    /// through everything on the way.
+    public void recall(Player owner) {
+        this.grounded = false;
+        this.groundedSettled = false;
+        this.setInGround(false);
+        // (no gravity on the way home: see getDefaultGravity)
+        this.returnAsGhost(owner);
+        this.markMoved();
+    }
+
     private void returnAsGhost(@Nullable Entity owner) {
         if (owner != null) this.setOwner(owner);
         this.ghost = true;
