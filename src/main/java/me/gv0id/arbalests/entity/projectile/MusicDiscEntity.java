@@ -626,7 +626,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return true;
         }
         // In the air too long (out and back): it comes home through a portal instead
-        if (!this.grounded && this.inGroundTime <= 0 && ++this.cosmicFlightTicks > COSMIC_FLIGHT_LIMIT) {
+        if (!this.grounded && this.inGroundTime <= 0 && !this.chasingGlider() && ++this.cosmicFlightTicks > COSMIC_FLIGHT_LIMIT) {
             CosmicDiscs.portalAway(level, this.position(), this.getStack());
             this.discard();
             return true;
@@ -938,7 +938,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void tickTracking() {
         if (this.sharpTurnCooldown > 0) this.sharpTurnCooldown--;
         // A plain disc's cosmic run is over after COSMIC_RUN_LIMIT, however much its hits and bounces add to it
-        if (this.isCosmic() && this.isTracking() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
+        // (time spent chasing an elytra flier doesn't count: that lasts until it catches or loses them)
+        if (this.isCosmic() && this.isTracking() && !this.chasingGlider() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
             this.stopTracking();
             return;
         }
@@ -1186,6 +1187,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     // - - - Elytra hunting - - -
     // A Cosmic Disc on a cosmic run locks onto players flying with an elytra before anything else, follows them as long
     // as it takes, and instead of hurting them jams their elytra.
+
+    private boolean chasingGlider() {
+        return this.trackTarget != null && this.huntsGliders() && this.isGlider(this.trackTarget);
+    }
 
     private boolean huntsGliders() {
         return this.isCosmicDisc() && (this.isCosmic() || this.theme == THEME_COSMIC);
