@@ -1316,7 +1316,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private int ownerMissingTicks;
 
     public MusicDiscEntity(Level world, double x, double y, double z, ItemStack stack) {
-        super(ModEntityType.MUSIC_DISC, x, y, z, world, stack, stack);
+        super(ModEntityType.MUSIC_DISC, x, y, z, world, stack, null);
+        // (the stack is synced data: without it the disc lost what it was, a Cosmic Disc drawing and acting as a plain one)
+        setPickupItemStack(stack);
+        this.entityData.set(ITEM_STACK, stack);
         setAsStackHolder(stack);
         defaultBoundingBox = this.getBoundingBox();
     }
