@@ -374,7 +374,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.level().isClientSide()) {
             this.deflectSound();
             // Knocked by another disc: the coloured redirect ring; by any other projectile: the coloured strike
-            if (deflector instanceof MusicDiscEntity) this.shockwave(ModParticles.DISC_TARGET_BOOM);
+            if (deflector instanceof MusicDiscEntity other) {
+                // Bigger the faster the two were closing on each other
+                double closing = this.getDeltaMovement().subtract(other.getDeltaMovement()).length();
+                this.shockwave(ModParticles.DISC_TARGET_BOOM, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0),
+                        impactSize(closing, CLASH_REFERENCE_SPEED));
+            }
             else if (deflector instanceof Projectile) this.clashRing();
             if (deflector instanceof Player) {
                 this.shockwave(ModParticles.DISC_BOOM);
@@ -479,7 +484,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.markMoved();
         this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.3F);
         // Flat on the face it hit, just off it
-        this.shockwave(ModParticles.DISC_WALL_BOOM, face, hit.getLocation().add(face.scale(0.02)));
+        this.shockwave(ModParticles.DISC_WALL_BOOM, face, hit.getLocation().add(face.scale(0.02)),
+                impactSize(Math.abs(velocity.dot(face)), WALL_REFERENCE_SPEED));
     }
 
     /// The strike animation in the disc's colour, for a clash with another projectile (sent from the server).
@@ -499,7 +505,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
         if (!fluid.is(net.minecraft.tags.FluidTags.WATER) || !this.level().getFluidState(pos.above()).isEmpty()) return;
         double surface = pos.getY() + fluid.getHeight(this.level(), pos);
-        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()));
+        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()),
+                impactSize(Math.abs(this.getDeltaMovement().y), WATER_REFERENCE_SPEED));
+    }
+
+    /// A ring's size for an impact: 1 at the reference speed, in proportion to it, within 0.4 and 3.
+    private static float impactSize(double speed, double reference) {
+        return (float) Math.max(0.4, Math.min(3.0, speed / reference));
     }
 
     /// Rings in the water's colour while it flies fast underwater, every WAKE_INTERVAL ticks, bigger the faster.
@@ -579,7 +591,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
         // A ring lying flat on the water where it skipped, just above the surface
-        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()));
+        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()),
+                impactSize(-velocity.y, WATER_REFERENCE_SPEED));
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
@@ -731,6 +744,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float WATER_INERTIA = 0.9F;
     /// Underwater wake rings: from this speed (blocks per tick), every this many ticks.
     private static final double WAKE_MIN_SPEED = 0.6;
+    /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
+    /// into a block's face, and down onto water.
+    private static final double CLASH_REFERENCE_SPEED = 2.0;
+    private static final double WALL_REFERENCE_SPEED = 1.0;
+    private static final double WATER_REFERENCE_SPEED = 0.4;
     private static final int WAKE_INTERVAL = 3;
     /// Slowest horizontal speed (blocks per tick) that still skips: coming in flat, and at the steepest angle.
     private static final double SKIP_MIN_SPEED_FLAT = 0.1;
