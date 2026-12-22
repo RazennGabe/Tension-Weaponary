@@ -26,7 +26,7 @@ public class RibbonTrailParticle extends ArbParticle {
     /// Spans are split into pieces of about this length, in blocks, so curves stay smooth.
     private static final double STEP = 0.2;
     private static final int MAX_STEPS = 8;
-    /// How far a flat trail's middle curves out of its plane, relative to its half width (0 is flat).
+    /// How far each of a flat trail's two arcs curves out of its plane, relative to its half width (0 is flat).
     private static final double BOW = 0.3;
     /// Rows across a flat trail's arc (one more than the strips it is made of).
     private static final int ARC_ROWS = 7;
@@ -141,9 +141,11 @@ public class RibbonTrailParticle extends ArbParticle {
         List<Point> curve = smooth(path);
         Vec3 cameraPos = ClientCompat.position(camera);
         int count = curve.size();
-        // Rows across the trail, from one edge to the other: a flat strip, or for flat trails a shallow arc
+        // Rows across the trail, from one edge to the other: one flat strip, or for flat trails two shallow arcs, one
+        // on each side of the entity's plane, meeting at the edges (a lens-shaped cross-section)
         int across = this.flat ? ARC_ROWS : 2;
-        Vec3[][] rows = new Vec3[across][count];
+        int surfaces = this.flat ? 2 : 1;
+        Vec3[][][] rows = new Vec3[surfaces][across][count];
         float[] alpha = new float[count];
         float[] v = new float[count];
         Vec3 lastSide = null;
@@ -168,19 +170,23 @@ public class RibbonTrailParticle extends ArbParticle {
             }
             lastSide = side;
             Vec3 pos = point.pos.subtract(cameraPos);
-            if (normal == null || half <= 1.0E-6) {
-                for (int r = 0; r < across; r++) {
-                    rows[r][i] = pos.add(side.scale(half * (1 - 2.0 * r / (across - 1))));
-                }
-            } else {
-                // Circular arc through both edges whose middle rises BOW * half out of the plane. Rows are evenly
-                // spaced by angle, so evenly by length along the arc, and the texture spreads evenly across it.
-                double rise = half * BOW;
-                double radius = (half * half + rise * rise) / (2 * rise);
-                double spread = Math.asin(half / radius);
-                for (int r = 0; r < across; r++) {
-                    double angle = spread * (1 - 2.0 * r / (across - 1));
-                    rows[r][i] = pos.add(side.scale(radius * Math.sin(angle))).add(normal.scale(radius * (Math.cos(angle) - Math.cos(spread))));
+            for (int sf = 0; sf < surfaces; sf++) {
+                if (normal == null || half <= 1.0E-6) {
+                    for (int r = 0; r < across; r++) {
+                        rows[sf][r][i] = pos.add(side.scale(half * (1 - 2.0 * r / (across - 1))));
+                    }
+                } else {
+                    // Circular arc through both edges whose middle rises BOW * half out of the plane, above it for the
+                    // first surface and below it for the second. Rows are evenly spaced by angle, so evenly by length
+                    // along the arc, and the texture spreads evenly across it.
+                    Vec3 out = sf == 0 ? normal : normal.scale(-1);
+                    double rise = half * BOW;
+                    double radius = (half * half + rise * rise) / (2 * rise);
+                    double spread = Math.asin(half / radius);
+                    for (int r = 0; r < across; r++) {
+                        double angle = spread * (1 - 2.0 * r / (across - 1));
+                        rows[sf][r][i] = pos.add(side.scale(radius * Math.sin(angle))).add(out.scale(radius * (Math.cos(angle) - Math.cos(spread))));
+                    }
                 }
             }
             alpha[i] = Mth.lerp(life, this.startAlpha, this.endAlpha);
@@ -193,12 +199,14 @@ public class RibbonTrailParticle extends ArbParticle {
         }
         for (int i = 0; i < count - 1; i++) {
             if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
-            for (int r = 0; r < across - 1; r++) {
-                // Wound to face the camera (camera-facing trails), for render types that cull back faces
-                this.quad(vertexConsumer, rows[r][i], rows[r][i + 1], rows[r + 1][i + 1], rows[r + 1][i], u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
-                if (this.flat) {
-                    // A flat trail can be seen from both sides
-                    this.quad(vertexConsumer, rows[r + 1][i], rows[r + 1][i + 1], rows[r][i + 1], rows[r][i], u[r + 1], u[r], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+            for (Vec3[][] surface : rows) {
+                for (int r = 0; r < across - 1; r++) {
+                    // Wound to face the camera (camera-facing trails), for render types that cull back faces
+                    this.quad(vertexConsumer, surface[r][i], surface[r][i + 1], surface[r + 1][i + 1], surface[r + 1][i], u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                    if (this.flat) {
+                        // Flat trails are seen from any side: draw the other face too
+                        this.quad(vertexConsumer, surface[r + 1][i], surface[r + 1][i + 1], surface[r][i + 1], surface[r][i], u[r + 1], u[r], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                    }
                 }
             }
         }
