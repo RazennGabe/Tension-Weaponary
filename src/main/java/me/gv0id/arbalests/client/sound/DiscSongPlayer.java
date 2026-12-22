@@ -79,9 +79,7 @@ public final class DiscSongPlayer {
     /// turn-back sound, from the server).
     public static void turnBack(MusicDiscEntity disc) {
         Player player = player(disc);
-        // Its owner always hears it, however far the disc is: for them it plays where they are
-        net.minecraft.world.entity.player.Player local = Minecraft.getInstance().player;
-        Vec3 at = local != null && disc.getOwner() == local ? local.getEyePosition() : disc.position();
+        Vec3 at = disc.position();
         if (player.strike(disc, NoteBlockInstrument.CHIME, RETURN_VOLUME, at)) {
             player.strike(disc, NoteBlockInstrument.BELL, RETURN_VOLUME * 0.6F, at);
         }
@@ -94,15 +92,6 @@ public final class DiscSongPlayer {
         if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME, disc.position())) {
             player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F, disc.position());
         }
-    }
-
-    /// Where a sound of the disc plays: for its owner, MusicDiscEntity.OWNER_HEARING times closer to them, so they
-    /// hear it from that much further; for everyone else, where it is.
-    private static Vec3 heardAt(MusicDiscEntity disc, Vec3 pos) {
-        net.minecraft.world.entity.player.Player local = Minecraft.getInstance().player;
-        if (local == null || disc.getOwner() != local) return pos;
-        Vec3 ear = local.getEyePosition();
-        return ear.add(pos.subtract(ear).scale(1.0 / MusicDiscEntity.OWNER_HEARING));
     }
 
     private static Player player(MusicDiscEntity disc) {
@@ -228,7 +217,6 @@ public final class DiscSongPlayer {
         /// only with `withBass`).
         private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume, Vec3 pos,
                                  boolean withBass) {
-            pos = heardAt(disc, pos);
             for (Note note : chord.notes()) {
                 if (note.bass() && !withBass) continue;
                 Voice voice = Voice.of(note, note.bass() ? null : instrument);

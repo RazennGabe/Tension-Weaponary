@@ -249,9 +249,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
-                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_RETURN, 4.0F, 1.0F + this.random.nextFloat() * 0.2F);
-                    // Quietly, under the glass
-                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
+                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_RETURN, 1.0F, 1.0F + this.random.nextFloat() * 0.2F);
+                    // Quietly, under the glass, and always heard by the owner
+                    this.ownerAlwaysHears(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
@@ -486,7 +486,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// The sound of a deflection: the disc knocked away by anything, or knocking another projectile away.
     public void deflectSound() {
-        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 1.5F, 0.9F + this.random.nextFloat() * 0.2F);
+        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 1.0F, 0.9F + this.random.nextFloat() * 0.2F);
     }
 
     /// Hitting a mob: the heavy plate is loud, so it plays quieter.
@@ -494,21 +494,23 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The mining strike under the turn-back sound and a player's deflection: kept low.
     private static final float STRIKE_VOLUME = 0.3F;
 
-    /// How many times further than others the disc's owner hears its sounds.
-    public static final double OWNER_HEARING = 3.0;
-
-    /// Plays a sound of the disc for everyone around. Its owner hears it from OWNER_HEARING times further: for them it
-    /// plays that much closer, along the line from them to the disc, so it still comes from the disc's direction.
+    /// Plays a sound of the disc for everyone around, from the disc.
     private void discSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+        if (this.level().isClientSide()) return;
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), sound, this.getSoundSource(), volume, pitch);
+    }
+
+    /// Plays a sound of the disc that its owner always hears, however far away: for them it plays where they are;
+    /// everyone else hears it from the disc.
+    private void ownerAlwaysHears(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
         net.minecraft.world.entity.player.Player except = this.getOwner() instanceof ServerPlayer owner ? owner : null;
         this.level().playSound(except, this.getX(), this.getY(), this.getZ(), sound, this.getSoundSource(), volume, pitch);
         if (except instanceof ServerPlayer owner && owner.level() == this.level()) {
             Vec3 ear = owner.getEyePosition();
-            Vec3 at = ear.add(this.position().subtract(ear).scale(1.0 / OWNER_HEARING));
             owner.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
                     net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), this.getSoundSource(),
-                    at.x, at.y, at.z, volume, pitch, this.random.nextLong()));
+                    ear.x, ear.y, ear.z, volume, pitch, this.random.nextLong()));
         }
     }
 
