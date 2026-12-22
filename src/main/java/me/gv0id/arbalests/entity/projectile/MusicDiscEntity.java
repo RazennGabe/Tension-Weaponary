@@ -306,26 +306,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Heading home with no hitbox (knocked out of a flick track): passes through everything, can't be redirected.
     private boolean ghost;
 
-    /// The cosmic trail, on the client: where the disc's face was over the last ticks, oldest first.
-    private final java.util.ArrayDeque<Vec3> cosmicTrail = new java.util.ArrayDeque<>();
-
-    public java.util.Collection<Vec3> getCosmicTrail() {
-        return this.cosmicTrail;
-    }
-
-    private void tickCosmicTrail() {
-        if (this.isCosmic()) {
-            this.cosmicTrail.addLast(this.position().add(0.0, RENDER_HEIGHT, 0.0));
-            while (this.cosmicTrail.size() > COSMIC_TRAIL_TICKS) this.cosmicTrail.removeFirst();
-        } else if (!this.cosmicTrail.isEmpty()) {
-            // Shrinks away from its tail once it's no longer cosmic
-            this.cosmicTrail.removeFirst();
-            if (!this.cosmicTrail.isEmpty()) this.cosmicTrail.removeFirst();
-        }
-    }
-
-    /// Ticks of flight the cosmic trail spans.
-    public static final int COSMIC_TRAIL_TICKS = 8;
 
     public boolean isGhost() {
         return this.ghost;
@@ -791,7 +771,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.level().isClientSide()) {
             this.tickSpin();
-            this.tickCosmicTrail();
+            // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
+            if (this.isCosmic()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
             if (this.heardReturns < 0) this.heardReturns = this.getEntityData().get(RETURN_CUES);
             if (this.heardDeflects < 0) this.heardDeflects = this.getEntityData().get(DEFLECT_CUES);
@@ -2039,6 +2020,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public float trailWidth() {
         return this.inGroundTime < 1 && !this.isInWater() && !this.isCosmic() ? 1.0F : 0.0F;
+    }
+
+    @Override
+    public float trailWidth(ParticleType<RibbonTrailEffect> type) {
+        // The cosmic trail shows underwater too
+        if (type == ModParticles.COSMIC_DISC_TRAIL) return this.inGroundTime < 1 && this.isCosmic() ? 1.0F : 0.0F;
+        return this.trailWidth();
     }
 
     /// The music disc it carries (or none), which sets its trail and colours.

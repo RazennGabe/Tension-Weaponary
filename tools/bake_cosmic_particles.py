@@ -27,6 +27,7 @@ BAKED = PARTICLE_TEXTURES / "baked"
 COSMIC_PARTICLES = [
     "cosmic_angular_boom",
     "cosmic_boom",
+    "cosmic_disc_trail",
     "cosmic_expanding_boom",
     "cosmic_ring",
     "cosmic_spark",

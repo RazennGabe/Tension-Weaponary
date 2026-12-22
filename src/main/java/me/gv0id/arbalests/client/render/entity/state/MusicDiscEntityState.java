@@ -19,6 +19,4 @@ public class MusicDiscEntityState extends EntityRenderState {
     public float instability;
     public boolean broken;
     public boolean special;
-    /// The cosmic trail's points, relative to the disc as drawn, oldest first, ending at the disc (empty if none).
-    public java.util.List<Vec3> cosmicTrail = java.util.List.of();
 }

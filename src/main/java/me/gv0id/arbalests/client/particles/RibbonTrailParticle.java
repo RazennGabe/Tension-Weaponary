@@ -73,6 +73,7 @@ public class RibbonTrailParticle extends ArbParticle {
     protected RibbonTrailParticle(ClientLevel level, Entity target, SpriteSet sprites, RibbonTrailEffect effect, Style style) {
         super(level, target.getX(), target.getY(), target.getZ(), sprites);
         this.target = target;
+        this.type = effect.type();
         this.width = effect.width();
         this.length = Math.max(1, effect.length());
         this.endWidth = style.endWidth;
@@ -138,7 +139,16 @@ public class RibbonTrailParticle extends ArbParticle {
     }
 
     private float sourceWidth() {
-        return this.target instanceof RibbonTrailEffect.Source source ? Math.max(0.0F, source.trailWidth()) : 1.0F;
+        return this.target instanceof RibbonTrailEffect.Source source ? Math.max(0.0F, source.trailWidth(this.type)) : 1.0F;
+    }
+
+    /// The trail's particle type (an entity can carry trails of more than one), and whether it's cosmic.
+    private net.minecraft.core.particles.ParticleType<RibbonTrailEffect> type;
+    private boolean cosmic;
+
+    @Override
+    public boolean isCosmic() {
+        return this.cosmic;
     }
 
     private void record() {
@@ -433,10 +443,17 @@ public class RibbonTrailParticle extends ArbParticle {
     public static class Factory implements ParticleProvider<RibbonTrailEffect> {
         private final SpriteSet sprites;
         private final Style style;
+        private boolean cosmic;
 
         public Factory(SpriteSet sprites, Style style) {
             this.sprites = sprites;
             this.style = style;
+        }
+
+        /// A cosmic texture: its black shows the end's starfield (see CosmicParticles).
+        public Factory cosmic() {
+            this.cosmic = true;
+            return this;
         }
 
         //? if >=1.21.9 {
@@ -445,7 +462,10 @@ public class RibbonTrailParticle extends ArbParticle {
         public Particle createParticle(RibbonTrailEffect effect, ClientLevel level, double x, double y, double z, double dx, double dy, double dz) {
         //?}
             Entity target = level.getEntity(effect.entity());
-            return target == null ? null : new RibbonTrailParticle(level, target, this.sprites, effect, this.style);
+            if (target == null) return null;
+            RibbonTrailParticle particle = new RibbonTrailParticle(level, target, this.sprites, effect, this.style);
+            particle.cosmic = this.cosmic;
+            return particle;
         }
     }
 }

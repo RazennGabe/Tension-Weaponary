@@ -83,6 +83,8 @@ public class ModParticles{
     public static final ParticleType<TrailParticleEffect> ENDER_TRAIL = register("ender_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
     // Disc Trails
     public static final ParticleType<RibbonTrailEffect> GENERIC_DISC_TRAIL = register("generic_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    // A cosmic disc's trail: the disc trail with the end's starfield in its middle and a pale blue rim
+    public static final ParticleType<RibbonTrailEffect> COSMIC_DISC_TRAIL = register("cosmic_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
     public static final ParticleType<RibbonTrailEffect> COPPER_DISC_TRAIL = register("copper_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
     public static final ParticleType<RibbonTrailEffect> D13_TRAIL = register("d13_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
     public static final ParticleType<RibbonTrailEffect> D5_TRAIL = register("d5_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);

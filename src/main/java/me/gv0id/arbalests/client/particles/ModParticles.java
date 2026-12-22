@@ -100,6 +100,7 @@ public class ModParticles {
 
         // Disc Trails
         registrar.register(me.gv0id.arbalests.particle.ModParticles.TRAIL, ModParticles::defaultDiscFactory);
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_DISC_TRAIL, sprites -> new RibbonTrailParticle.Factory(sprites, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.0F, true)).cosmic());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.GENERIC_DISC_TRAIL, ModParticles::defaultDiscFactory);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COPPER_DISC_TRAIL, ModParticles::defaultDiscFactory);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.D13_TRAIL, ModParticles::defaultDiscFactory);

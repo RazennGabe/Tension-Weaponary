@@ -44,20 +44,26 @@ public record RibbonTrailEffect(ParticleType<RibbonTrailEffect> type, int color,
     /// Spawns the trail for `entity`, which must be on the client. Call it every tick: it only spawns once per entity.
     public static void attach(ParticleType<RibbonTrailEffect> type, int color, Entity entity, float width, int length) {
         if (!entity.level().isClientSide()) return;
-        java.lang.ref.WeakReference<Entity> attached = ATTACHED.get(entity);
+        java.util.Map<Entity, java.lang.ref.WeakReference<Entity>> attachedOfType = ATTACHED.computeIfAbsent(type, t -> new java.util.WeakHashMap<>());
+        java.lang.ref.WeakReference<Entity> attached = attachedOfType.get(entity);
         if (attached != null && attached.get() == entity) return;
         // Entities are equal by id, and ids are reused (another server, a rejoin): replace the old key, not just its value
-        ATTACHED.remove(entity);
-        ATTACHED.put(entity, new java.lang.ref.WeakReference<>(entity));
+        attachedOfType.remove(entity);
+        attachedOfType.put(entity, new java.lang.ref.WeakReference<>(entity));
         entity.level().addParticle(of(type, color, entity, width, length), entity.getX(), entity.getY(), entity.getZ(), 0, 0, 0);
     }
 
     /// Entities that already have their trail; weak, so they are dropped with the entity.
-    private static final java.util.Map<Entity, java.lang.ref.WeakReference<Entity>> ATTACHED = new java.util.WeakHashMap<>();
+    private static final java.util.Map<ParticleType<RibbonTrailEffect>, java.util.Map<Entity, java.lang.ref.WeakReference<Entity>>> ATTACHED = new java.util.HashMap<>();
 
     /// Implemented by entities whose trail changes width as they fly: 1 is the trail's full width, 0 hides it.
     public interface Source {
         float trailWidth();
+
+        /// The width of one of its trails, for an entity that carries more than one.
+        default float trailWidth(ParticleType<RibbonTrailEffect> type) {
+            return this.trailWidth();
+        }
 
         /// Where the trail starts, if not at the entity's eyes: the point its renderer draws around.
         default net.minecraft.world.phys.Vec3 trailOrigin(float partialTick) {
