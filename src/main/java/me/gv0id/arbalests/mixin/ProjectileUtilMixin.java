@@ -12,7 +12,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
 /// Copper Discs are easier to hit with projectiles, and hit them more easily: between a disc and another projectile,
-/// the one being hit counts as MusicDiscEntity.PROJECTILE_HIT_MARGIN bigger on every side (mobs and blocks are not
+/// the one being hit counts as MusicDiscEntity.PROJECTILE_HIT_MARGIN bigger across and PROJECTILE_HIT_MARGIN_TALL
+/// up and down (mobs and blocks are not
 /// affected).
 @Mixin(ProjectileUtil.class)
 public class ProjectileUtilMixin {
@@ -25,6 +26,6 @@ public class ProjectileUtilMixin {
         AABB box = original.call(candidate);
         boolean discAndProjectile = candidate instanceof MusicDiscEntity && mover instanceof Projectile
                 || mover instanceof MusicDiscEntity && candidate instanceof Projectile;
-        return discAndProjectile ? box.inflate(MusicDiscEntity.PROJECTILE_HIT_MARGIN) : box;
+        return discAndProjectile ? box.inflate(MusicDiscEntity.PROJECTILE_HIT_MARGIN, MusicDiscEntity.PROJECTILE_HIT_MARGIN_TALL, MusicDiscEntity.PROJECTILE_HIT_MARGIN) : box;
     }
 }
