@@ -32,7 +32,7 @@ public class ProjectileEntityMixin {
         // A disc knocking another projectile away (a disc being knocked away plays it itself)
         if (deflected && (Object)this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc
                 && !(instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)) {
-            disc.projectileDeflectSound();
+            disc.deflectSound();
         }
         return deflected;
     }

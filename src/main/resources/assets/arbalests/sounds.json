@@ -29,7 +29,7 @@
   "entity.copper_disc.deflect": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.deflect",
     "sounds": [
-      "arbalests:copper_disc/deflect_bing1"
+      "arbalests:copper_disc/deflect_glass_light_3"
     ]
   },
   "entity.copper_disc.return": {
@@ -37,12 +37,6 @@
     "sounds": [
       "arbalests:copper_disc/return_bell_0",
       "arbalests:copper_disc/return_bell_1"
-    ]
-  },
-  "entity.copper_disc.projectile_deflect": {
-    "subtitle": "subtitles.arbalests.entity.copper_disc.projectile_deflect",
-    "sounds": [
-      "arbalests:copper_disc/projectile_deflect_glass_light_3"
     ]
   }
 }

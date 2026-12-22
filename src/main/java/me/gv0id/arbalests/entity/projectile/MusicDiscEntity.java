@@ -357,8 +357,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setBoundingBox(defaultBoundingBox);
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
-            if (deflector instanceof Projectile) this.projectileDeflectSound();
-            else this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 2.0F, 1.0F + this.random.nextFloat() * 0.2F);
+            this.deflectSound();
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
@@ -480,9 +479,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
-    /// The sound of the disc and another projectile knocking each other away, whichever was deflected.
-    public void projectileDeflectSound() {
-        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_PROJECTILE_DEFLECT, 1.5F, 0.9F + this.random.nextFloat() * 0.2F);
+    /// The sound of a deflection: the disc knocked away by anything, or knocking another projectile away.
+    public void deflectSound() {
+        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 1.5F, 0.9F + this.random.nextFloat() * 0.2F);
     }
 
     /// How many times further than others the disc's owner hears its sounds.

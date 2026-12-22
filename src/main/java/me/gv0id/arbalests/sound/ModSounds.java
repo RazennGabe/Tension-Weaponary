@@ -14,10 +14,8 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_WATER_BOUNCE = register("entity.copper_disc.water_bounce");
     /// Hitting a mob: a heavier metal strike.
     public static final SoundEvent COPPER_DISC_HIT = register("entity.copper_disc.hit");
-    /// Being deflected: a ringing metal bing.
+    /// Being deflected, or deflecting another projectile: a light glass tap.
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
-    /// Deflecting off another projectile (either way round): a light glass tap.
-    public static final SoundEvent COPPER_DISC_PROJECTILE_DEFLECT = register("entity.copper_disc.projectile_deflect");
     /// Turning back to its owner: a heavy bell strike.
     public static final SoundEvent COPPER_DISC_RETURN = register("entity.copper_disc.return");
 
