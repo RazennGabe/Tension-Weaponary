@@ -62,6 +62,15 @@ public final class ClientCompat {
     ));
     *///?}
 
+    /// Vanilla's lightning: flat colour, added on (position and colour).
+    public static RenderType lightning() {
+        //? if >=1.21.11 {
+        /*return net.minecraft.client.renderer.rendertype.RenderTypes.lightning();
+        *///?} else {
+        return RenderType.lightning();
+        //?}
+    }
+
     /// Vanilla's end portal: the moving starfield (position-only vertices).
     public static RenderType endPortal() {
         //? if >=1.21.11 {

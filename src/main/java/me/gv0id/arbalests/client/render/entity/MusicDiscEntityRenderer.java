@@ -79,8 +79,10 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             float[] uv = ours ? me.gv0id.arbalests.client.particles.CosmicParticles.spriteCentre("ender_trail") : new float[] {0.0F, 0.0F};
             //? if >=1.21.9 {
             /*vertexConsumerProvider.submitCustomGeometry(matrixStack, type, (pose, consumer) -> cosmicTrail(trail, cameraAt, pose, consumer, uv));
+            vertexConsumerProvider.submitCustomGeometry(matrixStack, ClientCompat.lightning(), (pose, consumer) -> cosmicOutline(trail, cameraAt, pose, consumer));
             *///?} else {
             cosmicTrail(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(type), uv);
+            cosmicOutline(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(ClientCompat.lightning()));
             //?}
         }
 
@@ -158,6 +160,41 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             vertex(out, pose, a, uv); vertex(out, pose, b, uv); vertex(out, pose, c, uv); vertex(out, pose, d, uv);
             vertex(out, pose, d, uv); vertex(out, pose, c, uv); vertex(out, pose, b, uv); vertex(out, pose, a, uv);
         }
+    }
+
+    /// Width of the cosmic trail's outline (at the disc; it narrows with the trail), and its colour (a pale blue glow,
+    /// like the cosmic strike's rim).
+    private static final float COSMIC_OUTLINE_WIDTH = 0.05F;
+    private static final float OUTLINE_R = 0.7F, OUTLINE_G = 0.85F, OUTLINE_B = 1.0F, OUTLINE_A = 0.9F;
+
+    /// The outline: a thin strip along each edge of the cosmic trail, just outside it.
+    private static void cosmicOutline(java.util.List<Vec3> points, Vec3 camera, PoseStack.Pose pose, VertexConsumer out) {
+        int count = points.size();
+        Vec3[][] edges = new Vec3[4][count];
+        for (int i = 0; i < count; i++) {
+            Vec3 point = points.get(i);
+            Vec3 along = points.get(Math.min(i + 1, count - 1)).subtract(points.get(Math.max(i - 1, 0)));
+            Vec3 side = along.cross(camera.subtract(point));
+            side = side.lengthSqr() < 1.0E-8 ? new Vec3(0.0, 1.0, 0.0) : side.normalize();
+            double t = i / (double) (count - 1);
+            double inner = COSMIC_TRAIL_WIDTH * t;
+            double outer = inner + COSMIC_OUTLINE_WIDTH * t;
+            edges[0][i] = point.add(side.scale(inner));
+            edges[1][i] = point.add(side.scale(outer));
+            edges[2][i] = point.subtract(side.scale(inner));
+            edges[3][i] = point.subtract(side.scale(outer));
+        }
+        for (int e = 0; e < 4; e += 2) {
+            for (int i = 0; i < count - 1; i++) {
+                Vec3 a = edges[e][i], b = edges[e + 1][i], c = edges[e + 1][i + 1], d = edges[e][i + 1];
+                glow(out, pose, a); glow(out, pose, b); glow(out, pose, c); glow(out, pose, d);
+                glow(out, pose, d); glow(out, pose, c); glow(out, pose, b); glow(out, pose, a);
+            }
+        }
+    }
+
+    private static void glow(VertexConsumer out, PoseStack.Pose pose, Vec3 at) {
+        out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z).setColor(OUTLINE_R, OUTLINE_G, OUTLINE_B, OUTLINE_A);
     }
 
     private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 at, float[] uv) {

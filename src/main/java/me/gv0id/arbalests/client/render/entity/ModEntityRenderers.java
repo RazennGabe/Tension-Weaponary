@@ -31,16 +31,16 @@ public final class ModEntityRenderers {
         registrar.register(ModEntityType.CUSTOM_EGG, ThrownItemRenderer::new);
         registrar.register(ModEntityType.SONIC_BOOM_PROJECTILE, SonicBoomProjectileRenderer::new);
         registrar.register(ModEntityType.WAKE_RING, WakeRingRenderer::new);
-        // A little screen shake for everyone who sees a flick land: within 32 blocks, in front of them, nothing in
-        // the way; less the further off it is
-        me.gv0id.arbalests.entity.projectile.MusicDiscEntity.FLICK_SHAKE = disc -> {
+        // A little screen shake for everyone who sees a flick land or a cosmic disc boom: within 32 blocks, in front
+        // of them, nothing in the way; less the further off it is
+        me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SHAKE = (disc, degrees) -> {
             net.minecraft.client.player.LocalPlayer player = net.minecraft.client.Minecraft.getInstance().player;
             if (player == null) return;
             net.minecraft.world.phys.Vec3 to = disc.position().subtract(player.getEyePosition());
             double distance = to.length();
             if (distance > 32.0) return;
             if (distance > 2.0 && (to.scale(1.0 / distance).dot(player.getLookAngle()) < 0.3 || !player.hasLineOfSight(disc))) return;
-            float strength = (float) (0.8 * (1.0 - distance / 40.0));
+            float strength = (float) (degrees * (1.0 - distance / 40.0));
             me.gv0id.arbalests.client.render.CameraShake.start(strength, 0.25F);
         };
         me.gv0id.arbalests.entity.effect.WakeRingEntity.TICK_RING = ring -> {

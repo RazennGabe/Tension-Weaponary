@@ -47,6 +47,17 @@ public final class Compat {
     *///?}
 
     /// Level#explode with custom particles and sound. Wind-like (TRIGGER) explosions spawn no block debris particles.
+    /// Sends particles to every player in the level however far, and whatever their particle setting (so cosmic
+    /// effects show as far as the disc does).
+    public static <T extends ParticleOptions> void sendFar(ServerLevel level, T particle, double x, double y, double z,
+                                                         int count, double dx, double dy, double dz, double speed) {
+        //? if >=1.21.4 {
+        level.sendParticles(particle, true, true, x, y, z, count, dx, dy, dz, speed);
+        //?} else {
+        /*for (ServerPlayer player : level.players()) level.sendParticles(player, particle, true, x, y, z, count, dx, dy, dz, speed);
+        *///?}
+    }
+
     public static void explode(Level level, @Nullable Entity source, @Nullable DamageSource damageSource,
                                @Nullable ExplosionDamageCalculator calculator, double x, double y, double z, float power,
                                boolean fire, Level.ExplosionInteraction interaction, ParticleOptions small,

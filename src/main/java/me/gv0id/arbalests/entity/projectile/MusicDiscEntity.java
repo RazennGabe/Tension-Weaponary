@@ -95,8 +95,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Special: flicked once, and tracking (its halo runs through the rainbow).
     private static final EntityDataAccessor<Boolean> SPECIAL = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
-    public static java.util.function.Consumer<MusicDiscEntity> FLICK_SHAKE = disc -> {};
+    public static java.util.function.ObjDoubleConsumer<MusicDiscEntity> SHAKE = (disc, degrees) -> {};
     private int heardFlicks = -1;
+    /// A count of a cosmic disc's booms and hits: each shakes the screens of those who see it a little.
+    private static final EntityDataAccessor<Integer> SHAKE_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    private int heardShakes = -1;
+    private long lastShake = -1;
+    private static final double FLICK_SHAKE_DEGREES = 0.8;
+    private static final double SMALL_SHAKE_DEGREES = 0.3;
+
+    /// A small shake for those who see it (at most once a tick).
+    private void cueShake() {
+        if (this.level().isClientSide() || this.lastShake == this.level().getGameTime()) return;
+        this.lastShake = this.level().getGameTime();
+        this.getEntityData().set(SHAKE_CUES, this.getEntityData().get(SHAKE_CUES) + 1);
+    }
     /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
 
     /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
@@ -540,7 +553,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.sendShockwave(ModParticles.COSMIC_STRIKE, d, at.add(ahead), 0.0F, 0xFFFFFF);
         this.sendShockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, at, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
         if (this.level() instanceof ServerLevel server) {
-            server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
+            Compat.sendFar(server, ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
         }
     }
 
@@ -778,6 +791,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.heardReturns < 0) this.heardReturns = this.getEntityData().get(RETURN_CUES);
             if (this.heardDeflects < 0) this.heardDeflects = this.getEntityData().get(DEFLECT_CUES);
             if (this.heardFlicks < 0) this.heardFlicks = this.getEntityData().get(FLICK_CUES);
+            if (this.heardShakes < 0) this.heardShakes = this.getEntityData().get(SHAKE_CUES);
             if (!this.getRecord().isEmpty()) SONG_TICK.accept(this);
         }
         if (this.inGroundTime < 1){
@@ -1340,17 +1354,19 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         boolean water = type == ModParticles.DISC_WATER_BOOM || type == ModParticles.DISC_WAKE_BOOM;
         float ringSize = (size > 0.0F ? size : 1.0F) * base / THEMED_RING_SCALE;
         float hue = this.random.nextFloat();
-        if (water) this.sendShockwave(type, facing, at, size, colour);
+        // (a rainbow water ring keeps the water's look under it; a cosmic one replaces it)
+        if (water && this.theme == THEME_RAINBOW) this.sendShockwave(type, facing, at, size, colour);
         if (this.theme == THEME_RAINBOW) {
             int rainbow = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
             if (type == ModParticles.DISC_BOOM) this.sendShockwave(type, facing, at, size, rainbow);
             else this.sendShockwave(ModParticles.DISC_RAINBOW_RING, facing, at, water ? ringSize * 0.6F : ringSize, rainbow);
         } else {
+            this.cueShake();
             if (type == ModParticles.DISC_BOOM) {
                 this.sendShockwave(ModParticles.COSMIC_STRIKE, facing, at, size, 0xFFFFFF);
-                if (this.level() instanceof ServerLevel server) server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
+                if (this.level() instanceof ServerLevel server) Compat.sendFar(server, ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
             } else {
-                this.sendShockwave(ModParticles.COSMIC_RING, facing, at, water ? ringSize * 0.6F : ringSize,
+                this.sendShockwave(ModParticles.COSMIC_RING, facing, at, ringSize,
                         java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
             }
         }
@@ -1383,9 +1399,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
         // Nudged a random hair along its facing, so two rings in the same place never sit at exactly the same depth
         at = at.add(d.scale(DEPTH_JITTER_MIN + this.random.nextDouble() * (DEPTH_JITTER_MAX - DEPTH_JITTER_MIN)));
-        server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
-                        ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
-                at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        var effect = me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
+                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch);
+        // Cosmic effects show as far as the disc does
+        if (this.theme == THEME_COSMIC || type == ModParticles.COSMIC_STRIKE || type == ModParticles.COSMIC_ANGULAR_BOOM) {
+            Compat.sendFar(server, effect, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        } else {
+            server.sendParticles(effect, at.x, at.y, at.z, 1, 0, 0, 0, 0);
+        }
     }
 
     /// The velocity after bouncing off the hit face; with a target, steered toward it.
@@ -1690,6 +1711,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
 
         if (cosmic) {
+            this.cueShake();
             // Cosmic: hits harder, and through a raised shield, knocking it down (at a fifth of the damage)
             f *= COSMIC_DAMAGE;
             if (entity instanceof LivingEntity living && Compat.breakShield(living)) f *= COSMIC_SHIELD_DAMAGE;
@@ -2038,6 +2060,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(INSTABILITY, 0.0F);
         builder.define(FLICKER, -1);
         builder.define(FLICK_CUES, 0);
+        builder.define(SHAKE_CUES, 0);
         builder.define(COSMIC, false);
         builder.define(SPECIAL, false);
     }
@@ -2067,9 +2090,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.heardReturns >= 0 && returns > this.heardReturns) SONG_RETURN.accept(this);
             this.heardReturns = returns;
         }
+        if (data.equals(SHAKE_CUES) && this.level().isClientSide()) {
+            int shakes = this.getEntityData().get(SHAKE_CUES);
+            if (this.heardShakes >= 0 && shakes > this.heardShakes) SHAKE.accept(this, SMALL_SHAKE_DEGREES);
+            this.heardShakes = shakes;
+        }
         if (data.equals(FLICK_CUES) && this.level().isClientSide()) {
             int flicks = this.getEntityData().get(FLICK_CUES);
-            if (this.heardFlicks >= 0 && flicks > this.heardFlicks) FLICK_SHAKE.accept(this);
+            if (this.heardFlicks >= 0 && flicks > this.heardFlicks) SHAKE.accept(this, FLICK_SHAKE_DEGREES);
             this.heardFlicks = flicks;
         }
         if (data.equals(DEFLECT_CUES) && this.level().isClientSide()) {
