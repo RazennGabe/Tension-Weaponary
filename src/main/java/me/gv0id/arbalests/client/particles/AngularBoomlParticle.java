@@ -154,7 +154,7 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         /// Looks like the water's surface it lies on: the biome's water colour times the water texture's lighter
-        /// streaks (vanilla water_still runs 0.65 to 1 grey, around 0.69), a little more see-through than the water.
+        /// streaks (vanilla water_still runs 0.65 to 1 grey, around 0.69), a little more solid than the water.
         public Factory waterMaterial() {
             this.water = true;
             this.waterOnly = true;
@@ -164,8 +164,8 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         private static final float WATER_CREST = 0.9F;
-        /// Water itself is drawn at 180/255; this is a little more see-through.
-        private static final float WATER_ALPHA = 0.5F;
+        /// Water itself is drawn at 180/255 (0.71); this is a little more solid.
+        private static final float WATER_ALPHA = 0.8F;
         private boolean sized;
 
         /// Only the water's colour, not mixed with the disc's.
