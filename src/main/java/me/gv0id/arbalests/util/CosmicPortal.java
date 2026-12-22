@@ -25,6 +25,10 @@ public final class CosmicPortal {
     private static boolean endSeen;
     /// Who set this explosion off (the player behind the cosmic disc), if anyone.
     public static @Nullable net.minecraft.world.entity.player.Player causer;
+    /// Where this explosion's ender pearls go instead: with a true Cosmic Disc going home through it, to where it
+    /// comes out by its owner (they take their thrower along).
+    public static @Nullable ServerLevel pearlLevel;
+    public static @Nullable Vec3 pearlTarget;
 
     private CosmicPortal() {
     }
@@ -63,7 +67,10 @@ public final class CosmicPortal {
         for (Entity pearl : level.getEntities((Entity) null, new AABB(pos, pos).inflate(PEARL_RANGE),
                 e -> e.isAlive() && e.position().distanceTo(pos) <= PEARL_RANGE && isPearl(e))) {
             // (and only for someone who has been to the End before)
-            if (platform && pearl instanceof ThrownEnderpearl thrown && thrown.getOwner() instanceof ServerPlayer thrower && visitedEnd(thrower)) {
+            if (pearlLevel != null && pearlTarget != null) {
+                pearl.setDeltaMovement(Vec3.ZERO);
+                teleport(pearl, pearlLevel, pearlTarget);
+            } else if (platform && pearl instanceof ThrownEnderpearl thrown && thrown.getOwner() instanceof ServerPlayer thrower && visitedEnd(thrower)) {
                 pearl.setDeltaMovement(Vec3.ZERO);
                 teleport(pearl, pearlEnd, pearlsTo);
             } else {

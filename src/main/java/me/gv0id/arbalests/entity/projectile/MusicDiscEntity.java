@@ -435,14 +435,32 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // The cosmic disc it becomes (if it does) is made first
         if (this.level() instanceof ServerLevel madeIn && !this.isCosmicDisc() && this.isCosmic()) this.becomeCosmicDisc(madeIn);
         me.gv0id.arbalests.util.CosmicPortal.causer = this.flicker != null ? this.flicker : this.getOwner() instanceof Player thrower ? thrower : null;
+        // A true Cosmic Disc going home through it takes the explosion's ender pearls along, to where it comes out
+        ServerPlayer home = null;
+        Vec3 homeAt = null;
+        if (this.level() instanceof ServerLevel server && this.isCosmicDisc()) {
+            home = CosmicDiscs.onlineOwner(server.getServer(), this.getStack());
+            if (home != null && CosmicDiscs.safe(home)) {
+                homeAt = CosmicDiscs.arrivalSpot(home);
+                me.gv0id.arbalests.util.CosmicPortal.pearlLevel = (ServerLevel) home.level();
+                me.gv0id.arbalests.util.CosmicPortal.pearlTarget = homeAt;
+            }
+        }
         try {
             this.crystalExplosion(crystal);
         } finally {
             me.gv0id.arbalests.util.CosmicPortal.causer = null;
+            me.gv0id.arbalests.util.CosmicPortal.pearlLevel = null;
+            me.gv0id.arbalests.util.CosmicPortal.pearlTarget = null;
         }
         if (this.level() instanceof ServerLevel server && this.isCosmicDisc()) {
             // A Cosmic Disc goes back to its owner through a small cosmic explosion
-            CosmicDiscs.portalAway(server, this.position(), this.getStack());
+            if (homeAt != null) {
+                me.gv0id.arbalests.util.CosmicPortal.boom(server, this.position());
+                CosmicDiscs.arrive(home, this.getStack(), homeAt);
+            } else {
+                CosmicDiscs.portalAway(server, this.position(), this.getStack());
+            }
         }
         this.discard();
     }

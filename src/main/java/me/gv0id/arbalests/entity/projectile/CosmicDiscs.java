@@ -221,9 +221,17 @@ public final class CosmicDiscs {
 
     /// The disc comes out of a cosmic portal by its owner and flies to them.
     public static void arrive(ServerPlayer owner, ItemStack stack) {
+        arrive(owner, stack, arrivalSpot(owner));
+    }
+
+    /// Where a disc comes out by its owner: a few blocks from their eyes, a random way round.
+    public static Vec3 arrivalSpot(ServerPlayer owner) {
+        double angle = owner.getRandom().nextDouble() * Math.PI * 2.0;
+        return owner.getEyePosition().add(Math.cos(angle) * 3.0, 1.0, Math.sin(angle) * 3.0);
+    }
+
+    public static void arrive(ServerPlayer owner, ItemStack stack, Vec3 at) {
         ServerLevel level = (ServerLevel) owner.level();
-        double angle = level.getRandom().nextDouble() * Math.PI * 2.0;
-        Vec3 at = owner.getEyePosition().add(Math.cos(angle) * 3.0, 1.0, Math.sin(angle) * 3.0);
         CosmicPortal.boom(level, at);
         MusicDiscEntity disc = new MusicDiscEntity(level, owner, stack, 0, true, true);
         disc.setPos(at.x, at.y, at.z);
