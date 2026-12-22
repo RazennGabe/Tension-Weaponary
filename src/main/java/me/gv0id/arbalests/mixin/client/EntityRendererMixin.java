@@ -49,7 +49,7 @@ public abstract class EntityRendererMixin<T extends Entity, S extends EntityRend
     @Final
     @Shadow protected final EntityRenderDispatcher entityRenderDispatcher;
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*@Inject( method = "submit", at = @At("TAIL"))
     public void renderInject(S state, PoseStack matrixStack, net.minecraft.client.renderer.SubmitNodeCollector vertexConsumerProvider, net.minecraft.client.renderer.state.CameraRenderState cameraState, CallbackInfo ci){
     *///?} else if >=1.21.2 {

@@ -67,7 +67,7 @@ public class SnowFlakeParticle extends ArbParticle {
             this.spriteProvider = spriteProvider;
         }
 
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
         *///?} else {
         public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {

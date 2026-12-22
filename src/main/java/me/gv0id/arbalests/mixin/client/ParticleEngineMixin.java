@@ -2,7 +2,7 @@ package me.gv0id.arbalests.mixin.client;
 
 import net.minecraft.client.particle.ParticleEngine;
 import org.spongepowered.asm.mixin.Mixin;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import me.gv0id.arbalests.client.particles.ArbParticleGroup;
 import net.minecraft.client.Camera;
 import net.minecraft.client.particle.ParticleGroup;
@@ -21,7 +21,7 @@ import java.util.Map;
 /// Registers and renders {@link me.gv0id.arbalests.client.particles.ArbParticleGroup} (1.21.9+ only; empty before).
 @Mixin(ParticleEngine.class)
 public abstract class ParticleEngineMixin {
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*@Shadow @Final private Map<ParticleRenderType, ParticleGroup<?>> particles;
 
     @Inject(method = "createParticleGroup", at = @At("HEAD"), cancellable = true)

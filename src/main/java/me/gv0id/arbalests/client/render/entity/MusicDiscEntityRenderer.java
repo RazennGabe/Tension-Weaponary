@@ -56,13 +56,13 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
 
     @Override
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*public void submit(MusicDiscEntityState musicDiscEntityState, PoseStack matrixStack, net.minecraft.client.renderer.SubmitNodeCollector vertexConsumerProvider, net.minecraft.client.renderer.state.CameraRenderState cameraState) {
         int i = musicDiscEntityState.lightCoords;
     *///?} else {
     public void render(MusicDiscEntityState musicDiscEntityState, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i) {
     //?}
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*super.submit(musicDiscEntityState, matrixStack, vertexConsumerProvider, cameraState);
         *///?} else {
         super.render(musicDiscEntityState, matrixStack, vertexConsumerProvider, i);

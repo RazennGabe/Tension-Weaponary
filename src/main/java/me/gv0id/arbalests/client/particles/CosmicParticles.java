@@ -3,7 +3,7 @@ package me.gv0id.arbalests.client.particles;
 import me.gv0id.arbalests.Arbalests;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import net.minecraft.data.AtlasIds;
 *///?} else {
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -36,7 +36,7 @@ import java.util.WeakHashMap;
 /// - `shader`: always the custom shader, even with a shader pack.
 /// - `baked`: always the baked textures.
 ///
-/// The custom shader exists on 1.21.2 - 1.21.8 so far (the other versions are being ported); elsewhere the baked textures are drawn.
+/// The custom shader exists on 1.21.2 - 1.21.10 so far (the other versions are being ported); elsewhere the baked textures are drawn.
 public final class CosmicParticles {
     public enum Mode { AUTO, SHADER, BAKED }
 
@@ -59,7 +59,7 @@ public final class CosmicParticles {
 
     /// Whether cosmic particles should draw with the custom end-portal shader right now.
     public static boolean useShader() {
-        //? if >=1.21.2 && <1.21.9 {
+        //? if >=1.21.2 && <1.21.11 {
         long now = System.nanoTime();
         if (now - lastCheck > 500_000_000L || lastCheck == 0) {
             // Particles ask several times per frame; the shader pack state only changes when the player switches packs
@@ -97,7 +97,7 @@ public final class CosmicParticles {
             return original;
         }
         var bakedName = Arbalests.identifierOf("baked/" + name.getPath());
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*TextureAtlasSprite baked = Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.PARTICLES).getSprite(bakedName);
         *///?} else {
         // The particle atlas belongs to the particle engine here, not to the model manager's atlas set

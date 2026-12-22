@@ -36,7 +36,7 @@ public abstract class CompositeItemModelMixin {
             cancellable = true
     )
     void updateInject(ItemStackRenderState state, ItemStack stack, ItemModelResolver resolver, ItemDisplayContext transformationMode, ClientLevel world,
-                    //? if >=1.21.11 {
+                    //? if >=1.21.9 {
                     /*net.minecraft.world.entity.ItemOwner user,
                     *///?} else {
                     LivingEntity user,

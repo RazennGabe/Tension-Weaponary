@@ -200,7 +200,7 @@ public class WindGaleEntity extends AbstractWindGaleEntity {
     }
 
     @Override
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack) {
     *///?} else {
     public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable Entity owner, boolean fromAttack) {

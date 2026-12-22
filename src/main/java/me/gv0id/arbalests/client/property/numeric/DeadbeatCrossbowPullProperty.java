@@ -21,7 +21,7 @@ public class DeadbeatCrossbowPullProperty implements RangeSelectItemModelPropert
     public DeadbeatCrossbowPullProperty() {
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*public float get(ItemStack stack, @Nullable ClientLevel world, @Nullable net.minecraft.world.entity.ItemOwner owner, int seed) {
         LivingEntity holder = owner == null ? null : owner.asLivingEntity();
     *///?} else {

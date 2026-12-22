@@ -248,7 +248,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         ).scale(bounceStrenght);
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*private @Nullable Entity lastDeflector;
 
     @Override
@@ -263,10 +263,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
     *///?}
 
-    //? if <1.21.11
+    //? if <1.21.9
     @Override
     protected void onDeflection(@Nullable Entity deflector, boolean fromAttack) {
-        //? if <1.21.11
+        //? if <1.21.9
         super.onDeflection(deflector, fromAttack);
         dealtDamage = 3;
         countDown = LIFE_CYCLE * 2;

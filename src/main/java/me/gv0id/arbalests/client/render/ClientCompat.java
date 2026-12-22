@@ -9,11 +9,10 @@ import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.rendertype.RenderSetup;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.Util;
 import java.util.function.Function;
@@ -49,7 +48,7 @@ public final class ClientCompat {
     }
 
     public static Vec3 position(Camera camera) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return camera.position();
         *///?} else {
         return camera.getPosition();
@@ -59,7 +58,7 @@ public final class ClientCompat {
     //? if >=1.21.11 {
     /*private static final Function<ResourceLocation, RenderType> TRANSLUCENT_BILLBOARD = Util.memoize(texture -> RenderType.create(
             "arbalests_translucent_billboard",
-            RenderSetup.builder(RenderPipelines.TRANSLUCENT_PARTICLE).withTexture("Sampler0", texture).useLightmap().sortOnUpload().createRenderSetup()
+            net.minecraft.client.renderer.rendertype.RenderSetup.builder(RenderPipelines.TRANSLUCENT_PARTICLE).withTexture("Sampler0", texture).useLightmap().sortOnUpload().createRenderSetup()
     ));
     *///?}
 
@@ -67,6 +66,8 @@ public final class ClientCompat {
     public static RenderType translucent(ResourceLocation texture) {
         //? if >=1.21.11 {
         /*return TRANSLUCENT_BILLBOARD.apply(texture);
+        *///?} else if >=1.21.9 {
+        /*return RenderLayer.TRANSLUCENT.apply(texture);
         *///?} else if >=1.21.2 {
         return RenderType.translucentParticle(texture);
         //?} else {
@@ -90,6 +91,15 @@ public final class ClientCompat {
                             .createCompositeState(true)));
     *///?}
 
+    /// The end-portal style type of the cosmic particles (see RenderLayer); the plain translucent one where the custom shader isn't ported yet.
+    public static RenderType endCutout(ResourceLocation texture) {
+        //? if >=1.21.2 && <1.21.11 {
+        return RenderLayer.END_CUTOUT.apply(texture);
+        //?} else {
+        /*return translucent(texture);
+        *///?}
+    }
+
     public static RenderType entityCutoutNoCull(ResourceLocation texture) {
         // 26.1 made plain entity cutout double sided (the culled one is entityCutoutCull)
         //? if >=26.1 {
@@ -101,7 +111,7 @@ public final class ClientCompat {
         //?}
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*public static void part(SubmitNodeCollector out, ModelPart part, PoseStack poseStack, RenderType renderType, int light, int color) {
         //? if >=26.2 {
         /^out.submitModelPart(part, poseStack, renderType, light, OverlayTexture.NO_OVERLAY, null, color, null, 0);

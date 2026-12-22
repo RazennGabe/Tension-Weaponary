@@ -26,7 +26,7 @@ public class WindGaleEntityRenderer extends EntityRenderer<AbstractWindGaleEntit
     }
 
     @Override
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*public void submit(EntityRenderState state, PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector vertexConsumers, net.minecraft.client.renderer.state.CameraRenderState cameraState) {
         int light = state.lightCoords;
     *///?} else {
@@ -38,7 +38,7 @@ public class WindGaleEntityRenderer extends EntityRenderer<AbstractWindGaleEntit
         RenderType renderType = RenderType.breezeWind(TEXTURE, this.getXOffset(state.ageInTicks) % 1.0F, 0.0F);
         //?}
         ClientCompat.model(vertexConsumers, this.model, state, matrices, renderType, light);
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*super.submit(state, matrices, vertexConsumers, cameraState);
         *///?} else {
         super.render(state, matrices, vertexConsumers, light);

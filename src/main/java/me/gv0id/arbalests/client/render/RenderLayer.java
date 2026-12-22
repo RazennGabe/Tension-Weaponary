@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.render;
 
-//? if >=1.21.6 && <1.21.9 {
+//? if >=1.21.6 && <1.21.11 {
 /*import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.pipeline.BlendFunction;
@@ -16,6 +16,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import me.gv0id.arbalests.Arbalests;
 import net.minecraft.Util;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.TheEndPortalRenderer;
 import net.minecraft.resources.ResourceLocation;
@@ -63,7 +64,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 /// Custom end-portal style render type used by the "cosmic" particles: the particle texture's black pixels show a moving
 /// starfield (shaders/core/rendertype_end_cutout).
 public class RenderLayer {
-    //? if >=1.21.6 && <1.21.9 {
+    //? if >=1.21.6 && <1.21.11 {
     /*public static final ResourceLocation STARS = Arbalests.identifierOf("textures/particle/white_stars.png");
 
     // From 1.21.6 shaders read uniform blocks: the transforms, the projection and the globals (GameTime)
@@ -82,35 +83,60 @@ public class RenderLayer {
             .withVertexFormat(DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS)
             .build();
 
-    public static final Function<ResourceLocation, RenderType> END_CUTOUT = Util.memoize(EndCutout::new);
+    public static final Function<ResourceLocation, RenderType> END_CUTOUT = Util.memoize(PipelineType::endCutout);
 
-    /// RenderType's factory for pipeline types is private, so this is its own type: the same drawing as vanilla's
-    /// composite types, with the particle texture, the end sky and the stars bound to Sampler0-2.
-    private static final class EndCutout extends RenderType {
-        EndCutout(ResourceLocation texture) {
-            this(MultiTextureStateShard.builder()
-                    .add(texture, false)
-                    .add(TheEndPortalRenderer.END_SKY_LOCATION, false)
-                    .add(STARS, false)
-                    .build());
+    /// Translucent, lit by the lightmap, one sided: what RenderType.translucentParticle was up to 1.21.8.
+    public static final Function<ResourceLocation, RenderType> TRANSLUCENT = Util.memoize(PipelineType::translucent);
+
+    /// RenderType's factory for pipeline types isn't public, so this is a type of its own: the same drawing as
+    /// vanilla's composite types, into the particles target, with the given textures bound to Sampler0 and on.
+    private static final class PipelineType extends RenderType {
+        private final RenderPipeline renderPipeline;
+
+        static RenderType endCutout(ResourceLocation texture) {
+            return new PipelineType("arbalests_end_cutout", END_CUTOUT_PIPELINE,
+                    MultiTextureStateShard.builder()
+                            .add(texture, false)
+                            .add(TheEndPortalRenderer.END_SKY_LOCATION, false)
+                            .add(STARS, false)
+                            .build(),
+                    false);
         }
 
-        private EndCutout(MultiTextureStateShard textures) {
-            super("arbalests_end_cutout", 1536, false, false, textures::setupRenderState, textures::clearRenderState);
+        static RenderType translucent(ResourceLocation texture) {
+            return new PipelineType("arbalests_translucent", RenderPipelines.TRANSLUCENT_PARTICLE,
+                    MultiTextureStateShard.builder().add(texture, false).build(), true);
+        }
+
+        PipelineType(String name, RenderPipeline pipeline, MultiTextureStateShard textures, boolean lightmap) {
+            super(name, 1536, false, true,
+                    () -> {
+                        textures.setupRenderState();
+                        if (lightmap) LIGHTMAP.setupRenderState();
+                    },
+                    () -> {
+                        textures.clearRenderState();
+                        if (lightmap) LIGHTMAP.clearRenderState();
+                    });
+            this.renderPipeline = pipeline;
         }
 
         @Override
         public VertexFormat format() {
-            return END_CUTOUT_PIPELINE.getVertexFormat();
+            return this.renderPipeline.getVertexFormat();
         }
 
         @Override
         public VertexFormat.Mode mode() {
-            return END_CUTOUT_PIPELINE.getVertexFormatMode();
+            return this.renderPipeline.getVertexFormatMode();
         }
 
         public RenderPipeline getRenderPipeline() {
-            return END_CUTOUT_PIPELINE;
+            return this.renderPipeline;
+        }
+
+        public RenderPipeline pipeline() {
+            return this.renderPipeline;
         }
 
         @Override
@@ -118,25 +144,27 @@ public class RenderLayer {
             this.setupRenderState();
             GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
                     RenderSystem.getModelViewMatrix(), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F),
-                    RenderSystem.getModelOffset(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
+                    new org.joml.Vector3f(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
             try (mesh) {
-                GpuBuffer vertices = END_CUTOUT_PIPELINE.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
+                GpuBuffer vertices = this.renderPipeline.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
                 RenderSystem.AutoStorageIndexBuffer indexBuffer = RenderSystem.getSequentialBuffer(mesh.drawState().mode());
                 GpuBuffer indices = indexBuffer.getBuffer(mesh.drawState().indexCount());
-                RenderTarget target = PARTICLES_TARGET.getRenderTarget();
+                // The particles target (only separate with Fabulous graphics), else the main one
+                RenderTarget target = net.minecraft.client.Minecraft.getInstance().levelRenderer.getParticlesTarget();
+                if (target == null) target = net.minecraft.client.Minecraft.getInstance().getMainRenderTarget();
                 GpuTextureView color = RenderSystem.outputColorTextureOverride != null ? RenderSystem.outputColorTextureOverride : target.getColorTextureView();
                 GpuTextureView depth = target.useDepth
                         ? (RenderSystem.outputDepthTextureOverride != null ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView())
                         : null;
                 try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
-                        .createRenderPass(() -> "Arbalests cosmic particles", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
-                    pass.setPipeline(END_CUTOUT_PIPELINE);
+                        .createRenderPass(() -> "Arbalests " + this.getName(), color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
+                    pass.setPipeline(this.renderPipeline);
                     ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
                     if (scissor.enabled()) pass.enableScissor(scissor.x(), scissor.y(), scissor.width(), scissor.height());
                     RenderSystem.bindDefaultUniforms(pass);
                     pass.setUniform("DynamicTransforms", transforms);
                     pass.setVertexBuffer(0, vertices);
-                    for (int i = 0; i < 3; i++) {
+                    for (int i = 0; i < 12; i++) {
                         GpuTextureView texture = RenderSystem.getShaderTexture(i);
                         if (texture != null) pass.bindSampler("Sampler" + i, texture);
                     }

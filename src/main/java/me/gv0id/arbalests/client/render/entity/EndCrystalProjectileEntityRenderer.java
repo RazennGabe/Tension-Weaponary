@@ -43,7 +43,7 @@ public class EndCrystalProjectileEntityRenderer extends EntityRenderer<EndCrysta
     }
 
     @Override
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*public void submit(EndCrystalProjectileEntityRenderState endCrystalProjectileEntityRenderState, PoseStack matrixStack, net.minecraft.client.renderer.SubmitNodeCollector vertexConsumerProvider, net.minecraft.client.renderer.state.CameraRenderState cameraState) {
         int i = endCrystalProjectileEntityRenderState.lightCoords;
     *///?} else {
@@ -70,7 +70,7 @@ public class EndCrystalProjectileEntityRenderer extends EntityRenderer<EndCrysta
         */
 
         if (!endCrystalProjectileEntityRenderState.invisible)
-            //? if >=1.21.11 {
+            //? if >=1.21.9 {
         /*super.submit(endCrystalProjectileEntityRenderState, matrixStack, vertexConsumerProvider, cameraState);
         *///?} else {
         super.render(endCrystalProjectileEntityRenderState, matrixStack, vertexConsumerProvider, i);

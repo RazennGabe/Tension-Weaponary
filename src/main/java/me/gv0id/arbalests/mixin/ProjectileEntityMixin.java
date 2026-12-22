@@ -15,14 +15,14 @@ public class ProjectileEntityMixin {
             method  = "onHit",
             at = @At(
                     value = "INVOKE",
-                    //? if >=1.21.11 {
+                    //? if >=1.21.9 {
                     /*target = "Lnet/minecraft/world/entity/projectile/Projectile;deflect(Lnet/minecraft/world/entity/projectile/ProjectileDeflection;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EntityReference;Z)Z"
                     *///?} else {
                     target = "Lnet/minecraft/world/entity/projectile/Projectile;deflect(Lnet/minecraft/world/entity/projectile/ProjectileDeflection;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;Z)Z"
                     //?}
             )
     )
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack, Operation<Boolean> original){
     *///?} else {
     boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){

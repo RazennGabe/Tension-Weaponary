@@ -96,7 +96,7 @@ public class FireBoomEmitterParticle extends NoRenderParticle {
 
 
         @Override
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*public @Nullable Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, net.minecraft.util.RandomSource random) {
         *///?} else {
         public @Nullable Particle createParticle(SimpleParticleType parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {

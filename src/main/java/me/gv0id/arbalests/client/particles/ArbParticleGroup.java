@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.particles;
 
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import me.gv0id.arbalests.client.render.ClientCompat;
 import net.minecraft.client.Camera;
@@ -32,11 +32,28 @@ public class ArbParticleGroup extends ParticleGroup<ArbParticle> {
         @Override
         public void submit(SubmitNodeCollector collector, CameraRenderState cameraState) {
             if (this.particles.isEmpty()) return;
-            collector.submitCustomGeometry(new PoseStack(), ClientCompat.translucent(TextureAtlas.LOCATION_PARTICLES), (pose, vertexConsumer) -> {
-                for (ArbParticle particle : this.particles) {
-                    particle.render(vertexConsumer, this.camera, this.tickDelta);
-                }
-            });
+            // Cosmic particles go through the end-portal shader unless a shader pack wants the baked textures
+            boolean shader = CosmicParticles.useShader();
+            boolean anyCosmic = false;
+            boolean anyPlain = false;
+            for (ArbParticle particle : this.particles) {
+                if (shader && particle.isCosmic()) anyCosmic = true;
+                else anyPlain = true;
+            }
+            if (anyPlain) {
+                collector.submitCustomGeometry(new PoseStack(), ClientCompat.translucent(TextureAtlas.LOCATION_PARTICLES), (pose, vertexConsumer) -> {
+                    for (ArbParticle particle : this.particles) {
+                        if (!(shader && particle.isCosmic())) particle.render(vertexConsumer, this.camera, this.tickDelta);
+                    }
+                });
+            }
+            if (anyCosmic) {
+                collector.submitCustomGeometry(new PoseStack(), ClientCompat.endCutout(TextureAtlas.LOCATION_PARTICLES), (pose, vertexConsumer) -> {
+                    for (ArbParticle particle : this.particles) {
+                        if (particle.isCosmic()) particle.render(vertexConsumer, this.camera, this.tickDelta);
+                    }
+                });
+            }
         }
 
         @Override

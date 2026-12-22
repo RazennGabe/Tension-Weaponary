@@ -437,7 +437,7 @@ public class RibbonTrailParticle extends ArbParticle {
             this.style = style;
         }
 
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*public Particle createParticle(RibbonTrailEffect effect, ClientLevel level, double x, double y, double z, double dx, double dy, double dz, net.minecraft.util.RandomSource random) {
         *///?} else {
         public Particle createParticle(RibbonTrailEffect effect, ClientLevel level, double x, double y, double z, double dx, double dy, double dz) {

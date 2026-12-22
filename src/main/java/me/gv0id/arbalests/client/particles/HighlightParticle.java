@@ -54,7 +54,7 @@ public class HighlightParticle extends ArbParticle {
         }
 
 
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*public Particle createParticle(HighlightParticleEffect parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ, net.minecraft.util.RandomSource random) {
         *///?} else {
         public Particle createParticle(HighlightParticleEffect parameters, ClientLevel world, double x, double y, double z, double velocityX, double velocityY, double velocityZ) {

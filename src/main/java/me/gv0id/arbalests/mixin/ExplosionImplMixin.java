@@ -24,7 +24,7 @@ public class ExplosionImplMixin {
     @ModifyVariable(
             method = "shouldAffectBlocklikeEntities",
             at = @At("STORE"),
-            //? if >=1.21.11 {
+            //? if >=1.21.6 {
             /*ordinal = 1
             *///?} else {
             ordinal = 2

@@ -19,17 +19,18 @@ import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import net.minecraft.world.level.ExplosionDamageCalculator;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import net.minecraft.core.particles.ExplosionParticleInfo;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.EntityReference;
-import net.minecraft.world.level.GameRules;
-import net.minecraft.world.item.component.TooltipDisplay;
+*///?}
+//? if >=1.21.11 {
+/*import net.minecraft.world.item.component.TooltipDisplay;
 *///?} else {
 import net.minecraft.world.item.JukeboxPlayable;
-import net.minecraft.world.level.GameRules;
 //?}
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.component.DataComponents;
 
@@ -38,7 +39,7 @@ public final class Compat {
     private Compat() {
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*private static final WeightedList<ExplosionParticleInfo> BLOCK_PARTICLES = WeightedList.<ExplosionParticleInfo>builder()
             .add(new ExplosionParticleInfo(ParticleTypes.POOF, 0.5F, 1.0F))
             .add(new ExplosionParticleInfo(ParticleTypes.SMOKE, 1.0F, 1.0F))
@@ -50,7 +51,7 @@ public final class Compat {
                                @Nullable ExplosionDamageCalculator calculator, double x, double y, double z, float power,
                                boolean fire, Level.ExplosionInteraction interaction, ParticleOptions small,
                                ParticleOptions large, Holder<SoundEvent> sound) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*level.explode(source, damageSource, calculator, x, y, z, power, fire, interaction, small, large,
                 interaction == Level.ExplosionInteraction.TRIGGER ? WeightedList.of() : BLOCK_PARTICLES, sound);
         *///?} else {
@@ -60,7 +61,7 @@ public final class Compat {
 
     public static boolean deflect(Projectile projectile, ProjectileDeflection deflection, @Nullable Entity deflector,
                                   @Nullable Entity owner, boolean fromAttack) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return projectile.deflect(deflection, deflector, EntityReference.of(owner), fromAttack);
         *///?} else {
         return projectile.deflect(deflection, deflector, owner, fromAttack);
@@ -84,7 +85,7 @@ public final class Compat {
     }
 
     public static EquipmentSlot slot(InteractionHand hand) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*return hand.asEquipmentSlot();
         *///?} else {
         return LivingEntity.getSlotForHand(hand);

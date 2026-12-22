@@ -24,7 +24,7 @@ import org.joml.Vector3f;
 
 public class CosmicAngularBoomParticle extends ArbParticle {
     @Override
-    protected boolean isCosmic() {
+    public boolean isCosmic() {
         return true;
     }
 
@@ -119,7 +119,7 @@ public class CosmicAngularBoomParticle extends ArbParticle {
             this.spriteProvider = spriteProvider;
         }
 
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*public Particle createParticle(AngularColoredParticleEffect parameters, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
         *///?} else {
         public Particle createParticle(AngularColoredParticleEffect parameters, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {

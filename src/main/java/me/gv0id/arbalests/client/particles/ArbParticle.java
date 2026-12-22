@@ -7,7 +7,7 @@ import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.SpriteSet;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import org.joml.Quaternionf;
-//? if >=1.21.11 {
+//? if >=1.21.9 {
 /*import net.minecraft.client.particle.SingleQuadParticle;
 import net.minecraft.client.renderer.state.QuadParticleRenderState;
 import net.minecraft.util.Mth;
@@ -29,14 +29,14 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 /// camera facing quad and subclasses override it (or `renderRotatedQuad`) for custom geometry. From 1.21.9 vanilla only
 /// accepts plain quads, so there every ArbParticle goes through {@link ArbParticleGroup}, which replays these calls.
 public abstract class ArbParticle
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*extends SingleQuadParticle {
         *///?} else {
         extends TextureSheetParticle {
         //?}
 
     protected ArbParticle(ClientLevel level, double x, double y, double z, SpriteSet sprites) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*super(level, x, y, z, sprites.get(0, 1));
         *///?} else {
         super(level, x, y, z);
@@ -45,7 +45,7 @@ public abstract class ArbParticle
     }
 
     protected ArbParticle(ClientLevel level, double x, double y, double z, double dx, double dy, double dz, SpriteSet sprites) {
-        //? if >=1.21.11 {
+        //? if >=1.21.9 {
         /*super(level, x, y, z, dx, dy, dz, sprites.get(0, 1));
         *///?} else {
         super(level, x, y, z, dx, dy, dz);
@@ -55,7 +55,7 @@ public abstract class ArbParticle
 
     /// Cosmic particles fill their black pixels with a starfield: through the custom end-portal shader, or with the baked
     /// copies of their textures (see {@link CosmicParticles}).
-    protected boolean isCosmic() {
+    public boolean isCosmic() {
         return false;
     }
 
@@ -83,7 +83,7 @@ public abstract class ArbParticle
         return this.drawnSprite().getV1();
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*@Override
     public ParticleRenderType getGroup() {
         return ArbParticleGroup.TYPE;

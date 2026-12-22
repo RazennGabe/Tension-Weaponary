@@ -57,7 +57,7 @@ public class HeldItemRendererMixin {
             at = @At("HEAD"),
             cancellable = true
     )
-    //? if >=1.21.11 {
+    //? if >=1.21.9 {
     /*private void renderFirstPersonItemInject(AbstractClientPlayer player, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, net.minecraft.client.renderer.SubmitNodeCollector vertexConsumers, int light, CallbackInfo ci){
     *///?} else {
     private void renderFirstPersonItemInject(AbstractClientPlayer player, float tickDelta, float pitch, InteractionHand hand, float swingProgress, ItemStack item, float equipProgress, PoseStack matrices, MultiBufferSource vertexConsumers, int light, CallbackInfo ci){
