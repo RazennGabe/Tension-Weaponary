@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.property.numeric;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 import net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperty;
 //?}
 import com.mojang.serialization.MapCodec;
@@ -10,7 +10,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 public class DeadbeatCrossbowPullProperty implements RangeSelectItemModelProperty{
 //?} else {
 /*public class DeadbeatCrossbowPullProperty {
@@ -42,7 +42,7 @@ public class DeadbeatCrossbowPullProperty implements RangeSelectItemModelPropert
 
     }
 
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     public MapCodec<DeadbeatCrossbowPullProperty> type() {
         return CODEC;
     }

@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.mixin.client;
 
-//? if <1.21.2 {
+//? if <1.21.4 {
 /*import com.mojang.blaze3d.vertex.PoseStack;
 import me.gv0id.arbalests.client.render.item.LegacyItemModels;
 import net.minecraft.client.renderer.MultiBufferSource;

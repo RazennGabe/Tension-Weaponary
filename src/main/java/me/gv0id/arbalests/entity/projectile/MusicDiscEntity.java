@@ -329,14 +329,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // On the way back it only glances off blocks, until it starts passing through them
             this.bounceOff(blockHitResult, vel, RETURN_BOUNCE);
         } else if (BOOMERANG && this.getOwner() != null) {
-            // A thrown disc always bounces; with no bounces left it heads back after this one
+            // A thrown disc always bounces, with no limit: it heads back when its flight time runs out, and each
+            // bounce adds a little of it (up to the cap)
             this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
-            if (dealtDamage > 0) {
-                this.addFlightTime();
-                dealtDamage--;
-            } else {
-                countDown = 0;
-            }
+            this.addFlightTime();
         } else if (vel.lengthSqr() > 0.5 && dealtDamage > 0) {
             this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
             this.addFlightTime();

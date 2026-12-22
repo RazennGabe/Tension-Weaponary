@@ -1,5 +1,5 @@
 package me.gv0id.arbalests.mixin.client;
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 
 import me.gv0id.arbalests.item.ModItems;
 import net.minecraft.client.multiplayer.ClientLevel;

@@ -34,14 +34,14 @@ public class HeldItemRendererMixin {
     //? if >=1.21.11 {
     /*@Shadow
     private void swingArm(float swingProgress, PoseStack matrices, int armX, HumanoidArm arm){}
-    *///?} else if >=1.21.2 {
+    *///?} else if >=1.21.4 {
     @Shadow
     private void swingArm(float swingProgress, float equipProgress, PoseStack matrices, int armX, HumanoidArm arm){}
     //?} else {
     /*@Shadow
     private void applyItemArmAttackTransform(PoseStack matrices, HumanoidArm arm, float swingProgress){}
 
-    /// What ItemInHandRenderer#swingArm does from 1.21.2 on; 1.21.1 still has it inlined.
+    /// What ItemInHandRenderer#swingArm does from 1.21.4 on; before that it is inlined.
     private void swingArm(float swingProgress, float equipProgress, PoseStack matrices, int armX, HumanoidArm arm) {
         float x = -0.4F * Mth.sin(Mth.sqrt(swingProgress) * (float) Math.PI);
         float y = 0.2F * Mth.sin(Mth.sqrt(swingProgress) * (float) (Math.PI * 2));

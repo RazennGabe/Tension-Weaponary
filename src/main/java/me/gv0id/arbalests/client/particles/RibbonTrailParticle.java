@@ -160,7 +160,6 @@ public class RibbonTrailParticle extends ArbParticle {
         }
         if (this.target != null) {
             this.record();
-            SpeedLineParticle.spawnAround(this.level, this.target);
         }
         // Keep the newest point past the tail's end, so the tail can be clipped between it and the next one.
         while (this.points.size() > 1 && this.age - 1 - this.points.get(1).time > this.length) {

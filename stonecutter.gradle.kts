@@ -34,15 +34,18 @@ stonecutter parameters {
             // Rendering: 1.21.1 shims with the 1.21.2+ render-state API (client/render/legacy)
             replace("net.minecraft.client.renderer.entity.state.EntityRenderState", "me.gv0id.arbalests.client.render.legacy.EntityRenderState")
             replace("net.minecraft.client.renderer.entity.state.EndCrystalRenderState", "me.gv0id.arbalests.client.render.legacy.EndCrystalRenderState")
-            replace("import net.minecraft.client.renderer.item.ItemStackRenderState;", "import me.gv0id.arbalests.client.render.legacy.ItemStackRenderState;")
-            replace("import net.minecraft.client.renderer.item.ItemModelResolver;", "import me.gv0id.arbalests.client.render.legacy.ItemModelResolver;")
-            replace("context.getItemModelResolver()", "new ItemModelResolver()")
             replace("import net.minecraft.client.renderer.entity.EntityRenderer;", "import me.gv0id.arbalests.client.render.legacy.EntityRenderer;")
             replace("import net.minecraft.client.model.EntityModel;", "import me.gv0id.arbalests.client.render.legacy.EntityModel;")
             replace("musicDiscEntity.getYRot(f)", "musicDiscEntity.getViewYRot(f)")
             replace("musicDiscEntity.getXRot(f)", "musicDiscEntity.getViewXRot(f)")
             // Projectiles only bounce off the world border from 1.21.2 on
             replace("this.shouldBounceOnWorldBorder() && hitResult instanceof BlockHitResult blockHitResult && blockHitResult.isWorldBorderHit()", "me.gv0id.arbalests.util.Compat.WORLD_BORDER_BOUNCE_UNSUPPORTED")
+        }
+        // Item model definitions (ItemStackRenderState, ItemModelResolver) are from 1.21.4: shims before that
+        string(current.parsed < "1.21.4") {
+            replace("import net.minecraft.client.renderer.item.ItemStackRenderState;", "import me.gv0id.arbalests.client.render.legacy.ItemStackRenderState;")
+            replace("import net.minecraft.client.renderer.item.ItemModelResolver;", "import me.gv0id.arbalests.client.render.legacy.ItemModelResolver;")
+            replace("context.getItemModelResolver()", "new ItemModelResolver()")
         }
         // 26.x: Fabric API took Mojang's names, and vanilla moved a few things
         string(current.parsed >= "26.2") {

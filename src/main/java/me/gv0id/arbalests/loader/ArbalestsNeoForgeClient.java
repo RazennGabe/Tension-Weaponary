@@ -24,7 +24,7 @@ import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 @Mod(value = Arbalests.MOD_ID, dist = Dist.CLIENT)
 public class ArbalestsNeoForgeClient {
     public ArbalestsNeoForgeClient(IEventBus modBus, ModContainer container) {
-        //? if >=1.21.2 {
+        //? if >=1.21.4 {
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent.class, event -> ModSelectProperties.initialization(event::register));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent.class, event -> ModBoolProperties.initialization(event::register));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterRangeSelectItemModelPropertyEvent.class, event -> ModNumericProperties.initialization(event::register));

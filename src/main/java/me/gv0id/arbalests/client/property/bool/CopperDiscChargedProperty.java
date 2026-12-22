@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.property.bool;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 import net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperty;
 //?}
 import com.mojang.serialization.MapCodec;
@@ -11,7 +11,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import org.jetbrains.annotations.Nullable;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 public class CopperDiscChargedProperty implements ConditionalItemModelProperty {
 //?} else {
 /*public class CopperDiscChargedProperty {
@@ -23,7 +23,7 @@ public class CopperDiscChargedProperty implements ConditionalItemModelProperty {
         return CopperDiscItem.isCharged(stack);
     }
 
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     public MapCodec<CopperDiscChargedProperty> type() {
         return CODEC;
     }

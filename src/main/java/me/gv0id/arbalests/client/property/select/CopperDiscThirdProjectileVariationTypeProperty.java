@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.property.select;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperty;
 //?}
 import com.mojang.serialization.MapCodec;
@@ -13,12 +13,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import org.jetbrains.annotations.Nullable;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 public class CopperDiscThirdProjectileVariationTypeProperty implements SelectItemModelProperty<ItemVariation> {
 //?} else {
 /*public class CopperDiscThirdProjectileVariationTypeProperty {
 *///?}
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     public static final Type<CopperDiscThirdProjectileVariationTypeProperty, ItemVariation> TYPE = Type.create(
             MapCodec.unit(new CopperDiscThirdProjectileVariationTypeProperty()), ItemVariation.CODEC
     );
@@ -44,7 +44,7 @@ public class CopperDiscThirdProjectileVariationTypeProperty implements SelectIte
         }
     }
 
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     @Override
     public Type<CopperDiscThirdProjectileVariationTypeProperty, ItemVariation> type() {
         return TYPE;

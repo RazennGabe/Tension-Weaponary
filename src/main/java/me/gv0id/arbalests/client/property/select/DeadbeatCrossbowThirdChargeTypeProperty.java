@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.property.select;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperty;
 //?}
 import com.mojang.serialization.MapCodec;
@@ -13,12 +13,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import org.jetbrains.annotations.Nullable;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 public class DeadbeatCrossbowThirdChargeTypeProperty implements SelectItemModelProperty<DeadbeatCrossbowItem.Projectiles> {
 //?} else {
 /*public class DeadbeatCrossbowThirdChargeTypeProperty {
 *///?}
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     public static final Type<DeadbeatCrossbowThirdChargeTypeProperty, DeadbeatCrossbowItem.Projectiles> TYPE = Type.create(
             MapCodec.unit(new DeadbeatCrossbowThirdChargeTypeProperty()), DeadbeatCrossbowItem.Projectiles.CODEC
     );
@@ -39,7 +39,7 @@ public class DeadbeatCrossbowThirdChargeTypeProperty implements SelectItemModelP
         }
     }
 
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     @Override
     public Type<DeadbeatCrossbowThirdChargeTypeProperty, DeadbeatCrossbowItem.Projectiles> type() {
         return TYPE;

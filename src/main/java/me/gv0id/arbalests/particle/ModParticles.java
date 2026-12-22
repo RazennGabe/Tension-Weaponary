@@ -55,9 +55,6 @@ public class ModParticles{
     public static final ModParticleType SMALL_COSMIC_BOOM = register("small_cosmic_boom", true);
     public static final ModParticleType COSMIC_BOOM_EMITTER = register("cosmic_boom_emitter", true);
 
-    // Speed lines around fast projectiles (the particle's speed is the projectile's velocity)
-    public static final ModParticleType SPEED_LINE = register("speed_line", false);
-
     // Trails
     public static final ParticleType<RibbonTrailEffect> TRAIL = register("trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
     // Double Trail

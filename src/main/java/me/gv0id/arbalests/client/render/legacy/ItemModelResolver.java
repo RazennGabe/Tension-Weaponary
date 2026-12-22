@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.render.legacy;
 
-//? if <1.21.2 {
+//? if <1.21.4 {
 /*import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;

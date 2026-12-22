@@ -21,7 +21,7 @@ public class ArbalestsFabricClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         // No item model definitions on 1.21.1: load the layer models they use and draw them ourselves
-        //? if >=1.21.2 {
+        //? if >=1.21.4 {
         // Fabric API widens the vanilla ID mappers, so register into them directly
         ModNumericProperties.initialization(net.minecraft.client.renderer.item.properties.numeric.RangeSelectItemModelProperties.ID_MAPPER::put);
         ModBoolProperties.initialization(net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperties.ID_MAPPER::put);

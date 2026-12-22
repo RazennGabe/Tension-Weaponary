@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.property.select;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 import net.minecraft.client.renderer.item.properties.select.SelectItemModelProperty;
 //?}
 import com.mojang.serialization.MapCodec;
@@ -13,12 +13,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import org.jetbrains.annotations.Nullable;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 public class CopperDiscVariationTypeProperty implements SelectItemModelProperty<CopperDiscItem.Music> {
 //?} else {
 /*public class CopperDiscVariationTypeProperty {
 *///?}
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     public static final Type<CopperDiscVariationTypeProperty, CopperDiscItem.Music> TYPE = Type.create(
             MapCodec.unit(new CopperDiscVariationTypeProperty()), CopperDiscItem.Music.CODEC
     );
@@ -36,7 +36,7 @@ public class CopperDiscVariationTypeProperty implements SelectItemModelProperty<
         }
     }
 
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     @Override
     public Type<CopperDiscVariationTypeProperty, CopperDiscItem.Music> type() {
         return TYPE;

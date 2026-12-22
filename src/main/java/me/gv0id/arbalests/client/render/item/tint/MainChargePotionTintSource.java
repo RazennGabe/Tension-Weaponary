@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.render.item.tint;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 import net.minecraft.client.color.item.ItemTintSource;
 //?}
 import com.mojang.serialization.MapCodec;
@@ -17,7 +17,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Objects;
 
-//? if >=1.21.2 {
+//? if >=1.21.4 {
 public record MainChargePotionTintSource (int defaultColor) implements ItemTintSource {
 //?} else {
 /*public record MainChargePotionTintSource (int defaultColor) {
@@ -41,14 +41,14 @@ public record MainChargePotionTintSource (int defaultColor) implements ItemTintS
         if (potionContentsComponent == null) {
             return ARGB.opaque(this.defaultColor);
         }
-        //? if >=1.21.2 {
+        //? if >=1.21.4 {
         return ARGB.opaque(potionContentsComponent.getColorOr(this.defaultColor));
         //?} else {
         /*return ARGB.opaque(potionContentsComponent.getColor());
         *///?}
     }
 
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     @Override
     public MapCodec<MainChargePotionTintSource> type() {
         return CODEC;

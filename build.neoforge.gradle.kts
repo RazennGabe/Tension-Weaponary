@@ -14,9 +14,9 @@ val requiredJava: JavaVersion = when {
 }
 
 sourceSets.main { resources.srcDir(rootProject.file("src/generated/${sc.current.version}")) }
-// 1.21.1 cannot run the item model generator; it ships the 1.21.4 models and item definitions, which
+// Before 1.21.4 there is no item model generator; it ships the 1.21.4 models and item definitions, which
 // LegacyItemModels draws at runtime
-if (sc.current.parsed < "1.21.2") {
+if (sc.current.parsed < "1.21.4") {
     tasks.processResources { from(rootProject.file("src/generated/1.21.4")) { include("assets/**") } }
 }
 
@@ -60,7 +60,8 @@ tasks {
             "name" to sc.properties["mod.name"],
             "version" to version.toString(),
             "minecraft" to sc.properties["mod.mc_compat"],
-            "neoforge" to "[${sc.properties["deps.neo_loader"].substringBeforeLast('.')},)",
+            // The oldest NeoForge the node runs on: deps.neo_min where a node covers several Minecraft releases
+            "neoforge" to "[${sc.properties.getOrNull("deps.neo_min") ?: sc.properties["deps.neo_loader"].substringBeforeLast('.')},)",
             // NeoForge for 26.x renamed logoFile; the icon is square, so it is an iconFile there
             "icon_key" to if (sc.current.parsed >= "26.1") "iconFile" else "logoFile",
         )

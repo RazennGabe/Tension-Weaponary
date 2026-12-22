@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.render.item;
 
-//? if <1.21.2 {
+//? if <1.21.4 {
 /*import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -33,7 +33,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.util.FastColor;
+import net.minecraft.util.ARGB;
 import net.minecraft.util.RandomSource;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.entity.LivingEntity;
@@ -123,7 +123,18 @@ public final class LegacyItemModels {
             poseStack.pushPose();
             model.getTransforms().getTransform(context).apply(leftHand, poseStack);
             poseStack.translate(-0.5F, -0.5F, -0.5F);
-            VertexConsumer consumer = ItemRenderer.getFoilBufferDirect(buffers, ItemBlockRenderTypes.getRenderType(stack, true), true, glint);
+            VertexConsumer consumer =
+                    //? if >=1.21.2 {
+                    ItemRenderer.getFoilBuffer(buffers,
+                    //?} else {
+                    /^ItemRenderer.getFoilBufferDirect(buffers,
+                    ^///?} 
+                    //? if >=1.21.2 {
+                    ItemBlockRenderTypes.getRenderType(stack)
+                    //?} else {
+                    /^ItemBlockRenderTypes.getRenderType(stack, true)
+                    ^///?}
+                    , true, glint);
             for (Direction direction : Direction.values()) {
                 random.setSeed(42L);
                 drawQuads(poseStack, consumer, model.getQuads(null, direction, random), layer.tints(), light, overlay);
@@ -139,8 +150,8 @@ public final class LegacyItemModels {
         PoseStack.Pose pose = poseStack.last();
         for (BakedQuad quad : quads) {
             int color = quad.isTinted() && quad.getTintIndex() < tints.length ? tints[quad.getTintIndex()] : -1;
-            consumer.putBulkData(pose, quad, FastColor.ARGB32.red(color) / 255.0F, FastColor.ARGB32.green(color) / 255.0F,
-                    FastColor.ARGB32.blue(color) / 255.0F, FastColor.ARGB32.alpha(color) / 255.0F, light, overlay);
+            consumer.putBulkData(pose, quad, ARGB.red(color) / 255.0F, ARGB.green(color) / 255.0F,
+                    ARGB.blue(color) / 255.0F, ARGB.alpha(color) / 255.0F, light, overlay);
         }
     }
 
@@ -314,7 +325,7 @@ public final class LegacyItemModels {
                 yield ctx -> source.calculate(ctx.stack(), ctx.level(), ctx.entity());
             }
             case "minecraft:constant" -> {
-                int value = FastColor.ARGB32.opaque(json.get("value").getAsInt());
+                int value = ARGB.opaque(json.get("value").getAsInt());
                 yield ctx -> value;
             }
             default -> throw new IllegalArgumentException("Unknown tint source " + type);

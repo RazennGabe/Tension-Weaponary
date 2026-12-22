@@ -133,7 +133,7 @@ public abstract class ArbParticle
         Vector3f pos = new Vector3f(dx, dy, 0.0F).rotate(quaternionf).mul(size).add(x, y, z);
         vertexConsumer.addVertex(pos.x(), pos.y(), pos.z()).setUv(u, v).setColor(this.rCol, this.gCol, this.bCol, this.alpha).setLight(light);
     }
-    *///?} else if >=1.21.2 {
+    *///?} else if >=1.21.4 {
     @Override
     public ParticleRenderType getRenderType() {
         return this.isCosmic() && CosmicParticles.useShader() ? ParticleRenderType.CUSTOM : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
@@ -143,7 +143,13 @@ public abstract class ArbParticle
     public void renderCustom(PoseStack poseStack, MultiBufferSource bufferSource, Camera camera, float tickDelta) {
         this.render(bufferSource.getBuffer(RenderLayer.END_CUTOUT.apply(TextureAtlas.LOCATION_PARTICLES)), camera, tickDelta);
     }
-    //?} else {
+    //?} else if >=1.21.2 {
+    /*// Cosmic particles go in the CUSTOM batch, which ParticleEngineCosmicMixin draws with the end-portal shader
+    @Override
+    public ParticleRenderType getRenderType() {
+        return this.isCosmic() && CosmicParticles.useShader() ? ParticleRenderType.CUSTOM : ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+    }
+    *///?} else {
     /*@Override
     public ParticleRenderType getRenderType() {
         return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;

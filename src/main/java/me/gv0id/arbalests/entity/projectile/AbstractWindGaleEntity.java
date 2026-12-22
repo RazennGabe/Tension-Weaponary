@@ -57,7 +57,7 @@ public abstract class AbstractWindGaleEntity extends AbstractHurtingProjectile i
     }
 
     @Override
-    //? if >=1.21.2 {
+    //? if >=1.21.4 {
     protected AABB makeBoundingBox(Vec3 pos) {
     //?} else {
     /*protected AABB makeBoundingBox() {

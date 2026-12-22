@@ -10,6 +10,7 @@
     "HeldItemRendererMixin",
     "ItemRendererMixin",
     "ParticleEngineMixin",
+    "ParticleEngineCosmicMixin",
     "ShaderProgramKeysMixin"
   ],
   "injectors": {

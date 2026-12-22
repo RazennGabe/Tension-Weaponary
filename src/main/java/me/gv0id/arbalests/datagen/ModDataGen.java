@@ -19,7 +19,7 @@ public class ModDataGen implements DataGeneratorEntrypoint {
     public void onInitializeDataGenerator(FabricDataGenerator fabricDataGenerator) {
         FabricDataGenerator.Pack pack = fabricDataGenerator.createPack();
         // 1.21.1 reuses the 1.21.4 item models (see build.fabric.gradle.kts)
-        //? if >=1.21.2 {
+        //? if >=1.21.4 {
         pack.addProvider(ModModelProvider::new);
         //?} else {
         /**///?}
