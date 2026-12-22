@@ -361,11 +361,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
 
         Entity target = deflector instanceof Projectile ? null : targetNearest(this.getOwner(), null,null);
-        if (deflector instanceof Projectile shot && shot.getDeltaMovement().lengthSqr() > 1.0E-6) {
-            // Struck by another projectile (an arrow...): sent the way that projectile was flying, with no target lock,
-            // so a shot can steer it. Vanilla's aim deflection goes by the projectile's facing, which for arrows is
-            // mirrored from their flight.
-            this.setDeltaMovement(shot.getDeltaMovement().normalize().scale(PROJECTILE_DEFLECT_SPEED));
+        if (deflector instanceof Projectile shot && (shot.getOwner() != null || shot.getDeltaMovement().lengthSqr() > 1.0E-6)) {
+            // Struck by another projectile (an arrow...): like vanilla's aim deflection, sent where the shooter is
+            // looking, with no target lock (or the way the projectile flew, if it has no shooter)
+            Vec3 way = shot.getOwner() != null ? shot.getOwner().getLookAngle() : shot.getDeltaMovement();
+            this.setDeltaMovement(way.normalize().scale(PROJECTILE_DEFLECT_SPEED));
         }
         else if (target != null){
             Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
