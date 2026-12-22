@@ -85,6 +85,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// halo from white to yellow to orange. At MAX_INSTABILITY the halo breaks in a rainbow shockwave and the disc
     /// can't be redirected any more, and breaks through shields.
     private static final EntityDataAccessor<Float> INSTABILITY = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
+    /// The player who last flicked the disc (entity id), and a count of flicks: their screen shakes a little.
+    private static final EntityDataAccessor<Integer> FLICKER = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> FLICK_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    /// Shakes the screen of the player with this entity id, if it is this client's (set by the client).
+    public static java.util.function.IntConsumer FLICK_SHAKE = id -> {};
+    private int heardFlicks = -1;
     /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
 
     /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
@@ -311,6 +317,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 target = this.flickTarget(player, endLook);
             }
             this.rainbowStrike();
+            this.getEntityData().set(FLICKER, player.getId());
+            this.getEntityData().set(FLICK_CUES, this.getEntityData().get(FLICK_CUES) + 1);
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK, 1.0F, 0.95F + this.random.nextFloat() * 0.1F);
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK_CHIME, 0.8F, 1.2F + this.random.nextFloat() * 0.2F);
             if (target != null) {
@@ -514,6 +522,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
             if (this.heardReturns < 0) this.heardReturns = this.getEntityData().get(RETURN_CUES);
             if (this.heardDeflects < 0) this.heardDeflects = this.getEntityData().get(DEFLECT_CUES);
+            if (this.heardFlicks < 0) this.heardFlicks = this.getEntityData().get(FLICK_CUES);
             if (!this.getRecord().isEmpty()) SONG_TICK.accept(this);
         }
         if (this.inGroundTime < 1){
@@ -1675,6 +1684,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(ROTATION, 0F);
         builder.define(SPIN, THROW_SPIN);
         builder.define(INSTABILITY, 0.0F);
+        builder.define(FLICKER, -1);
+        builder.define(FLICK_CUES, 0);
     }
 
     private void setAsStackHolder(ItemStack stack) {
@@ -1701,6 +1712,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             int returns = this.getEntityData().get(RETURN_CUES);
             if (this.heardReturns >= 0 && returns > this.heardReturns) SONG_RETURN.accept(this);
             this.heardReturns = returns;
+        }
+        if (data.equals(FLICK_CUES) && this.level().isClientSide()) {
+            int flicks = this.getEntityData().get(FLICK_CUES);
+            if (this.heardFlicks >= 0 && flicks > this.heardFlicks) FLICK_SHAKE.accept(this.getEntityData().get(FLICKER));
+            this.heardFlicks = flicks;
         }
         if (data.equals(DEFLECT_CUES) && this.level().isClientSide()) {
             int deflects = this.getEntityData().get(DEFLECT_CUES);

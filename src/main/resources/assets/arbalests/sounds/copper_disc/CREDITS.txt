@@ -7,3 +7,10 @@ Kenney "Impact Sounds" (kenney.nl), see LICENSE-Kenney-Impact-Sounds-CC0.txt:
   strike_mining_0..4.ogg        <- impact_mining_000..004, high-passed at 700 Hz to cut the thud, then raised to -1 dB peak (turning back, deflected by a player)
   surface_glass_heavy_0..4.ogg  <- impact_glass_heavy_000..004    (bouncing off or landing on a block)
   deflect_glass_light_3.ogg     <- impact_glass_light_003         (deflection)
+
+OpenGameArt.org, CC0:
+  flick_swish_0..2.ogg          <- "Swishes Sound Pack" by artisticdude, swish-7, swish-8, swish-9 (a flick redirect)
+                                   https://opengameart.org/content/swishes-sound-pack
+  flick_bell_0..3.ogg           <- "Bell dings/chimes" by PWL, bell_ding1..4 (the chime under a flick)
+                                   https://opengameart.org/content/bell-dingschimes
+  (both loudness-normalised)

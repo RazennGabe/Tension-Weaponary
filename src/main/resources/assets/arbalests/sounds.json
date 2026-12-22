@@ -217,32 +217,29 @@
     "subtitle": "subtitles.arbalests.entity.copper_disc.flick",
     "sounds": [
       {
-        "name": "minecraft:entity/wind_charge/wind_burst1",
-        "pitch": 1.4
+        "name": "arbalests:copper_disc/flick_swish_0"
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst2",
-        "pitch": 1.4
+        "name": "arbalests:copper_disc/flick_swish_1"
       },
       {
-        "name": "minecraft:entity/wind_charge/wind_burst3",
-        "pitch": 1.4
+        "name": "arbalests:copper_disc/flick_swish_2"
       }
     ]
   },
   "entity.copper_disc.flick_chime": {
     "sounds": [
       {
-        "name": "minecraft:block/amethyst/resonate1"
+        "name": "arbalests:copper_disc/flick_bell_0"
       },
       {
-        "name": "minecraft:block/amethyst/resonate2"
+        "name": "arbalests:copper_disc/flick_bell_1"
       },
       {
-        "name": "minecraft:block/amethyst/resonate3"
+        "name": "arbalests:copper_disc/flick_bell_2"
       },
       {
-        "name": "minecraft:block/amethyst/resonate4"
+        "name": "arbalests:copper_disc/flick_bell_3"
       }
     ]
   }

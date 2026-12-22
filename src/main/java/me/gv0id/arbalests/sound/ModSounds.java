@@ -23,7 +23,7 @@ public final class ModSounds {
     /// The halo breaking at full instability: vanilla's glass break, and the amethyst break as a chime under it.
     public static final SoundEvent COPPER_DISC_SHATTER = register("entity.copper_disc.shatter");
     public static final SoundEvent COPPER_DISC_SHATTER_CHIME = register("entity.copper_disc.shatter_chime");
-    /// A flick: vanilla's wind charge burst pitched up, with the amethyst resonance as a chime under it.
+    /// A flick: a quick swish, with a bell chime under it (CC0, from OpenGameArt; see the sounds' CREDITS.txt).
     public static final SoundEvent COPPER_DISC_FLICK = register("entity.copper_disc.flick");
     public static final SoundEvent COPPER_DISC_FLICK_CHIME = register("entity.copper_disc.flick_chime");
 

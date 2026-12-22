@@ -31,6 +31,11 @@ public final class ModEntityRenderers {
         registrar.register(ModEntityType.CUSTOM_EGG, ThrownItemRenderer::new);
         registrar.register(ModEntityType.SONIC_BOOM_PROJECTILE, SonicBoomProjectileRenderer::new);
         registrar.register(ModEntityType.WAKE_RING, WakeRingRenderer::new);
+        // A little screen shake for whoever lands a flick
+        me.gv0id.arbalests.entity.projectile.MusicDiscEntity.FLICK_SHAKE = id -> {
+            net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+            if (minecraft.player != null && minecraft.player.getId() == id) me.gv0id.arbalests.client.render.CameraShake.start(0.8F, 0.25F);
+        };
         me.gv0id.arbalests.entity.effect.WakeRingEntity.TICK_RING = ring -> {
             me.gv0id.arbalests.client.particles.AngularBoomlParticle particle = (me.gv0id.arbalests.client.particles.AngularBoomlParticle) ring;
             particle.tick();
