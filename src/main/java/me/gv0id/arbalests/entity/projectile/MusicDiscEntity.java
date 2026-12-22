@@ -675,7 +675,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Steepest dive (down per horizontal) that still skips off water.
     private static final double SKIP_MAX_SLOPE = 0.6;
     /// Horizontal speed kept by each skip off water.
-    private static final double SKIP_FRICTION = 0.85;
+    private static final double SKIP_FRICTION = 0.95;
 
     public class EntityDist implements Comparator<EntityDist>{
 
