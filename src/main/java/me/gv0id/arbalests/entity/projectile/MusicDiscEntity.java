@@ -285,18 +285,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (instability >= MAX_INSTABILITY) this.breakHalo();
     }
 
-    /// The halo breaks: a rainbow shockwave, rings of every hue growing out from the disc. From then on it is a rainbow
-    /// disc, the same as a flicked one but with its halo broken instead of empowered.
+    /// The halo breaks: one big rainbow sonic boom, running through the colours. From then on it is a rainbow disc, the
+    /// same as a flicked one but with its halo broken instead of empowered.
     private void breakHalo() {
         this.cueBreakShake();
         this.setTheme(THEME_RAINBOW);
         this.chain.clear();
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-        for (int i = 0; i < RAINBOW_RINGS; i++) {
-            int colour = java.awt.Color.HSBtoRGB(i / (float) RAINBOW_RINGS, 0.75F, 1.0F) & 0xFFFFFF;
-            this.shockwave(ModParticles.DISC_STRIKE_RING, d, at, RAINBOW_BASE_SIZE + RAINBOW_SIZE_STEP * i, colour);
-        }
+        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE,
+                java.awt.Color.HSBtoRGB(this.random.nextFloat(), 0.7F, 1.0F) & 0xFFFFFF);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
     }
@@ -1548,7 +1546,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     /// How far (blocks, at most, along each axis) a rainbow disc's effects and a nearly broken disc's are shaken off.
-    private static final double RAINBOW_EFFECT_SHAKE = 0.2;
+    private static final double RAINBOW_EFFECT_SHAKE = 0.1;
     private static final double UNSTABLE_EFFECT_SHAKE = 0.35;
 
     /// The velocity after bouncing off the hit face; with a target, steered toward it.
