@@ -282,6 +282,7 @@ public class AngularBoomlParticle extends ArbParticle {
                     Mth.lerp(toWhite, parameters.getBlue(), 1.0F));
             streakParticle.setAlpha(parameters.getAlpha());
             streakParticle.roll = parameters.getLerpedRoll(1);
+            streakParticle.oRoll = streakParticle.roll;
             streakParticle.yaw = parameters.getLerpedYaw(1);
             streakParticle.pitch = parameters.getLerpedPitch(1);
             streakParticle.scale = this.scale;

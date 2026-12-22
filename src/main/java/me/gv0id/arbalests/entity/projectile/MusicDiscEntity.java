@@ -1545,8 +1545,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (shake > 0.0) at = at.add((this.random.nextDouble() - 0.5) * 2.0 * shake,
                     (this.random.nextDouble() - 0.5) * 2.0 * shake, (this.random.nextDouble() - 0.5) * 2.0 * shake);
         }
+        // Strike animations turn a random way within their plane each time
+        float roll = type == ModParticles.DISC_BOOM || type == ModParticles.COSMIC_STRIKE ? this.random.nextFloat() * Mth.TWO_PI : 0.0F;
         var effect = me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
-                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch);
+                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, roll, yaw, pitch, size, yaw, pitch);
         // Cosmic effects show as far as the disc does
         if (this.theme == THEME_COSMIC || type == ModParticles.COSMIC_STRIKE || type == ModParticles.COSMIC_ANGULAR_BOOM) {
             Compat.sendFar(server, effect, at.x, at.y, at.z, 1, 0, 0, 0, 0);
