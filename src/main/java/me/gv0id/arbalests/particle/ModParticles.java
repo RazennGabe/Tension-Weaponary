@@ -26,9 +26,8 @@ public class ModParticles{
     public static final ParticleType<ColoredParticleEffect> COLORED_BOOM = register("colored_boom", true, ColoredParticleEffect::createCodec, ColoredParticleEffect::createPacketCodec);
     public static final ParticleType<AngularColoredParticleEffect> STREAK = register("streak", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     public static final ParticleType<AngularColoredParticleEffect> ANGULAR_BOOM = register("angular_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
-    /// Shockwave rings of a Copper Disc, facing its new direction: struck by a player, and (much smaller) hitting something.
+    /// Shockwave ring of a Copper Disc struck by a player, facing its new direction.
     public static final ParticleType<AngularColoredParticleEffect> DISC_BOOM = register("disc_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
-    public static final ParticleType<AngularColoredParticleEffect> DISC_HIT_BOOM = register("disc_hit_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Skipping on water: flat on the surface.
     public static final ParticleType<AngularColoredParticleEffect> DISC_WATER_BOOM = register("disc_water_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Bouncing off a block: smaller and quicker still, flat on the block's face.
