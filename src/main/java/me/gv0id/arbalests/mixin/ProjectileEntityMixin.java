@@ -37,4 +37,17 @@ public class ProjectileEntityMixin {
         return deflected;
     }
 
+
+    /// Bubbles of a disc in water come from the rendered disc, RENDER_HEIGHT above its position.
+    @WrapOperation(method = "addBubbleParticles", require = 0, at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
+    private void arbalests$discBubbles(net.minecraft.world.level.Level level, net.minecraft.core.particles.ParticleOptions particle,
+                                       double x, double y, double z, double dx, double dy, double dz,
+                                       com.llamalad7.mixinextras.injector.wrapoperation.Operation<Void> original) {
+        if ((Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity
+                && particle == net.minecraft.core.particles.ParticleTypes.BUBBLE) {
+            y += me.gv0id.arbalests.entity.projectile.MusicDiscEntity.RENDER_HEIGHT;
+        }
+        original.call(level, particle, x, y, z, dx, dy, dz);
+    }
 }
