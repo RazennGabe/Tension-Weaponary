@@ -361,6 +361,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
             double vel = this.getDeltaMovement().length();
             this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
+            // Locking onto its first target: the same ring a tick later as setting off for the next one
+            this.targetRingIn = 1;
         }
         else {
             this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
@@ -512,8 +514,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // The ring's face points along (-sin p sin y, cos p, -sin p cos y) for pitch p and yaw y, in degrees
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
-        // In the colour of the disc it carries
-        int colour = this.music().getAccentColor();
+        // White for impacts (struck by a player, hitting a block), otherwise the colour of the disc it carries
+        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
                         ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
                 at.x, at.y, at.z, 1, 0, 0, 0, 0);

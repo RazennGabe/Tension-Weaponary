@@ -27,7 +27,7 @@ public class AngularBoomlParticle extends ArbParticle {
     float scale = 1.0F;
     /// The alpha it starts at; it fades from there to nothing over its life.
     float startAlpha = 1.0F;
-    /// Drawn at one size, for textures that grow by themselves, and fading only over its last third.
+    /// For textures that grow by themselves: grown only a little (4% a tick), and fading only over its last third.
     boolean fixedSize;
 
     protected AngularBoomlParticle(ClientLevel clientWorld, double d, double e, double f, SpriteSet spriteProvider) {
@@ -51,6 +51,8 @@ public class AngularBoomlParticle extends ArbParticle {
     @Override
     public void tick() {
         if (this.fixedSize) {
+            // The texture grows by itself: only a little more on top
+            this.quadSize *= 1.04F;
             if (this.age > this.lifetime * 2 / 3) this.alpha -= this.startAlpha * 3.0F / this.lifetime;
             if (this.age++ >= this.lifetime) this.remove();
             else this.setSpriteFromAge(this.spriteProvider);
