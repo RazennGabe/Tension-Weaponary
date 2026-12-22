@@ -494,6 +494,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Whether the player has turned far enough since the hit, and where they looked last tick.
     private boolean flickSeen;
+    /// Whether the hit sent the disc onward (see onDeflection), which a flick needs.
+    private boolean hitAimed;
+    private static final double FLICK_AIM_COS = 0.5;
     private Vec3 lastLook = Vec3.ZERO;
     /// The look counts as stopped when it moves less than this (cosine; about 4 degrees) in a tick.
     private static final double FLICK_SETTLED_COS = 0.9975;
@@ -505,7 +508,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (player == null) return;
         Vec3 endLook = player.getLookAngle();
         this.hitEye = player.getEyePosition();
-        boolean flick = this.flickSeen || this.hitLook.dot(endLook) <= FLICK_COS;
+        boolean flick = this.hitAimed && (this.flickSeen || this.hitLook.dot(endLook) <= FLICK_COS);
         if (flick) {
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
             this.setTheme(this.hitCanReflect ? THEME_COSMIC : THEME_RAINBOW);
@@ -1279,6 +1282,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.lastLook = this.hitLook;
                 this.flickSeen = false;
                 this.hitPos = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+                // A flick needs the disc sent onward, away from the player: the way it was sent within FLICK_AIM_COS
+                // of the way from the player to the disc
+                Vec3 toDisc = this.hitPos.subtract(player.getEyePosition());
+                Vec3 sent = this.getDeltaMovement();
+                this.hitAimed = toDisc.lengthSqr() > 1.0E-6 && sent.lengthSqr() > 1.0E-6
+                        && sent.normalize().dot(toDisc.normalize()) > FLICK_AIM_COS;
                 this.hitPreviousOwner = previousOwner;
                 this.hitWasTracking = wasTracking;
                 this.hitCanReflect = wasTracking && !this.isUnstable();
