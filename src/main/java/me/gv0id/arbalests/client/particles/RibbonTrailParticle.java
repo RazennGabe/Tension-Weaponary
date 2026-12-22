@@ -26,9 +26,6 @@ public class RibbonTrailParticle extends ArbParticle {
     /// Spans are split into pieces of about this length, in blocks, so curves stay smooth.
     private static final double STEP = 0.2;
     private static final int MAX_STEPS = 8;
-    /// Width of the transparent border on each side of the disc trail textures (2 of 16 pixels).
-    private static final float LENS_TEXTURE_INSET = 2.0F / 16.0F;
-
     /// Part of the trail's length, from the head, over which it fades in.
     private static final float FADE_IN = 0.15F;
 
@@ -214,42 +211,80 @@ public class RibbonTrailParticle extends ArbParticle {
             v[i] = Mth.lerp(life, this.getV0(), this.getV1());
         }
 
+        if (this.flat) {
+            this.renderLens(vertexConsumer, rows, centers, alpha, v, across, count);
+            return;
+        }
         float[] u = new float[across];
-        // The disc trail textures leave a transparent border on each side. The lens's two arcs meet at its edges,
-        // so map only the painted middle across them, or the edges would be clear and the arcs would look apart.
-        float inset = this.flat ? LENS_TEXTURE_INSET : 0.0F;
-        float u0 = Mth.lerp(inset, this.getU0(), this.getU1());
-        float u1 = Mth.lerp(1.0F - inset, this.getU0(), this.getU1());
         for (int r = 0; r < across; r++) {
-            u[r] = Mth.lerp((float) r / (across - 1), u0, u1);
+            u[r] = Mth.lerp((float) r / (across - 1), this.getU0(), this.getU1());
+        }
+        for (int i = 0; i < count - 1; i++) {
+            if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
+            for (int r = 0; r < across - 1; r++) {
+                // Wound to face the camera, for render types that cull back faces
+                this.quad(vertexConsumer, rows[0][r][i], rows[0][r][i + 1], rows[0][r + 1][i + 1], rows[0][r + 1][i], u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+            }
+        }
+    }
+
+    /// Flat trails: the cross-section is one closed loop (the upper arc, then the lower arc back), a lens around the
+    /// entity's plane. Only the faces whose outside faces the camera are drawn, so it is a single solid shape and its
+    /// inside never shows. The texture is laid across the lens as it appears on screen, from one side of its outline
+    /// to the other, so every view shows the whole texture once as one band: wide from above, thin edge-on.
+    private void renderLens(VertexConsumer consumer, Vec3[][][] rows, Vec3[] centers, float[] alpha, float[] v, int across, int count) {
+        int loop = 2 * (across - 1);
+        Vec3[][] ring = new Vec3[loop][];
+        for (int k = 0; k < loop; k++) {
+            // Upper arc from one edge to the other, then the lower arc back; the edges are shared
+            ring[k] = k < across ? rows[0][k] : rows[1][loop - k];
+        }
+        float[][] u = new float[loop][count];
+        for (int i = 0; i < count; i++) {
+            // Across the trail on screen: perpendicular to the trail and to the line of sight (camera at the origin)
+            Vec3 tangent = centers[Math.min(i + 1, count - 1)].subtract(centers[Math.max(i - 1, 0)]);
+            Vec3 axis = tangent.cross(centers[i]);
+            if (axis.lengthSqr() < 1.0E-12) axis = ring[0][i].subtract(centers[i]);
+            double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
+            double[] at = new double[loop];
+            for (int k = 0; k < loop; k++) {
+                at[k] = ring[k][i].subtract(centers[i]).dot(axis);
+                min = Math.min(min, at[k]);
+                max = Math.max(max, at[k]);
+            }
+            for (int k = 0; k < loop; k++) {
+                float t = max - min > 1.0E-12 ? (float) ((at[k] - min) / (max - min)) : 0.5F;
+                u[k][i] = Mth.lerp(t, this.getU0(), this.getU1());
+            }
         }
         for (int i = 0; i < count - 1; i++) {
             if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
             Vec3 center = centers[i].add(centers[i + 1]).scale(0.5);
-            for (Vec3[][] surface : rows) {
-                for (int r = 0; r < across - 1; r++) {
-                    Vec3 a0 = surface[r][i], a1 = surface[r][i + 1], b1 = surface[r + 1][i + 1], b0 = surface[r + 1][i];
-                    if (!this.flat) {
-                        // Wound to face the camera, for render types that cull back faces
-                        this.quad(vertexConsumer, a0, a1, b1, b0, u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
-                        continue;
-                    }
-                    // The two arcs are one closed lens: draw each face only from outside (when its outward side
-                    // faces the camera, which sits at the origin here), wound to face the camera, so the inside of
-                    // the lens never shows through
-                    Vec3 mid = a0.add(a1).add(b1).add(b0).scale(0.25);
-                    Vec3 faceNormal = a1.subtract(a0).cross(b1.subtract(a0)).add(b1.subtract(a0).cross(b0.subtract(a0)));
-                    double outward = faceNormal.dot(mid.subtract(center));
-                    double towardCamera = -faceNormal.dot(mid);
-                    if (outward * towardCamera <= 0) continue;
-                    if (towardCamera > 0) {
-                        this.quad(vertexConsumer, a0, a1, b1, b0, u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
-                    } else {
-                        this.quad(vertexConsumer, b0, b1, a1, a0, u[r + 1], u[r], v[i], v[i + 1], alpha[i], alpha[i + 1]);
-                    }
+            for (int k = 0; k < loop; k++) {
+                int n = (k + 1) % loop;
+                Vec3 a0 = ring[k][i], a1 = ring[k][i + 1], b1 = ring[n][i + 1], b0 = ring[n][i];
+                Vec3 mid = a0.add(a1).add(b1).add(b0).scale(0.25);
+                Vec3 faceNormal = a1.subtract(a0).cross(b1.subtract(a0)).add(b1.subtract(a0).cross(b0.subtract(a0)));
+                double outward = faceNormal.dot(mid.subtract(center));
+                double towardCamera = -faceNormal.dot(mid);
+                if (outward * towardCamera <= 0) continue;
+                if (towardCamera > 0) {
+                    this.corner(consumer, a0, u[k][i], v[i], alpha[i]);
+                    this.corner(consumer, a1, u[k][i + 1], v[i + 1], alpha[i + 1]);
+                    this.corner(consumer, b1, u[n][i + 1], v[i + 1], alpha[i + 1]);
+                    this.corner(consumer, b0, u[n][i], v[i], alpha[i]);
+                } else {
+                    this.corner(consumer, b0, u[n][i], v[i], alpha[i]);
+                    this.corner(consumer, b1, u[n][i + 1], v[i + 1], alpha[i + 1]);
+                    this.corner(consumer, a1, u[k][i + 1], v[i + 1], alpha[i + 1]);
+                    this.corner(consumer, a0, u[k][i], v[i], alpha[i]);
                 }
             }
         }
+    }
+
+    private void corner(VertexConsumer consumer, Vec3 pos, float u, float v, float alpha) {
+        this.vertex(consumer, pos, u, v, alpha);
     }
 
     private void quad(VertexConsumer consumer, Vec3 a0, Vec3 a1, Vec3 b1, Vec3 b0, float ua, float ub, float v0, float v1, float alpha0, float alpha1) {
