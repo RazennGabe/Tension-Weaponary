@@ -13,6 +13,9 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleType;
 
 public class ModParticles {
+    /// How opaque the Copper Disc's shockwave rings start.
+    private static final float DISC_RING_ALPHA = 0.6F;
+
 
     /// Disc trails lie in the disc's plane, narrow to a point and fade out completely.
     static RibbonTrailParticle.Factory defaultDiscFactory(SpriteSet spriteProvider){
@@ -47,10 +50,10 @@ public class ModParticles {
 
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COLORED_BOOM, ColoredBoomParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.ANGULAR_BOOM, AngularBoomlParticle.Factory::new);
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.15F, 6));
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.3F));
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_HIT_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.1F));
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WALL_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.06F, 5));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.075F, 6).faded(DISC_RING_ALPHA));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.15F).faded(DISC_RING_ALPHA).waterTinted());
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_HIT_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F).faded(DISC_RING_ALPHA));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WALL_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.03F, 5).faded(DISC_RING_ALPHA));
 
         // Snow Gust
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SNOW_FLAKE, SnowFlakeParticle.Factory::new);

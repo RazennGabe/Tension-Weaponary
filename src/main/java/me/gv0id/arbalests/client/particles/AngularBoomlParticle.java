@@ -25,6 +25,8 @@ public class AngularBoomlParticle extends ArbParticle {
     Vec3 camera;
     /// Its size against the full boom (1): it grows the same way, scaled.
     float scale = 1.0F;
+    /// The alpha it starts at; it fades from there to nothing over its life.
+    float startAlpha = 1.0F;
 
     protected AngularBoomlParticle(ClientLevel clientWorld, double d, double e, double f, SpriteSet spriteProvider) {
         super(clientWorld, d, e, f, spriteProvider);
@@ -43,7 +45,7 @@ public class AngularBoomlParticle extends ArbParticle {
 
     @Override
     public void tick() {
-        this.alpha -= 1F /this.lifetime;
+        this.alpha -= this.startAlpha / this.lifetime;
         float full = this.quadSize / this.scale;
         // A shorter life grows it as fast, to the same final size
         this.quadSize = (full + 0.02F * full * full * (10.0F / this.lifetime)) * this.scale;
@@ -114,6 +116,20 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         private final int lifetime;
+        private float opacity = 1.0F;
+        private boolean water;
+
+        /// Starts only this opaque.
+        public Factory faded(float opacity) {
+            this.opacity = opacity;
+            return this;
+        }
+
+        /// Coloured like the water where it appears (the biome's water colour, blended like the water itself).
+        public Factory waterTinted() {
+            this.water = true;
+            return this;
+        }
 
         public Factory(SpriteSet spriteProvider, float scale) {
             this(spriteProvider, scale, 10);
@@ -139,6 +155,13 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.scale = this.scale;
             streakParticle.quadSize *= this.scale;
             streakParticle.lifetime = this.lifetime;
+            if (this.water) {
+                int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
+                        net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
+                streakParticle.setColor(((colour >> 16) & 0xFF) / 255.0F, ((colour >> 8) & 0xFF) / 255.0F, (colour & 0xFF) / 255.0F);
+            }
+            streakParticle.startAlpha = streakParticle.alpha * this.opacity;
+            streakParticle.setAlpha(streakParticle.startAlpha);
             streakParticle.setSpriteFromAge(this.spriteProvider);
             return streakParticle;
         }
