@@ -470,15 +470,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A shockwave ring at the disc, facing the way it now flies (sent from the server).
     private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type) {
+        this.shockwave(type, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0));
+    }
+
+    /// A shockwave ring at a point, its face toward the given direction.
+    private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at) {
         if (!(this.level() instanceof ServerLevel server)) return;
-        Vec3 d = this.getDeltaMovement();
+        Vec3 d = facing;
         if (d.lengthSqr() < 1.0E-6) return;
         d = d.normalize();
         // The ring's face points along (-sin p sin y, cos p, -sin p cos y) for pitch p and yaw y, in degrees
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type, 1F, 1F, 1F, 0F, yaw, pitch, 0F, yaw, pitch),
-                this.getX(), this.getY() + RENDER_HEIGHT, this.getZ(), 1, 0, 0, 0, 0);
+                at.x, at.y, at.z, 1, 0, 0, 0, 0);
     }
 
     /// The velocity after bouncing off the hit face; with a target, steered toward it.
@@ -522,6 +527,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.markMoved();
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
+        // A ring lying flat on the water where it skipped, just above the surface
+        this.shockwave(ModParticles.DISC_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.02, this.getZ()));
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
