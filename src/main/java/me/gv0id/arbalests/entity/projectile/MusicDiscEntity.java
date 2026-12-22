@@ -293,8 +293,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.chain.clear();
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE,
-                java.awt.Color.HSBtoRGB(this.random.nextFloat(), 0.7F, 1.0F) & 0xFFFFFF);
+        if (this.hitEye != Vec3.ZERO && this.hitEye.distanceToSqr(at) < 16.0) at = this.effectPos(d);
+        int colour = java.awt.Color.HSBtoRGB(this.random.nextFloat(), 0.7F, 1.0F) & 0xFFFFFF;
+        // Always with the strike animation, just ahead of the ring
+        Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.sendShockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
+        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE, colour);
+        // (the hit that broke it sends no strike of its own on top)
+        this.haloBrokeAt = this.level().getGameTime();
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
     }
@@ -567,10 +573,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private Vec3 hitEye = Vec3.ZERO;
+    /// The game tick its halo broke on (its effects stand in for that hit's strike).
+    private long haloBrokeAt = -1;
     private static final double HIT_EFFECT_CLEARANCE = 1.6;
 
     /// The strike animation and its sonic boom ring where the player hit it, facing its way now.
     private void strike(int colour) {
+        if (this.haloBrokeAt == this.level().getGameTime()) return;
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.effectPos(d);
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
@@ -580,6 +589,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A flick's strike: the strike in a random hue, with rings running on through the rainbow from it.
     private void rainbowStrike() {
+        if (this.haloBrokeAt == this.level().getGameTime()) return;
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.effectPos(d);
