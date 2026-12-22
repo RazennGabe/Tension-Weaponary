@@ -1,4 +1,0 @@
-deflect_bing1.ogg, deflect_bong1.ogg (also the turn-back sound), deflect_clink1.ogg, deflect_clink2.ogg, deflect_clink3.ogg:
-"Metal Impact Sounds" by BMacZero, https://opengameart.org/content/metal-impact-sounds
-Licence: CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/
-Converted to mono Ogg Vorbis.

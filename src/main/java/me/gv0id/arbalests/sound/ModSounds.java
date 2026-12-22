@@ -5,17 +5,18 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.sounds.SoundEvent;
 
-/// The mod's own sounds, all CC0: the Copper Disc's from Kenney's Impact Sounds (kenney.nl), the deflection from
-/// BMacZero's Metal Impact Sounds (opengameart.org), see CREDITS-deflect.txt and
-/// assets/arbalests/sounds/copper_disc/LICENSE-Kenney-Impact-Sounds-CC0.txt.
+/// The mod's own sounds, all CC0, from Kenney's Impact Sounds and BMacZero's Metal Impact Sounds: see
+/// assets/arbalests/sounds/copper_disc/CREDITS.txt.
 public final class ModSounds {
-    /// Bouncing off a block: a thin copper plate.
+    /// Bouncing off a block: a metal thud or clink.
     public static final SoundEvent COPPER_DISC_BOUNCE = register("entity.copper_disc.bounce");
+    /// Skipping off water: a light knock.
+    public static final SoundEvent COPPER_DISC_WATER_BOUNCE = register("entity.copper_disc.water_bounce");
     /// Hitting a mob: a heavier metal strike.
     public static final SoundEvent COPPER_DISC_HIT = register("entity.copper_disc.hit");
-    /// Being deflected: a ringing metal bing, bong or clink.
+    /// Being deflected: a ringing metal bing.
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
-    /// Turning back to its owner: always the long, reverberating bong of the deflection sounds.
+    /// Turning back to its owner: a heavy bell strike.
     public static final SoundEvent COPPER_DISC_RETURN = register("entity.copper_disc.return");
 
     private ModSounds() {

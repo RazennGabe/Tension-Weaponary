@@ -128,6 +128,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         defaultBoundingBox = this.getBoundingBox();
     }
 
+    /// Coming to rest on a block sounds like bouncing off it.
+    @Override
+    protected net.minecraft.sounds.SoundEvent getDefaultHitGroundSoundEvent() {
+        return me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_BOUNCE;
+    }
+
     @Override
     protected double getDefaultGravity() {
         // A thrown disc glides: lighter than an arrow on the way out, and none while it homes back to its owner
@@ -441,6 +447,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT, velocity.z * SKIP_FRICTION);
         this.markMoved();
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
+        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
         this.addFlightTime();
         return true;
     }
