@@ -147,6 +147,14 @@ public class AngularBoomlParticle extends ArbParticle {
         private float shade = 1.0F;
         private float lighten;
 
+        private boolean glowing;
+
+        /// Fully bright even where the water is dark (the water-coloured ones are otherwise lit like the water).
+        public Factory glowing() {
+            this.glowing = true;
+            return this;
+        }
+
         /// The water's colour moved this far toward white, so it shows up against the water around it.
         public Factory lightened(float amount) {
             this.lighten = amount;
@@ -240,7 +248,7 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.lateFade = this.lateFade;
             streakParticle.growth = this.growth;
             if (this.water) {
-                streakParticle.worldLit = true;
+                streakParticle.worldLit = !this.glowing;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
                         net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
                 // The water's colour, mixed with the disc's (half and half unless water only)
