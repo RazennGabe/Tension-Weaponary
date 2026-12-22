@@ -14,8 +14,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderSetup;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.util.Util;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.Util;
 import java.util.function.Function;
 *///?} else {
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -75,9 +75,9 @@ public final class ClientCompat {
     }
 
     public static RenderType entityCutoutNoCull(ResourceLocation texture) {
+        // 26.1 made plain entity cutout double sided (the culled one is entityCutoutCull)
         //? if >=26.1 {
-        /*// 26.1 made plain entity cutout double sided (the culled one is entityCutoutCull)
-        return net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(texture);
+        /*return net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(texture);
         *///?} else if >=1.21.11 {
         /*return net.minecraft.client.renderer.rendertype.RenderTypes.entityCutoutNoCull(texture);
         *///?} else {

@@ -1,4 +1,5 @@
 package me.gv0id.arbalests.client.render.item.tint;
+// Item model properties are registered with vanilla from 1.21.2 on; 1.21.1 uses LegacyItemModels instead.
 //? if >=1.21.2 {
 
 import net.minecraft.resources.ResourceLocation;
@@ -16,7 +17,6 @@ public class ModTintSource {
     }
 }
 //?} else {
-/*/// Item model properties are registered with vanilla from 1.21.2 on; 1.21.1 uses LegacyItemModels instead.
-public class ModTintSource {
+/*public class ModTintSource {
 }
 *///?}

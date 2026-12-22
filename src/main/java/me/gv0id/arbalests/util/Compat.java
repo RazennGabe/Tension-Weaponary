@@ -24,7 +24,7 @@ import org.jetbrains.annotations.Nullable;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.random.WeightedList;
 import net.minecraft.world.entity.EntityReference;
-import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.item.component.TooltipDisplay;
 *///?} else {
 import net.minecraft.world.item.JukeboxPlayable;
