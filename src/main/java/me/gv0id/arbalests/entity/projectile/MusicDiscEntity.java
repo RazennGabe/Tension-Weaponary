@@ -229,7 +229,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
-                    this.discSound(SoundEvents.COPPER_BULB_TURN_ON, 4.0F, 1.1F + this.random.nextFloat() * 0.2F);
+                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_RETURN, 4.0F, 1.0F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
@@ -337,7 +337,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setBoundingBox(defaultBoundingBox);
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
-            this.discSound(SoundEvents.COPPER_DOOR_CLOSE, 2.0F, 1.0F + this.random.nextFloat() * 0.2F);
+            this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 2.0F, 1.0F + this.random.nextFloat() * 0.2F);
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
@@ -404,7 +404,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setDeltaMovement(bounced);
         this.setInGround(false);
         this.markMoved();
-        this.impactSound(SoundEvents.COPPER_TRAPDOOR_OPEN, 0.6F, 1.4F + this.random.nextFloat() * 0.2F);
+        this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.3F);
     }
 
     /// Skips off the water's surface like a flat stone when it comes in shallow and fast: put back on the surface,
@@ -476,13 +476,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
     }
 
-    /// The sound of a bounce or hit: the given sound with a sharp copper clank, and with a record, the note its song is
-    /// on (played on the clients).
+    /// The sound of a bounce or hit: the given sound, and with a record, the note its song is on (played on the
+    /// clients).
     private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
         if (!this.getRecord().isEmpty()) this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
-        this.discSound(sound, volume * 0.6F, pitch);
-        this.discSound(SoundEvents.COPPER_TRAPDOOR_CLOSE, 0.6F * volume, 1.5F + this.random.nextFloat() * 0.3F);
+        this.discSound(sound, volume, pitch);
     }
 
     @Override
@@ -533,7 +532,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.doKnockback(livingEntity, damageSource);
             this.doPostHurtEffects(livingEntity);
         }
-        this.impactSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.2F);
+        this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, 1.0F, 1.1F);
     }
 
     /// How far off a surface a bounce puts the disc.
@@ -619,7 +618,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
 
             this.setDeltaMovement(vec3d);
-            this.impactSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.0F);
+            this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, 1.0F, 1.0F);
         }
         else {
             countDown = 0;

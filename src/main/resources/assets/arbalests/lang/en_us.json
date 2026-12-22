@@ -5,27 +5,25 @@
   "item.arbalests.copper_disc.music": "Music Discs:",
   "item.arbalests.cursed_copper_nugget": "Cursed Copper Nugget",
   "item.arbalests.echo_crystal": "Echo Crystal",
-
   "item.arbalests.deadbeat_crossbow": "Deadbeat's Crossbow",
   "item.arbalests.deadbeat_crossbow.projectile": "Projectiles:",
   "item.arbalests.deadbeat_crossbow.right_click_request": "Right click to add ammunition",
-
-  "item.minecraft.potion.effect.strafe_potion" : "Strafe Potion",
-  "item.minecraft.splash_potion.effect.strafe_potion" : "Splash Strafe Potion",
-  "item.minecraft.lingering_potion.effect.strafe_potion" : "Lingering Strafe Potion",
-
-  "item.minecraft.potion.effect.unstable_strafe_potion" : "Unstable Strafe Potion",
-  "item.minecraft.splash_potion.effect.unstable_strafe_potion" : "Splash Unstable Strafe Potion",
-  "item.minecraft.lingering_potion.effect.unstable_strafe_potion" : "Lingering Unstable Strafe Potion",
-
-  "item.minecraft.tipped_arrow.effect.strafe_arrow" : "Arrow of Strafe",
-    "item.minecraft.tipped_arrow.effect.unstable_strafe_arrow" : "Arrow of Unstable Strafe",
-
-  "effect.arbalests.strafe":"Strafe",
-  "effect.arbalests.unstable_strafe_explosion":"Unstable Strafe",
-
-  "enchantment.arbalests.strafe_charge":"Strafe Charge",
-  "enchantment.arbalests.fast_ball":"Fast Ball",
-  "enchantment.arbalests.slow_ball":"Slow Ball",
-  "enchantment.arbalests.beggars_backfire":"Beggar's Backfire"
+  "item.minecraft.potion.effect.strafe_potion": "Strafe Potion",
+  "item.minecraft.splash_potion.effect.strafe_potion": "Splash Strafe Potion",
+  "item.minecraft.lingering_potion.effect.strafe_potion": "Lingering Strafe Potion",
+  "item.minecraft.potion.effect.unstable_strafe_potion": "Unstable Strafe Potion",
+  "item.minecraft.splash_potion.effect.unstable_strafe_potion": "Splash Unstable Strafe Potion",
+  "item.minecraft.lingering_potion.effect.unstable_strafe_potion": "Lingering Unstable Strafe Potion",
+  "item.minecraft.tipped_arrow.effect.strafe_arrow": "Arrow of Strafe",
+  "item.minecraft.tipped_arrow.effect.unstable_strafe_arrow": "Arrow of Unstable Strafe",
+  "effect.arbalests.strafe": "Strafe",
+  "effect.arbalests.unstable_strafe_explosion": "Unstable Strafe",
+  "enchantment.arbalests.strafe_charge": "Strafe Charge",
+  "enchantment.arbalests.fast_ball": "Fast Ball",
+  "enchantment.arbalests.slow_ball": "Slow Ball",
+  "enchantment.arbalests.beggars_backfire": "Beggar's Backfire",
+  "subtitles.arbalests.entity.copper_disc.bounce": "Copper Disc bounces",
+  "subtitles.arbalests.entity.copper_disc.hit": "Copper Disc hits",
+  "subtitles.arbalests.entity.copper_disc.deflect": "Copper Disc deflected",
+  "subtitles.arbalests.entity.copper_disc.return": "Copper Disc turns back"
 }

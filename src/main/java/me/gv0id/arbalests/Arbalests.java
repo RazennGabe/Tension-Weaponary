@@ -42,6 +42,7 @@ public final class Arbalests {
 		ModDataComponentTypes.init();
 		ModEntityAttributes.init();
 		ModParticles.init();
+		me.gv0id.arbalests.sound.ModSounds.init();
 		ModEffects.registerEffects();
 		ModPotions.registerPotions();
 		ModEntityType.init();
