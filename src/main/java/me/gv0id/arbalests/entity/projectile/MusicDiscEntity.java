@@ -230,6 +230,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
                     this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
+                    this.playSound(SoundEvents.COPPER_BULB_TURN_ON, 2.0F, 1.1F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
@@ -338,6 +339,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
             this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
+            this.playSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
@@ -458,13 +460,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
-    /// The sound of a bounce or hit: the given sound with a sharp metal clang, and with a record, the note its song is
+    /// The sound of a bounce or hit: the given sound with a sharp copper clank, and with a record, the note its song is
     /// on (played on the clients).
     private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
         if (!this.getRecord().isEmpty()) this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
         this.playSound(sound, volume * 0.6F, pitch);
-        this.playSound(SoundEvents.ANVIL_LAND, 0.25F * volume, 1.7F + this.random.nextFloat() * 0.3F);
+        this.playSound(SoundEvents.COPPER_TRAPDOOR_CLOSE, 0.6F * volume, 1.5F + this.random.nextFloat() * 0.3F);
     }
 
     @Override

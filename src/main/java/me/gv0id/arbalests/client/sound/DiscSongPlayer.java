@@ -88,18 +88,12 @@ public final class DiscSongPlayer {
     }
 
     /// Called on the client when the disc is deflected: the song's current note, bright and ringing, on bell over
-    /// iron xylophone, with the metal clang under it.
+    /// iron xylophone, over the usual deflect sounds (from the server).
     public static void deflect(MusicDiscEntity disc) {
         Player player = player(disc);
         if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME, disc.position())) {
             player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F, disc.position());
         }
-        playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.3F, 1.5F);
-    }
-
-    private static void playPlain(Vec3 pos, MusicDiscEntity disc, SoundEvent sound, float volume, float pitch) {
-        disc.level().playLocalSound(pos.x, pos.y, pos.z, sound, SoundSource.NEUTRAL, volume,
-                pitch + (float) (Math.random() * 0.2), false);
     }
 
     private static Player player(MusicDiscEntity disc) {
