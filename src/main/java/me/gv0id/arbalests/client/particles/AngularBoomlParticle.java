@@ -141,6 +141,20 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         private boolean waterOnly;
+        private float shade = 1.0F;
+
+        /// Looks like the water's surface it lies on: the biome's water colour times the water texture's lighter
+        /// streaks (vanilla water_still runs 0.65 to 1 grey, around 0.69), at the water texture's alpha (180/255).
+        public Factory waterMaterial() {
+            this.water = true;
+            this.waterOnly = true;
+            this.shade = WATER_CREST;
+            this.opacity = WATER_ALPHA;
+            return this;
+        }
+
+        private static final float WATER_CREST = 0.9F;
+        private static final float WATER_ALPHA = 180.0F / 255.0F;
         private boolean sized;
 
         /// Only the water's colour, not mixed with the disc's.
@@ -211,7 +225,7 @@ public class AngularBoomlParticle extends ArbParticle {
                         net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
                 // The water's colour, mixed with the disc's (half and half unless water only)
                 float wr = ((colour >> 16) & 0xFF) / 255.0F, wg = ((colour >> 8) & 0xFF) / 255.0F, wb = (colour & 0xFF) / 255.0F;
-                if (this.waterOnly) streakParticle.setColor(wr, wg, wb);
+                if (this.waterOnly) streakParticle.setColor(wr * this.shade, wg * this.shade, wb * this.shade);
                 else streakParticle.setColor((((colour >> 16) & 0xFF) / 255.0F + parameters.getRed()) / 2.0F,
                         (((colour >> 8) & 0xFF) / 255.0F + parameters.getGreen()) / 2.0F,
                         ((colour & 0xFF) / 255.0F + parameters.getBlue()) / 2.0F);
