@@ -228,9 +228,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 if (this.distanceTo(owner) <= 2) this.setDeltaMovement(this.getDeltaMovement().scale(0.05));
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
-                    // A disc with a record plays its song's note (on the clients); one without, the trident's
-                    if (this.getRecord().isEmpty()) this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
-                    else this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
+                    // A disc with a record also plays its song's note (on the clients)
+                    this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
+                    if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
                 this.returnTimer++;
@@ -335,10 +335,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
         this.setNoPhysics(false);
         this.setBoundingBox(defaultBoundingBox);
-        // A disc with a record plays its song's note (on the clients); one without, a low trident sound
+        // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
-            if (this.getRecord().isEmpty()) this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
-            else this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
+            this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
+            if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
 
@@ -458,12 +458,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
-    /// The sound of a bounce or hit: a sharp metal clang, and with a record, the note its song is on (played on the
-    /// clients); without one, the given sound.
+    /// The sound of a bounce or hit: the given sound with a sharp metal clang, and with a record, the note its song is
+    /// on (played on the clients).
     private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
         if (!this.getRecord().isEmpty()) this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
-        else this.playSound(sound, volume * 0.6F, pitch);
+        this.playSound(sound, volume * 0.6F, pitch);
         this.playSound(SoundEvents.ANVIL_LAND, 0.25F * volume, 1.7F + this.random.nextFloat() * 0.3F);
     }
 

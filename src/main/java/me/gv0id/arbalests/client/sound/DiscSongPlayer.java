@@ -69,14 +69,14 @@ public final class DiscSongPlayer {
     /// Called on the client when the disc bounces or hits something: plays the note its song is on at this tick,
     /// on iron xylophone, with a note particle per note coloured by its pitch, so discs carrying the same song that
     /// hit on the same tick play the same note.
-    /// When no note starts on this tick, a plain hit sound plays instead: the song isn't forced.
+    /// When no note starts on this tick, nothing plays: the song isn't forced (the disc's usual hit sound still
+    /// plays, from the server).
     public static void hit(MusicDiscEntity disc) {
-        if (!player(disc).strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME, disc.position())) {
-            playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F);
-        }
+        player(disc).strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME, disc.position());
     }
 
-    /// Called on the client when the disc turns back: the song's current note, on chime and bell.
+    /// Called on the client when the disc turns back: the song's current note, on chime and bell (over the usual
+    /// turn-back sound, from the server).
     public static void turnBack(MusicDiscEntity disc) {
         Player player = player(disc);
         // Its owner always hears it, however far the disc is: for them it plays where they are
@@ -84,8 +84,6 @@ public final class DiscSongPlayer {
         Vec3 at = local != null && disc.getOwner() == local ? local.getEyePosition() : disc.position();
         if (player.strike(disc, NoteBlockInstrument.CHIME, RETURN_VOLUME, at)) {
             player.strike(disc, NoteBlockInstrument.BELL, RETURN_VOLUME * 0.6F, at);
-        } else {
-            playPlain(at, disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 1.0F);
         }
     }
 
@@ -95,8 +93,6 @@ public final class DiscSongPlayer {
         Player player = player(disc);
         if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME, disc.position())) {
             player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F, disc.position());
-        } else {
-            playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 0.2F);
         }
         playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.3F, 1.5F);
     }
