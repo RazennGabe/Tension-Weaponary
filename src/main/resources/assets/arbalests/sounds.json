@@ -32,11 +32,11 @@
   "entity.copper_disc.hit": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.hit",
     "sounds": [
-      "arbalests:copper_disc/metal_medium_0",
-      "arbalests:copper_disc/metal_medium_1",
-      "arbalests:copper_disc/metal_medium_2",
-      "arbalests:copper_disc/metal_medium_3",
-      "arbalests:copper_disc/metal_medium_4"
+      "arbalests:copper_disc/hit_plate_heavy_0",
+      "arbalests:copper_disc/hit_plate_heavy_1",
+      "arbalests:copper_disc/hit_plate_heavy_2",
+      "arbalests:copper_disc/hit_plate_heavy_3",
+      "arbalests:copper_disc/hit_plate_heavy_4"
     ]
   },
   "entity.copper_disc.deflect": {

@@ -489,6 +489,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 1.5F, 0.9F + this.random.nextFloat() * 0.2F);
     }
 
+    /// Hitting a mob: the heavy plate is loud, so it plays quieter.
+    private static final float HIT_VOLUME = 0.4F;
     /// The mining strike under the turn-back sound and a player's deflection: kept low.
     private static final float STRIKE_VOLUME = 0.3F;
 
@@ -566,7 +568,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.doKnockback(livingEntity, damageSource);
             this.doPostHurtEffects(livingEntity);
         }
-        this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, 1.0F, 1.1F);
+        this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.1F);
     }
 
     /// How far off a surface a bounce puts the disc.
@@ -652,7 +654,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
 
             this.setDeltaMovement(vec3d);
-            this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, 1.0F, 1.0F);
+            this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
         }
         else {
             countDown = 0;

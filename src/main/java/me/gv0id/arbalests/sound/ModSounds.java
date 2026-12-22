@@ -14,7 +14,7 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_BOUNCE = register("entity.copper_disc.bounce");
     /// Skipping off water: a light knock.
     public static final SoundEvent COPPER_DISC_WATER_BOUNCE = register("entity.copper_disc.water_bounce");
-    /// Hitting a mob: a heavier metal strike.
+    /// Hitting a mob: a heavy plate, played quietly.
     public static final SoundEvent COPPER_DISC_HIT = register("entity.copper_disc.hit");
     /// Being deflected, or deflecting another projectile: a light glass tap.
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
