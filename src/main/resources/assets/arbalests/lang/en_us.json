@@ -20,6 +20,7 @@
   "item.minecraft.tipped_arrow.effect.strafe_arrow": "Arrow of Strafe",
   "item.minecraft.tipped_arrow.effect.unstable_strafe_arrow": "Arrow of Unstable Strafe",
   "effect.arbalests.strafe": "Strafe",
+  "effect.arbalests.elytra_jammed": "Jammed Elytra",
   "effect.arbalests.unstable_strafe_explosion": "Unstable Strafe",
   "enchantment.arbalests.strafe_charge": "Strafe Charge",
   "enchantment.arbalests.fast_ball": "Fast Ball",

@@ -92,6 +92,15 @@ public abstract class PlayerEntityMixin extends LivingEntityMixin {
         cir.setReturnValue(cir.getReturnValue().add(ModEntityAttributes.STRAFE_JUMP,0.0));
     }
 
+    /// A jammed elytra glides slower (movement is the client's, so this runs there too).
+    @Inject(method = "travel", at = @At("TAIL"))
+    public void arbalests$jammedElytra(Vec3 movementInput, CallbackInfo ci) {
+        Player player = (Player) (Object) this;
+        if (player.isFallFlying() && player.hasEffect(me.gv0id.arbalests.effect.ModEffects.ELYTRA_JAMMED)) {
+            player.setDeltaMovement(player.getDeltaMovement().scale(me.gv0id.arbalests.effect.ModEffects.ELYTRA_JAM_DRAG));
+        }
+    }
+
     @Inject(method = "travel", at = @At("HEAD"), cancellable = true)
     public void travelInject(Vec3 movementInput, CallbackInfo ci) {
         if (this.travel(movementInput)) {

@@ -5,6 +5,7 @@
   "mixins": [
     "EntityMixin",
     "ExplosionImplMixin",
+    "FireworkRocketItemMixin",
     "ItemEntityMixin",
     "LivingEntityMixin",
     "PersistentProjectileEntityMixin",

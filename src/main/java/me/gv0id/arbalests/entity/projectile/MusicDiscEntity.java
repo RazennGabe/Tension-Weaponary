@@ -745,6 +745,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 boolean facingOwner = back != null && back.isAlive() && back != player && !(back instanceof Player)
                         && back.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize().dot(endLook) >= OWNER_FAVOUR_COS;
                 target = facingOwner ? back : this.flickTarget(player, endLook);
+                if (this.isCosmicDisc()) {
+                    // (its run goes for anyone flying with an elytra first)
+                    this.setTheme(THEME_COSMIC);
+                    Entity glider = this.glider();
+                    if (glider != null) target = glider;
+                }
             } else {
                 this.redirectedByPlayer();
                 target = this.flickTarget(player, endLook);
@@ -927,18 +933,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.trackHeading != null) this.tickHeading(this.trackHeading);
             return;
         }
-        if (++this.trackTicks > this.trackMaxTicks()) {
+        boolean chasing = this.isGlider(target) && this.huntsGliders();
+        if (++this.trackTicks > this.trackMaxTicks() && !chasing) {
             this.stopTracking();
             return;
         }
-        if (!target.isAlive() || target.level() != this.level()) {
+        // (one that landed is let go)
+        if (!target.isAlive() || target.level() != this.level() || target instanceof Player && this.skipsPlayer(target)) {
             // Its target is gone: a new way from its flicker's look, or it stops curving
             if (!this.lookRetarget()) this.stopTracking();
             return;
         }
         Vec3 to = target.getBoundingBox().getCenter().subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
         double distance = to.length();
-        if (distance > this.trackClosest + TRACK_MISS_MARGIN) {
+        if (distance > this.trackClosest + TRACK_MISS_MARGIN && !chasing) {
             // Missed: a cosmic disc goes on to the next one, anything else stops curving
             this.chain.add(target.getId());
             Entity next = this.isCosmic() ? this.nextChainTarget() : null;
@@ -1030,7 +1038,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.lookRetargeted = true;
         Vec3 look = player.getLookAngle();
         // A cosmic disc goes for a crystal its flicker looks at, before anything else
-        Entity target = this.isCosmic() ? this.crystalInLook(player, look) : null;
+        Entity target = this.glider();
+        if (target == null && this.isCosmic()) target = this.crystalInLook(player, look);
         if (target == null) target = this.flickTarget(player, look);
         this.trackTarget = target;
         this.trackHeading = target == null ? look.normalize() : null;
@@ -1081,6 +1090,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// The nearest living thing the disc can see within CHAIN_RANGE that it hasn't hit this run (not its owner).
     private @Nullable Entity nextChainTarget() {
+        Entity glider = this.glider();
+        if (glider != null) return glider;
         Entity revenge = this.revengeTarget();
         if (revenge != null && !this.chain.contains(revenge.getId())) return revenge;
         Vec3 from = this.position().add(0.0, RENDER_HEIGHT, 0.0);
@@ -1148,7 +1159,44 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A cosmic disc never goes after players.
     private boolean skipsPlayer(Entity entity) {
+        // (a Cosmic Disc's run does go after someone flying with an elytra)
+        if (this.huntsGliders() && this.isGlider(entity)) return false;
         return entity instanceof Player && (this.theme == THEME_COSMIC || this.isCosmic());
+    }
+
+    // - - - Elytra hunting - - -
+    // A Cosmic Disc on a cosmic run locks onto players flying with an elytra before anything else, follows them as long
+    // as it takes, and instead of hurting them jams their elytra.
+
+    private boolean huntsGliders() {
+        return this.isCosmicDisc() && (this.isCosmic() || this.theme == THEME_COSMIC);
+    }
+
+    private boolean isGlider(Entity entity) {
+        if (!(entity instanceof Player player) || !player.isFallFlying() || !player.isAlive() || player.isSpectator()) return false;
+        Entity owner = this.getOwner();
+        return owner == null || owner != player && !owner.isAlliedTo(player);
+    }
+
+    /// The nearest player flying with an elytra in sight, within FLICK_RANGE.
+    private @Nullable Entity glider() {
+        if (!this.huntsGliders()) return null;
+        Vec3 from = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        Entity best = null;
+        double bestDistance = FLICK_RANGE;
+        for (Player player : this.level().players()) {
+            // (one already jammed, or already hit on this run, is left be)
+            if (!this.isGlider(player) || this.chain.contains(player.getId())
+                    || player.hasEffect(me.gv0id.arbalests.effect.ModEffects.ELYTRA_JAMMED)) continue;
+            Vec3 centre = player.getBoundingBox().getCenter();
+            double distance = centre.distanceTo(from);
+            if (distance >= bestDistance) continue;
+            if (this.level().clip(new ClipContext(from, centre, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+                    .getType() == HitResult.Type.BLOCK) continue;
+            best = player;
+            bestDistance = distance;
+        }
+        return best;
     }
     private static final double TRACK_ACCELERATION = 1.06;
     private static final double TRACK_MIN_SPEED = 0.8;
@@ -2259,7 +2307,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
 
         this.dealtDamage--;
-        if (Compat.hurtOrSimulate(entity, damageSource, f)) {
+        boolean jam = this.huntsGliders() && this.isGlider(entity);
+        if (jam) {
+            // An elytra flier is not hurt: their elytra is jammed (no rockets, slower) until they land and a while after
+            ((Player) entity).addEffect(new net.minecraft.world.effect.MobEffectInstance(me.gv0id.arbalests.effect.ModEffects.ELYTRA_JAMMED,
+                    net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION, 0, false, true, true));
+            this.cosmicStrike();
+            this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.6F);
+        } else if (Compat.hurtOrSimulate(entity, damageSource, f)) {
             if (entity.getType() == EntityType.ENDERMAN) {
                 return;
             }

@@ -20,6 +20,15 @@ public class ModEffects {
             "unstable_strafe_explosion", new InstantExplosionStatusEffect(MobEffectCategory.NEUTRAL, 0xe5ff8f)
     );
 
+    public static final Holder<MobEffect> ELYTRA_JAMMED = registerStatusEffect(
+            "elytra_jammed", new ElytraJammedEffect(MobEffectCategory.HARMFUL, 0x1E8C5C)
+    );
+
+    /// Ticks an elytra stays jammed after landing.
+    public static final int ELYTRA_JAM_AFTER_LANDING = 100;
+    /// Share of their speed a jammed elytra flier keeps each tick.
+    public static final double ELYTRA_JAM_DRAG = 0.96;
+
     private static Holder<MobEffect> registerStatusEffect(String name, MobEffect statusEffect){
         return Registry.registerForHolder(BuiltInRegistries.MOB_EFFECT, ResourceLocation.fromNamespaceAndPath(Arbalests.MOD_ID,name),statusEffect);
     }
