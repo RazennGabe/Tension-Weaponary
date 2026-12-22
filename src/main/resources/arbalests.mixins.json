@@ -3,6 +3,7 @@
   "package": "me.gv0id.arbalests.mixin",
   "compatibilityLevel": "${java}",
   "mixins": [
+    "ChunkGeneratorMixin",
     "EntityMixin",
     "ExplosionImplMixin",
     "FireworkRocketItemMixin",

@@ -38,7 +38,7 @@ public final class CosmicDiscs {
     private static final Map<UUID, UUID> CLAIMED = new HashMap<>();
     /// New Cosmic Discs bound for a spot in the End nobody has been to yet: placed (with their island) once someone
     /// gets there and it has generated, so making one never generates the End on the spot.
-    private static final List<Pending> PENDING = new ArrayList<>();
+    private static final List<Pending> PENDING = java.util.Collections.synchronizedList(new ArrayList<>());
 
     private record Pending(net.minecraft.core.BlockPos pos, ItemStack stack) {
     }
@@ -100,32 +100,35 @@ public final class CosmicDiscs {
         }
     }
 
-    /// Somewhere safe for a new Cosmic Disc to land in the End by at: on a small End island raised there, or, on or
-    /// by a structure, on whatever is under it. Null: nowhere (it falls).
-    public static @Nullable Vec3 landing(ServerLevel end, Vec3 at) {
-        int y = (int) Math.max(40, Math.min(100, Math.round(at.y)));
-        net.minecraft.core.BlockPos top = net.minecraft.core.BlockPos.containing(at.x, y, at.z);
-        int cx = top.getX() >> 4, cz = top.getZ() >> 4;
+    /// Puts a new Cosmic Disc down at spot: on a small End island raised there, or, on or by a structure, on whatever
+    /// is under it (falling if that is nothing). Runs as the chunk is populated, or on a loaded world.
+    private static void place(net.minecraft.world.level.WorldGenLevel level, net.minecraft.core.BlockPos spot, ItemStack stack) {
+        int cx = spot.getX() >> 4, cz = spot.getZ() >> 4;
         boolean nearStructure = false;
-        for (int dx = -STRUCTURE_CLEARANCE; dx <= STRUCTURE_CLEARANCE && !nearStructure; dx++) {
-            for (int dz = -STRUCTURE_CLEARANCE; dz <= STRUCTURE_CLEARANCE && !nearStructure; dz++) {
-                net.minecraft.world.level.chunk.ChunkAccess chunk = end.getChunk(cx + dx, cz + dz,
-                        net.minecraft.world.level.chunk.status.ChunkStatus.STRUCTURE_REFERENCES, true);
-                if (chunk != null && chunk.getAllReferences().values().stream().anyMatch(refs -> !refs.isEmpty())) nearStructure = true;
+        for (int dx = -1; dx <= 1 && !nearStructure; dx++) {
+            for (int dz = -1; dz <= 1 && !nearStructure; dz++) {
+                try {
+                    if (level.getChunk(cx + dx, cz + dz).getAllReferences().values().stream().anyMatch(refs -> !refs.isEmpty())) nearStructure = true;
+                } catch (RuntimeException outsideRegion) {
+                    // (only the chunks round it are reachable while populating)
+                }
             }
         }
+        Vec3 at;
         if (nearStructure) {
-            end.getChunk(cx, cz);
-            int ground = end.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, top.getX(), top.getZ());
-            return ground > end.getMinY() ? new Vec3(at.x, ground + 0.25, at.z) : null;
+            int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spot.getX(), spot.getZ());
+            at = new Vec3(spot.getX() + 0.5, Math.max(ground, spot.getY()) + 0.25, spot.getZ() + 0.5);
+        } else {
+            island(level, spot);
+            at = new Vec3(spot.getX() + 0.5, spot.getY() + 1.25, spot.getZ() + 0.5);
         }
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) end.getChunk(cx + dx, cz + dz);
-        island(end, top);
-        return new Vec3(top.getX() + 0.5, top.getY() + 1.25, top.getZ() + 0.5);
+        MusicDiscEntity disc = new MusicDiscEntity(level.getLevel(), at.x, at.y, at.z, stack);
+        disc.becomeInert();
+        level.addFreshEntity(disc);
     }
 
     /// A small End island, its flat top at top, narrowing downward (like the End's own small islands).
-    private static void island(ServerLevel end, net.minecraft.core.BlockPos top) {
+    private static void island(net.minecraft.world.level.WorldGenLevel end, net.minecraft.core.BlockPos top) {
         net.minecraft.util.RandomSource random = end.getRandom();
         net.minecraft.world.level.block.state.BlockState stone = net.minecraft.world.level.block.Blocks.END_STONE.defaultBlockState();
         float radius = 4.0F + random.nextInt(3);
@@ -135,15 +138,12 @@ public final class CosmicDiscs {
                 for (int z = -reach; z <= reach; z++) {
                     if (x * x + z * z > (radius + 1.0F) * (radius + 1.0F)) continue;
                     net.minecraft.core.BlockPos at = top.offset(x, y, z);
-                    if (end.getBlockState(at).isAir()) end.setBlock(at, stone, 3);
+                    if (end.getBlockState(at).isAir()) end.setBlock(at, stone, 2);
                 }
             }
             radius -= 1.0F + random.nextFloat() * 0.5F;
         }
     }
-
-    /// No island within this many chunks of a structure.
-    private static final int STRUCTURE_CLEARANCE = 4;
 
     public static boolean isRevengeful(ItemStack stack) {
         return stack.has(ModDataComponentTypes.REVENGEFUL);
@@ -247,44 +247,55 @@ public final class CosmicDiscs {
         save(server);
     }
 
-    /// Sends a new Cosmic Disc to the End at pos, to be put down there once that spot is loaded.
-    public static void defer(MinecraftServer server, net.minecraft.core.BlockPos pos, ItemStack stack) {
+    /// Sends a new Cosmic Disc to the End at pos. Nothing is generated for it now: it is put down as that chunk is
+    /// populated by world generation, or, if the chunk was made already, right away (loading it from disk).
+    public static void defer(MinecraftServer server, ServerLevel end, net.minecraft.core.BlockPos pos, ItemStack stack) {
         load(server);
-        PENDING.add(new Pending(pos, stack.copy()));
-        save(server);
-    }
-
-    /// Puts down every deferred disc whose spot (and the chunks round it) is loaded now.
-    private static void placePending(ServerLevel end) {
-        if (PENDING.isEmpty()) return;
-        boolean placed = false;
-        for (java.util.Iterator<Pending> it = PENDING.iterator(); it.hasNext(); ) {
-            Pending pending = it.next();
-            int cx = pending.pos().getX() >> 4, cz = pending.pos().getZ() >> 4;
-            boolean loaded = true;
-            for (int dx = -1; dx <= 1 && loaded; dx++) for (int dz = -1; dz <= 1 && loaded; dz++) loaded = end.hasChunk(cx + dx, cz + dz);
-            if (!loaded) continue;
-            it.remove();
-            placed = true;
-            Vec3 at = Vec3.atBottomCenterOf(pending.pos());
-            Vec3 safe = landing(end, at);
-            if (safe != null) at = safe;
-            MusicDiscEntity disc = new MusicDiscEntity(end, at.x, at.y, at.z, pending.stack());
-            disc.setPos(at.x, at.y, at.z);
-            disc.becomeInert();
-            end.addFreshEntity(disc);
+        Pending pending = new Pending(pos.immutable(), stack.copy());
+        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+        net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(cx, cz);
+        if (end.hasChunk(cx, cz)) {
+            place(end, pending.pos(), pending.stack());
+            return;
         }
-        if (placed) save(end.getServer());
+        PENDING.add(pending);
+        save(server);
+        end.getChunkSource().chunkMap.read(chunk).thenAcceptAsync(saved -> {
+            // Already generated (saved complete): loaded and put down now; otherwise world generation does it
+            if (saved.isEmpty() || !String.valueOf(saved.get().get("Status")).contains("full")) return;
+            if (!PENDING.remove(pending)) return;
+            end.getChunk(cx, cz);
+            place(end, pending.pos(), pending.stack());
+            save(server);
+        }, server);
     }
 
-    /// Every second for each player: any disc waiting for them comes back once they are somewhere safe, and in the
-    /// End, deferred new discs near them are put down.
+    /// As world generation populates a chunk of the End: puts down any new Cosmic Disc bound for it.
+    public static void populate(net.minecraft.world.level.WorldGenLevel level, net.minecraft.world.level.chunk.ChunkAccess chunk) {
+        if (PENDING.isEmpty() || level.getLevel().dimension() != net.minecraft.world.level.Level.END) return;
+        net.minecraft.world.level.ChunkPos at = chunk.getPos();
+        List<Pending> here = new ArrayList<>();
+        synchronized (PENDING) {
+            for (java.util.Iterator<Pending> it = PENDING.iterator(); it.hasNext(); ) {
+                Pending pending = it.next();
+                if (at.equals(new net.minecraft.world.level.ChunkPos(pending.pos().getX() >> 4, pending.pos().getZ() >> 4))) {
+                    here.add(pending);
+                    it.remove();
+                }
+            }
+        }
+        if (here.isEmpty()) return;
+        for (Pending pending : here) place(level, pending.pos(), pending.stack());
+        MinecraftServer server = level.getLevel().getServer();
+        server.execute(() -> save(server));
+    }
+
+    /// Every second for each player: any disc waiting for them comes back once they are somewhere safe.
     public static void tickPlayer(ServerPlayer player) {
         if (player.tickCount % 20 != 0) return;
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
         load(server);
-        if (player.level() instanceof ServerLevel level && level.dimension() == net.minecraft.world.level.Level.END) placePending(level);
         List<ItemStack> waiting = WAITING.get(player.getUUID());
         if (waiting == null || waiting.isEmpty() || !safe(player)) return;
         WAITING.remove(player.getUUID());
@@ -353,7 +364,7 @@ public final class CosmicDiscs {
         CLAIMED.forEach((owner, disc) -> claimed.putString(owner.toString(), disc.toString()));
         tag.put("claimed", claimed);
         net.minecraft.nbt.ListTag pending = new net.minecraft.nbt.ListTag();
-        for (Pending one : PENDING) {
+        for (Pending one : List.copyOf(PENDING)) {
             CompoundTag entry = new CompoundTag();
             entry.put("pos", new net.minecraft.nbt.IntArrayTag(new int[]{one.pos().getX(), one.pos().getY(), one.pos().getZ()}));
             ItemStack.CODEC.encodeStart(ops, one.stack()).result().ifPresent(stack -> entry.put("stack", stack));

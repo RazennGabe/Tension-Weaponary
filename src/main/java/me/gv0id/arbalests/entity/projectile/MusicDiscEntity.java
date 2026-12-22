@@ -515,7 +515,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Its island and resting place are made once someone gets there (nothing is generated now)
             net.minecraft.core.BlockPos spot = net.minecraft.core.BlockPos.containing(at.x, Math.max(40, Math.min(100, at.y)), at.z);
             CosmicDiscs.bindCompass(maker, compass, spot);
-            CosmicDiscs.defer(level.getServer(), spot, stack);
+            CosmicDiscs.defer(level.getServer(), to, spot, stack);
             return at;
         }
         MusicDiscEntity disc = new MusicDiscEntity(to, maker, stack, 0, false, true);
