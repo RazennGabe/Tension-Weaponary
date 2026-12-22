@@ -645,6 +645,31 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A flick's target: the living thing nearest the line the player ends up looking along, within FLICK_CONE of it
     /// and FLICK_RANGE of them (much further than a plain redirect looks).
+    /// The crystal (an end crystal or a thrown one) nearest the middle of a player's look, within CRYSTAL_LOOK_COS of
+    /// it and in sight; null if none.
+    private @Nullable Entity crystalInLook(Player player, Vec3 look) {
+        Vec3 eye = player.getEyePosition();
+        Entity best = null;
+        double bestCos = CRYSTAL_LOOK_COS;
+        for (Entity entity : this.level().getEntities(player, player.getBoundingBox().inflate(FLICK_RANGE))) {
+            if (!isCrystal(entity) || !entity.isAlive()) continue;
+            Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
+            double distance = to.length();
+            if (distance > FLICK_RANGE || distance < 1.0E-3) continue;
+            double cos = to.dot(look) / distance;
+            if (cos <= bestCos) continue;
+            if (this.level().clip(new net.minecraft.world.level.ClipContext(eye, entity.getBoundingBox().getCenter(),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player)).getType()
+                    != net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            bestCos = cos;
+            best = entity;
+        }
+        return best;
+    }
+
+    /// Looking at a crystal: within this of the look (cosine; about 8 degrees).
+    private static final double CRYSTAL_LOOK_COS = 0.99;
+
     private @Nullable Entity flickTarget(Player player, Vec3 look) {
         Vec3 eye = player.getEyePosition();
         Entity best = null;
@@ -766,7 +791,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.isCosmic() && this.lookRetargeted) return false;
         this.lookRetargeted = true;
         Vec3 look = player.getLookAngle();
-        Entity target = this.flickTarget(player, look);
+        // A cosmic disc goes for a crystal its flicker looks at, before anything else
+        Entity target = this.isCosmic() ? this.crystalInLook(player, look) : null;
+        if (target == null) target = this.flickTarget(player, look);
         this.trackTarget = target;
         this.trackHeading = target == null ? look.normalize() : null;
         this.trackClosest = Double.MAX_VALUE;
