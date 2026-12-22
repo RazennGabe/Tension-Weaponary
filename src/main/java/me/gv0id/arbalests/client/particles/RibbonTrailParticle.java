@@ -155,6 +155,7 @@ public class RibbonTrailParticle extends ArbParticle {
         Vec3[][][] rows = new Vec3[surfaces][across][count];
         float[] alpha = new float[count];
         float[] v = new float[count];
+        Vec3[] centers = new Vec3[count];
         Vec3 lastSide = null;
         for (int i = 0; i < count; i++) {
             Point point = curve.get(i);
@@ -177,6 +178,7 @@ public class RibbonTrailParticle extends ArbParticle {
             }
             lastSide = side;
             Vec3 pos = point.pos.subtract(cameraPos);
+            centers[i] = pos;
             for (int sf = 0; sf < surfaces; sf++) {
                 if (normal == null || half <= 1.0E-6) {
                     for (int r = 0; r < across; r++) {
@@ -206,13 +208,27 @@ public class RibbonTrailParticle extends ArbParticle {
         }
         for (int i = 0; i < count - 1; i++) {
             if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
+            Vec3 center = centers[i].add(centers[i + 1]).scale(0.5);
             for (Vec3[][] surface : rows) {
                 for (int r = 0; r < across - 1; r++) {
-                    // Wound to face the camera (camera-facing trails), for render types that cull back faces
-                    this.quad(vertexConsumer, surface[r][i], surface[r][i + 1], surface[r + 1][i + 1], surface[r + 1][i], u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
-                    if (this.flat) {
-                        // Flat trails are seen from any side: draw the other face too
-                        this.quad(vertexConsumer, surface[r + 1][i], surface[r + 1][i + 1], surface[r][i + 1], surface[r][i], u[r + 1], u[r], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                    Vec3 a0 = surface[r][i], a1 = surface[r][i + 1], b1 = surface[r + 1][i + 1], b0 = surface[r + 1][i];
+                    if (!this.flat) {
+                        // Wound to face the camera, for render types that cull back faces
+                        this.quad(vertexConsumer, a0, a1, b1, b0, u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                        continue;
+                    }
+                    // The two arcs are one closed lens: draw each face only from outside (when its outward side
+                    // faces the camera, which sits at the origin here), wound to face the camera, so the inside of
+                    // the lens never shows through
+                    Vec3 mid = a0.add(a1).add(b1).add(b0).scale(0.25);
+                    Vec3 faceNormal = a1.subtract(a0).cross(b1.subtract(a0)).add(b1.subtract(a0).cross(b0.subtract(a0)));
+                    double outward = faceNormal.dot(mid.subtract(center));
+                    double towardCamera = -faceNormal.dot(mid);
+                    if (outward * towardCamera <= 0) continue;
+                    if (towardCamera > 0) {
+                        this.quad(vertexConsumer, a0, a1, b1, b0, u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                    } else {
+                        this.quad(vertexConsumer, b0, b1, a1, a0, u[r + 1], u[r], v[i], v[i + 1], alpha[i], alpha[i + 1]);
                     }
                 }
             }
