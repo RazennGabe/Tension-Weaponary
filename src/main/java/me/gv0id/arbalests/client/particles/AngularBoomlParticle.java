@@ -19,6 +19,9 @@ import org.joml.Vector3f;
 public class AngularBoomlParticle extends ArbParticle {
     private final SpriteSet spriteProvider;
     float roll;
+    /// How far it jumps about its place as it plays (blocks), and that place.
+    float shake;
+    double baseX, baseY, baseZ;
     float yaw;
     float pitch;
 
@@ -70,6 +73,13 @@ public class AngularBoomlParticle extends ArbParticle {
 
     @Override
     public void tick() {
+        if (this.shake > 0.0F) {
+            // Jumps about its place, less as it fades
+            float left = 1.0F - this.age / (float) Math.max(1, this.lifetime);
+            this.setPos(this.baseX + (this.random.nextDouble() - 0.5) * 2.0 * this.shake * left,
+                    this.baseY + (this.random.nextDouble() - 0.5) * 2.0 * this.shake * left,
+                    this.baseZ + (this.random.nextDouble() - 0.5) * 2.0 * this.shake * left);
+        }
         if (this.rainbowFrom >= 0.0F) {
             int rgb = java.awt.Color.HSBtoRGB(this.rainbowFrom + this.age / (float) this.lifetime, 0.7F, 1.0F);
             this.setColor(((rgb >> 16) & 0xFF) / 255.0F, ((rgb >> 8) & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F);
@@ -283,6 +293,11 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.setAlpha(parameters.getAlpha());
             streakParticle.roll = parameters.getLerpedRoll(1);
             streakParticle.oRoll = streakParticle.roll;
+            // (the previous yaw carries how hard it shakes as it plays)
+            streakParticle.shake = Math.max(0.0F, parameters.getPrevYaw());
+            streakParticle.baseX = d;
+            streakParticle.baseY = e;
+            streakParticle.baseZ = f;
             streakParticle.yaw = parameters.getLerpedYaw(1);
             streakParticle.pitch = parameters.getLerpedPitch(1);
             streakParticle.scale = this.scale;

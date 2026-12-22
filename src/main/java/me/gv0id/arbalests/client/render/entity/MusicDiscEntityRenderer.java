@@ -137,7 +137,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
 
     /// How far the halo shakes when about to break (in its own size), and how much it twists with it (degrees per unit).
-    private static final float HALO_SHAKE = 0.28F;
+    private static final float HALO_SHAKE = 0.17F;
     private static final float HALO_SHAKE_TWIST = 20.0F;
 
     /// Trails in water, drawn here (before the water) rather than as particles (after it, hidden by its surface).

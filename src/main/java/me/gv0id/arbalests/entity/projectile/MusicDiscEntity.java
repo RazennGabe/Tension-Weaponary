@@ -573,6 +573,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private Vec3 hitEye = Vec3.ZERO;
+    /// How hard the effects being sent shake as they play (blocks), and the most a redirect's strike does.
+    private float effectShake;
+    private static final float STRIKE_SHAKE = 0.12F;
     /// The game tick its halo broke on (its effects stand in for that hit's strike).
     private long haloBrokeAt = -1;
     private static final double HIT_EFFECT_CLEARANCE = 1.6;
@@ -583,8 +586,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.effectPos(d);
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        // They shake as they play, harder the more unstable the disc
+        float f = this.instabilityFraction();
+        this.effectShake = f * STRIKE_SHAKE;
         this.shockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
         this.shockwave(ModParticles.DISC_STRIKE_RING, d, at, 0.0F, colour);
+        this.effectShake = 0.0F;
     }
 
     /// A flick's strike: the strike in a random hue, with rings running on through the rainbow from it.
@@ -1548,7 +1555,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Strike animations turn a random way within their plane each time
         float roll = type == ModParticles.DISC_BOOM || type == ModParticles.COSMIC_STRIKE ? this.random.nextFloat() * Mth.TWO_PI : 0.0F;
         var effect = me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
-                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, roll, yaw, pitch, size, yaw, pitch);
+                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, roll, yaw, pitch, size, this.effectShake, pitch);
         // Cosmic effects show as far as the disc does
         if (this.theme == THEME_COSMIC || type == ModParticles.COSMIC_STRIKE || type == ModParticles.COSMIC_ANGULAR_BOOM) {
             Compat.sendFar(server, effect, at.x, at.y, at.z, 1, 0, 0, 0, 0);
