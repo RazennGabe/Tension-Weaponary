@@ -381,8 +381,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (deflector instanceof MusicDiscEntity other) {
                 // Bigger the faster the two were closing on each other
                 double closing = this.getDeltaMovement().subtract(other.getDeltaMovement()).length();
-                this.shockwave(ModParticles.DISC_TARGET_BOOM, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0),
-                        impactSize(closing, CLASH_REFERENCE_SPEED));
+                float size = impactSize(closing, CLASH_REFERENCE_SPEED);
+                // One ring per disc in its own colour, both at the middle between them along the line joining them,
+                // each nudged toward its own disc (so they don't overlap and fight)
+                Vec3 mine = this.position(), theirs = other.position();
+                Vec3 apart = mine.subtract(theirs);
+                if (apart.lengthSqr() < 1.0E-6) apart = this.getDeltaMovement();
+                if (apart.lengthSqr() > 1.0E-6) {
+                    apart = apart.normalize();
+                    Vec3 middle = mine.add(theirs).scale(0.5).add(0.0, RENDER_HEIGHT, 0.0);
+                    this.shockwave(ModParticles.DISC_TARGET_BOOM, apart, middle.add(apart.scale(CLASH_RING_GAP)), size);
+                    other.shockwave(ModParticles.DISC_TARGET_BOOM, apart.reverse(), middle.subtract(apart.scale(CLASH_RING_GAP)), size);
+                }
             }
             else if (deflector instanceof Projectile) this.clashRing();
             if (deflector instanceof Player) {
@@ -776,6 +786,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
+    /// How far each disc's clash ring sits from the middle, toward its own disc.
+    private static final double CLASH_RING_GAP = 0.06;
     private static final double WALL_REFERENCE_SPEED = 1.0;
     private static final double WATER_REFERENCE_SPEED = 1.2;
     private static final int WAKE_INTERVAL = 3;
