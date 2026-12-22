@@ -78,12 +78,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<ItemStack> ITEM_STACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Float> ROTATION = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
     /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
-    private static final EntityDataAccessor<Integer> SONG_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
 
-    /// Set by the client: plays the next piece of a disc's song, and lets go of a disc's song.
-    public static java.util.function.Consumer<MusicDiscEntity> SONG_CUE = disc -> {};
+    /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
+    public static java.util.function.Consumer<MusicDiscEntity> SONG_TICK = disc -> {};
     public static java.util.function.Consumer<MusicDiscEntity> SONG_FORGET = disc -> {};
-    private int heardCues = -1;
 
     private Direction facing = Direction.SOUTH;
     public float ROTATION_SPEED = 105;
@@ -151,8 +149,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.level().isClientSide()) {
             this.tickSpin();
-            // Cues counted before the disc reached this client aren't played
-            if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
+            if (!this.getRecord().isEmpty()) SONG_TICK.accept(this);
         }
         if (this.inGroundTime < 1){
             float rotation = this.getEntityData().get(ROTATION);
@@ -406,7 +403,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT, velocity.z * SKIP_FRICTION);
         this.markMoved();
         this.playSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
-        this.impactSound(null, 0.0F, 0.0F);
         this.addFlightTime();
         return true;
     }
@@ -438,15 +434,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
-    /// The sound of a bounce or hit: the next piece of the song of the music disc it carries, or with none, the
-    /// given sound (none for null).
-    private void impactSound(net.minecraft.sounds.SoundEvent fallback, float volume, float pitch) {
+    /// The sound of a bounce or hit: a sharp metal clang over the given sound.
+    private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
-        if (!this.getRecord().isEmpty()) {
-            this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
-        } else if (fallback != null) {
-            this.playSound(fallback, volume, pitch);
-        }
+        this.playSound(sound, volume * 0.6F, pitch);
+        this.playSound(SoundEvents.ANVIL_LAND, 0.25F * volume, 1.7F + this.random.nextFloat() * 0.3F);
     }
 
     @Override
@@ -836,7 +828,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         super.defineSynchedData(builder);
         builder.define(ITEM_STACK, getDefaultPickupItem());
         builder.define(ROTATION, 0F);
-        builder.define(SONG_CUES, 0);
     }
 
     private void setAsStackHolder(ItemStack stack) {
@@ -853,11 +844,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void onSyncedDataUpdated(EntityDataAccessor<?> data) {
         if (data.equals(ITEM_STACK)) {
             this.setAsStackHolder(this.getStack());
-        }
-        if (data.equals(SONG_CUES) && this.level().isClientSide()) {
-            int cues = this.getEntityData().get(SONG_CUES);
-            if (this.heardCues >= 0 && cues > this.heardCues) SONG_CUE.accept(this);
-            this.heardCues = cues;
         }
     }
 

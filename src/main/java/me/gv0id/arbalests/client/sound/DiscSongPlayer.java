@@ -23,9 +23,11 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 
-/// Plays a short, simple loop of the song of the music disc a thrown disc carries (its most recognisable phrase):
-/// each bounce or hit plays the next note (or chord) on note block instruments, in order, from the loop's start for
-/// each throw, wrapping around at its end.
+/// Plays a simple version of the song of the music disc a thrown disc carries, in time, for as long as the disc flies:
+/// softly, on airy note block instruments (flute, didgeridoo), looping at its end.
+///
+/// Each song has one clock shared by every disc playing it, started at a random point when the first disc picks it
+/// up: discs carrying the same song play the same notes together, and a disc thrown later joins wherever the song is.
 ///
 /// The song is read from a MIDI file named after the disc's jukebox song, from any resource pack:
 /// `assets/<song namespace>/arbalests_songs/<song path>.mid` (for `minecraft:cat`, `assets/minecraft/arbalests_songs/cat.mid`).
@@ -33,25 +35,26 @@ import java.util.WeakHashMap;
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
     private static final int MAX_VOICES = 3;
-    private static final float VOLUME = 1.0F;
+    /// Soft: it plays the whole time the disc is out.
+    private static final float VOLUME = 0.45F;
 
     private static final Map<MusicDiscEntity, Player> PLAYERS = new WeakHashMap<>();
     /// Songs read so far, by file; an empty list stands for a missing or broken file.
-    private static final Map<ResourceLocation, List<Chord>> SONGS = new HashMap<>();
+    private static final Map<ResourceLocation, Song> SONGS = new HashMap<>();
     /// Played by a disc with no MIDI file: a pentatonic run up and down.
-    private static final List<Chord> FALLBACK = fallback();
+    private static final Song FALLBACK = fallback();
 
     private DiscSongPlayer() {
     }
 
-    /// Called on the client when the disc bounces or hits something.
-    public static void cue(MusicDiscEntity disc) {
+    /// Called on the client every tick a disc carrying a music disc is flying.
+    public static void tick(MusicDiscEntity disc) {
         Player player = PLAYERS.get(disc);
         if (player == null || !player.matches(disc)) {
             player = Player.open(disc);
             PLAYERS.put(disc, player);
         }
-        player.play(disc);
+        player.tick(disc);
     }
 
     /// Called when a disc is gone.
@@ -61,16 +64,17 @@ public final class DiscSongPlayer {
         if (PLAYERS.isEmpty()) SONGS.clear();
     }
 
-    /// One disc's place in its song.
+    /// One disc's place in its song: where the song's clock was at its last tick (negative before the first),
+    /// and the next chord to play.
     private static final class Player {
         private final ItemStack record;
-        private final List<Chord> song;
+        private final Song song;
+        private double last = -1.0;
         private int next;
 
-        private Player(ItemStack record, List<Chord> song) {
+        private Player(ItemStack record, Song song) {
             this.record = record;
             this.song = song;
-            this.next = 0;
         }
 
         static Player open(MusicDiscEntity disc) {
@@ -81,9 +85,9 @@ public final class DiscSongPlayer {
                     *///?} else {
                     JukeboxSong.fromStack(disc.level().registryAccess(), record);
                     //?}
-            List<Chord> chords = song.flatMap(Holder::unwrapKey)
+            Song chords = song.flatMap(Holder::unwrapKey)
                     .map(key -> load(songFile(key)))
-                    .filter(list -> !list.isEmpty())
+                    .filter(loaded -> !loaded.chords().isEmpty())
                     .orElse(FALLBACK);
             return new Player(record.copy(), chords);
         }
@@ -92,15 +96,39 @@ public final class DiscSongPlayer {
             return ItemStack.isSameItem(this.record, disc.getRecord());
         }
 
-        void play(MusicDiscEntity disc) {
-            Chord chord = this.song.get(this.next);
-            this.next = (this.next + 1) % this.song.size();
-            Vec3 pos = disc.position();
-            for (Note note : chord.notes()) {
-                Voice voice = Voice.of(note);
-                disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
-                        VOLUME * note.volume(), voice.pitch(), false);
+        /// Plays the chords the song's clock passed since the last tick.
+        void tick(MusicDiscEntity disc) {
+            List<Chord> chords = this.song.chords();
+            double now = this.song.position();
+            if (this.last < 0.0) {
+                // Join the song where it is, without replaying what came before
+                this.next = firstAtOrAfter(chords, now);
+            } else if (now < this.last) {
+                // The song looped: finish its end, then start over
+                this.playUntil(disc, chords, Double.MAX_VALUE);
+                this.next = 0;
             }
+            this.playUntil(disc, chords, now);
+            this.last = now;
+        }
+
+        private void playUntil(MusicDiscEntity disc, List<Chord> chords, double time) {
+            Vec3 pos = disc.position();
+            // A few chords a tick at most, so a hitch doesn't play a pile of notes at once
+            for (int played = 0; this.next < chords.size() && chords.get(this.next).time() <= time; this.next++) {
+                if (played++ >= 4) continue;
+                for (Note note : chords.get(this.next).notes()) {
+                    Voice voice = Voice.of(note);
+                    disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
+                            VOLUME * note.volume(), voice.pitch(), false);
+                }
+            }
+        }
+
+        private static int firstAtOrAfter(List<Chord> chords, double time) {
+            int i = 0;
+            while (i < chords.size() && chords.get(i).time() < time) i++;
+            return i;
         }
     }
 
@@ -113,21 +141,25 @@ public final class DiscSongPlayer {
         return ResourceLocation.fromNamespaceAndPath(song.getNamespace(), "arbalests_songs/" + song.getPath() + ".mid");
     }
 
-    private static List<Chord> load(ResourceLocation file) {
+    private static Song load(ResourceLocation file) {
         return SONGS.computeIfAbsent(file, id -> {
             Optional<Resource> resource = Minecraft.getInstance().getResourceManager().getResource(id);
-            if (resource.isEmpty()) return List.of();
+            if (resource.isEmpty()) return Song.EMPTY;
             try (InputStream in = resource.get().open()) {
-                return simplify(Midi.read(in.readAllBytes()));
+                Midi midi = Midi.read(in.readAllBytes());
+                List<Chord> chords = simplify(midi.notes, midi.secondsPerTick());
+                double length = Math.max(midi.lastTick * midi.secondsPerTick(),
+                        chords.isEmpty() ? 0.0 : chords.getLast().time() + 0.25);
+                return new Song(chords, length);
             } catch (IOException | RuntimeException e) {
                 Arbalests.LOGGER.warn("Couldn't read disc song {}: {}", id, e.toString());
-                return List.of();
+                return Song.EMPTY;
             }
         });
     }
 
     /// Groups the notes starting at the same time into chords, keeping a few voices of each.
-    static List<Chord> simplify(List<Note> notes) {
+    static List<Chord> simplify(List<Note> notes, double secondsPerTick) {
         notes.sort((a, b) -> Long.compare(a.tick(), b.tick()));
         List<Chord> chords = new ArrayList<>();
         int i = 0;
@@ -150,19 +182,37 @@ public final class DiscSongPlayer {
                 kept.add(n % 2 == 0 ? melodic.get(top++) : melodic.get(bottom--));
             }
             if (drum != null && kept.size() < MAX_VOICES) kept.add(drum);
-            if (!kept.isEmpty()) chords.add(new Chord(kept));
+            if (!kept.isEmpty()) chords.add(new Chord(tick * secondsPerTick, kept));
         }
         return chords;
     }
 
-    private static List<Chord> fallback() {
+    private static Song fallback() {
         int[] scale = {60, 62, 64, 67, 69, 72, 74, 76, 79, 76, 74, 72, 69, 67, 64, 62};
         List<Chord> chords = new ArrayList<>();
-        for (int key : scale) chords.add(new Chord(List.of(new Note(0, key, 100, 11, false))));
-        return chords;
+        for (int i = 0; i < scale.length; i++) chords.add(new Chord(i * 0.25, List.of(new Note(0, scale[i], 100, 73, false))));
+        return new Song(chords, scale.length * 0.25);
     }
 
-    record Chord(List<Note> notes) {
+    /// A song: its chords in order, how long it lasts (in seconds), and its clock: the real time it started at,
+    /// from a random point of the song.
+    record Song(List<Chord> chords, double length, long startMillis, double startAt) {
+        static final Song EMPTY = new Song(List.of(), 0.0);
+
+        Song(List<Chord> chords, double length) {
+            this(chords, length, System.currentTimeMillis(), Math.random() * length);
+        }
+
+        /// Where the song is now, in seconds.
+        double position() {
+            if (this.length <= 0.0) return 0.0;
+            double elapsed = (System.currentTimeMillis() - this.startMillis) / 1000.0;
+            return (this.startAt + elapsed) % this.length;
+        }
+    }
+
+    /// Notes starting together, and when, in seconds into the loop.
+    record Chord(double time, List<Note> notes) {
     }
 
     /// A note of the song: when it starts (in MIDI ticks), its key, how hard it's played, and its instrument.
@@ -236,24 +286,37 @@ public final class DiscSongPlayer {
             this.data = data;
         }
 
-        static List<Note> read(byte[] data) {
+        final List<Note> notes = new ArrayList<>();
+        /// Ticks per beat, microseconds per beat (the first tempo only), and the tick the longest track ends at.
+        private int division = 480;
+        private int tempo = 500000;
+        long lastTick;
+
+        double secondsPerTick() {
+            return this.tempo / 1_000_000.0 / this.division;
+        }
+
+        static Midi read(byte[] data) {
             Midi midi = new Midi(data);
             if (midi.u32() != 0x4D546864L) throw new IllegalArgumentException("not a MIDI file");
             int headerEnd = (int) midi.u32() + midi.pos;
             midi.u16(); // format
             int tracks = midi.u16();
+            int division = midi.u16();
+            if ((division & 0x8000) == 0 && division > 0) midi.division = division; // not SMPTE time
             midi.pos = headerEnd;
-            List<Note> notes = new ArrayList<>();
+            boolean tempoSet = false;
             for (int t = 0; t < tracks && midi.pos + 8 <= data.length; t++) {
                 long id = midi.u32();
                 int end = (int) Math.min(midi.u32() + midi.pos, data.length);
-                if (id == 0x4D54726BL) midi.track(end, notes);
+                if (id == 0x4D54726BL) tempoSet = midi.track(end, tempoSet);
                 midi.pos = end;
             }
-            return notes;
+            return midi;
         }
 
-        private void track(int end, List<Note> notes) {
+        private boolean track(int end, boolean tempoSet) {
+            List<Note> notes = this.notes;
             int[] programs = new int[16];
             long tick = 0;
             int status = 0;
@@ -261,10 +324,16 @@ public final class DiscSongPlayer {
                 tick += this.varLength();
                 int b = this.u8();
                 if (b == 0xFF || b == 0xF0 || b == 0xF7) { // meta event (with a type byte) or system exclusive
-                    if (b == 0xFF) this.u8();
+                    int type = b == 0xFF ? this.u8() : -1;
                     // Read the length first: `pos += varLength()` would add it to the position from before the length
                     int length = (int) this.varLength();
+                    if (type == 0x51 && length == 3 && !tempoSet) {
+                        this.tempo = (this.u8() << 16) | (this.u8() << 8) | this.u8();
+                        tempoSet = true;
+                        length = 0;
+                    }
                     this.pos += length;
+                    this.lastTick = Math.max(this.lastTick, tick);
                     continue;
                 }
                 int d1;
@@ -285,7 +354,9 @@ public final class DiscSongPlayer {
                     }
                     default -> this.u8(); // note off, aftertouch, controller, pitch bend: a second data byte
                 }
+                this.lastTick = Math.max(this.lastTick, tick);
             }
+            return tempoSet;
         }
 
         private int u8() {

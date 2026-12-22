@@ -1,4 +1,4 @@
-"""Cuts a disc's transcription (from transcribe_disc.py) down to its most recognisable phrase, to be looped.
+"""Cuts a disc's transcription (from transcribe_disc.py) down to its most recognisable phrase, to be looped (its rhythm kept).
 
 The phrase is the run of melody notes that comes back most often in the song (allowing a few wrong notes, since the
 transcription isn't exact), preferring longer phrases and ones that actually move around. Bass notes that start with
@@ -10,7 +10,7 @@ import sys
 import numpy as np
 import mido
 
-LENGTHS = [16, 12, 8]
+LENGTHS = [24, 16, 12]
 MIN_DISTINCT = 4
 TEMPO = 500000
 
@@ -64,17 +64,21 @@ def main(src, dst):
     phrase = melody[start:start + L]
     t0 = phrase[0][0]
     t_end = melody[start + L][0] if start + L < len(melody) else phrase[-1][0] + mid.ticks_per_beat
-    starts = {t for t, _, _ in phrase}
-    kept_bass = [b for b in bass if t0 <= b[0] < t_end and b[0] in starts]
-    kept_bass = kept_bass[::2]  # sparser
+    kept_bass = [b for b in bass if t0 <= b[0] < t_end]
+    # Sparser: at most one bass note a beat
+    sparse, last = [], None
+    for b in kept_bass:
+        if last is None or b[0] - last >= mid.ticks_per_beat:
+            sparse.append(b); last = b[0]
+    kept_bass = sparse
 
     out = mido.MidiFile(ticks_per_beat=mid.ticks_per_beat)
     meta = mido.MidiTrack(); out.tracks.append(meta)
     meta.append(mido.MetaMessage('set_tempo', tempo=TEMPO, time=0))
-    # Metallic and percussive, like a copper disc striking things: vibraphone (iron xylophone in game) for the
-    # melody, a tubular bell (chime) on the loop's first note as an accent, and a short plucked bass.
-    accent = [(t0, phrase[0][1] + 12, 90)]  # an octave up, so it rings over the melody note
-    for channel, program, name, events in [(0, 11, 'Melody', phrase), (2, 14, 'Accent', accent), (1, 32, 'Bass', kept_bass)]:
+    # Airy, like wind past the spinning disc: flute for the melody, a low tuba (didgeridoo in game) for the bass.
+    # The meta track's end marks where the loop wraps around.
+    meta.append(mido.MetaMessage('end_of_track', time=t_end - t0))
+    for channel, program, name, events in [(0, 73, 'Melody', phrase), (1, 58, 'Bass', kept_bass)]:
         tr = mido.MidiTrack(); out.tracks.append(tr)
         tr.append(mido.MetaMessage('track_name', name=name, time=0))
         tr.append(mido.Message('program_change', channel=channel, program=program, time=0))
