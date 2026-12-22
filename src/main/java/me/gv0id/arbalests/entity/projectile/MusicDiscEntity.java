@@ -1392,7 +1392,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     protected void onHitBlock(BlockHitResult blockHitResult) {
-        this.stopTracking();
+        // A curving disc bounces off and keeps curving onto its target (each bounce adding to its run); one heading
+        // off with no target ends its curve there, except a cosmic one, which takes a new way from its flicker's look.
+        // (Every block hit used to end the curve, which sent a cosmic disc home well before its run was over.)
+        if (this.isTracking()) {
+            if (this.trackTarget != null) this.trackClosest = Double.MAX_VALUE;
+            else if (!(this.isCosmic() && this.lookRetarget())) this.stopTracking();
+        }
 
 
         if (!interactedWithJukebox && this.level() instanceof ServerLevel
@@ -2020,8 +2026,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 return;
             }
             if (cosmic) {
-                // Nothing left to hit: its run is over
-                this.spend();
+                // Nothing in reach to go on to: it keeps flying the way it goes, still cosmic, until its run runs out
+                Vec3 way = this.getDeltaMovement();
+                this.trackHeading = way.lengthSqr() > 1.0E-6 ? way.normalize() : null;
+                if (this.trackHeading != null) {
+                    this.getEntityData().set(COSMIC, true);
+                    this.dealtDamage = Math.max(this.dealtDamage, 1);
+                } else {
+                    this.spend();
+                }
                 this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
                 return;
             }
