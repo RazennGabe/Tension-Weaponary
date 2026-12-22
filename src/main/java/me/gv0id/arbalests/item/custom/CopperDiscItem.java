@@ -222,7 +222,10 @@ public class CopperDiscItem extends Item {
                     }
                 }
                 else {
-                    tooltip.add((itemStack.getDisplayName().copy().withStyle(ChatFormatting.BLUE)));
+                    // The song's name (such as "C418 - cat"); a loaded item that isn't a disc shows its own name
+                    Component name = Compat.songName(itemStack, context).<Component>map(song -> song.copy())
+                            .orElseGet(() -> itemStack.getHoverName().copy());
+                    tooltip.add(name.copy().withStyle(ChatFormatting.BLUE));
                 }
             }
         }

@@ -122,6 +122,17 @@ public final class Compat {
         //?}
     }
 
+    /// The song a music disc plays, as its jukebox shows it (such as "C418 - cat"), if it has one.
+    public static java.util.Optional<Component> songName(ItemStack stack, Item.TooltipContext context) {
+        //? if >=26.1 {
+        /*return net.minecraft.world.item.JukeboxSong.fromStack(stack).map(song -> song.value().description());
+        *///?} else {
+        net.minecraft.core.HolderLookup.Provider registries = context.registries();
+        if (registries == null) return java.util.Optional.empty();
+        return net.minecraft.world.item.JukeboxSong.fromStack(registries, stack).map(song -> song.value().description());
+        //?}
+    }
+
     /// Vec3 network codec (vanilla only has one from 1.21.2 on).
     public static final net.minecraft.network.codec.StreamCodec<io.netty.buffer.ByteBuf, net.minecraft.world.phys.Vec3> VEC3_STREAM_CODEC =
             new net.minecraft.network.codec.StreamCodec<>() {

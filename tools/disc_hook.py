@@ -71,7 +71,10 @@ def main(src, dst):
     out = mido.MidiFile(ticks_per_beat=mid.ticks_per_beat)
     meta = mido.MidiTrack(); out.tracks.append(meta)
     meta.append(mido.MetaMessage('set_tempo', tempo=TEMPO, time=0))
-    for channel, program, name, events in [(0, 0, 'Melody', phrase), (1, 32, 'Bass', kept_bass)]:
+    # Metallic and percussive, like a copper disc striking things: vibraphone (iron xylophone in game) for the
+    # melody, a tubular bell (chime) on the loop's first note as an accent, and a short plucked bass.
+    accent = [(t0, phrase[0][1] + 12, 90)]  # an octave up, so it rings over the melody note
+    for channel, program, name, events in [(0, 11, 'Melody', phrase), (2, 14, 'Accent', accent), (1, 32, 'Bass', kept_bass)]:
         tr = mido.MidiTrack(); out.tracks.append(tr)
         tr.append(mido.MetaMessage('track_name', name=name, time=0))
         tr.append(mido.Message('program_change', channel=channel, program=program, time=0))

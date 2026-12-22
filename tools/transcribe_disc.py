@@ -76,7 +76,7 @@ def transcribe(path, out):
     mid = mido.MidiFile(ticks_per_beat=TPB)
     meta = mido.MidiTrack(); mid.tracks.append(meta)
     meta.append(mido.MetaMessage('set_tempo', tempo=TEMPO, time=0))
-    for track, (channel, program, name) in enumerate([(0, 0, 'Melody'), (1, 32, 'Bass')]):
+    for track, (channel, program, name) in enumerate([(0, 11, 'Melody'), (1, 32, 'Bass')]):
         tr = mido.MidiTrack(); mid.tracks.append(tr)
         tr.append(mido.MetaMessage('track_name', name=name, time=0))
         tr.append(mido.Message('program_change', channel=channel, program=program, time=0))

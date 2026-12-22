@@ -158,7 +158,7 @@ public final class DiscSongPlayer {
     private static List<Chord> fallback() {
         int[] scale = {60, 62, 64, 67, 69, 72, 74, 76, 79, 76, 74, 72, 69, 67, 64, 62};
         List<Chord> chords = new ArrayList<>();
-        for (int key : scale) chords.add(new Chord(List.of(new Note(0, key, 100, 0, false))));
+        for (int key : scale) chords.add(new Chord(List.of(new Note(0, key, 100, 11, false))));
         return chords;
     }
 
