@@ -369,6 +369,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.BOOMERANG = true;
         this.dealtDamage = 0;
         this.countDown = 0;
+        // Already on its way back: the cosmic boom now (otherwise it comes as it turns back)
+        if (this.returning() && this.theme == THEME_COSMIC && !this.level().isClientSide()) {
+            this.lockRing(ModParticles.DISC_STRIKE_RING, SPENT_RETURN_RING_SIZE);
+            this.setTheme(THEME_NONE);
+        }
     }
 
     public boolean isSpent() {
@@ -1077,7 +1082,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                         this.setDeltaMovement(toOwner.normalize().scale(this.getDeltaMovement().length()));
                         this.markMoved();
                     }
-                    this.lockRing(ModParticles.DISC_STRIKE_RING, RETURN_RING_SIZE);
+                    // (a spent cosmic disc turns back with a cosmic boom, its last cosmic effect: plain from then on,
+                    // water booms included)
+                    if (this.isSpent() && this.theme == THEME_COSMIC) {
+                        this.lockRing(ModParticles.DISC_STRIKE_RING, SPENT_RETURN_RING_SIZE);
+                        this.setTheme(THEME_NONE);
+                    } else {
+                        this.lockRing(ModParticles.DISC_STRIKE_RING, RETURN_RING_SIZE);
+                    }
                     // A disc with a record also plays its song's note (on the clients)
                     // Quietly, and always heard by the owner
                     this.ownerAlwaysHears(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
@@ -1890,6 +1902,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double LOCK_RING_BEHIND = 0.2;
     /// Size of the turning-back ring, and of the rings for redirecting toward a target, against their full size.
     private static final float RETURN_RING_SIZE = 0.8F;
+    /// The cosmic boom a spent cosmic disc turns back with.
+    private static final float SPENT_RETURN_RING_SIZE = 1.6F;
     private static final float REDIRECT_RING_SIZE = 0.65F;
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
