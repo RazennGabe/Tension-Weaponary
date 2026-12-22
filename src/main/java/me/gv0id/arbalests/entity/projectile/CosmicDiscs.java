@@ -70,6 +70,13 @@ public final class CosmicDiscs {
         return cosmic;
     }
 
+    /// Where a Cosmic Compass points: the spot its tracker holds, for a recovery compass that has one.
+    public static @Nullable net.minecraft.core.GlobalPos cosmicCompassTarget(ItemStack stack) {
+        if (!stack.is(net.minecraft.world.item.Items.RECOVERY_COMPASS)) return null;
+        net.minecraft.world.item.component.LodestoneTracker tracker = stack.get(DataComponents.LODESTONE_TRACKER);
+        return tracker == null ? null : tracker.target().orElse(null);
+    }
+
     /// Whether the player carries a Cosmic Disc of their own.
     public static boolean carriesOwn(Player player) {
         net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
@@ -93,7 +100,8 @@ public final class CosmicDiscs {
     /// spins anywhere else.
     public static void bindCompass(Player player, int slot, net.minecraft.core.BlockPos at) {
         net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
-        ItemStack compass = new ItemStack(net.minecraft.world.item.Items.COMPASS);
+        // (still a recovery compass: the client points it at the tracker's spot, see RecoveryCompassMixin)
+        ItemStack compass = new ItemStack(net.minecraft.world.item.Items.RECOVERY_COMPASS);
         compass.set(DataComponents.LODESTONE_TRACKER, new net.minecraft.world.item.component.LodestoneTracker(
                 java.util.Optional.of(net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.END, at)), false));
         compass.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_compass"));
