@@ -373,7 +373,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
             this.deflectSound();
-            if (deflector instanceof Projectile) this.clashRing();
+            // Knocked by another disc: the coloured redirect ring; by any other projectile: the coloured strike
+            if (deflector instanceof MusicDiscEntity) this.shockwave(ModParticles.DISC_TARGET_BOOM);
+            else if (deflector instanceof Projectile) this.clashRing();
             if (deflector instanceof Player) {
                 this.shockwave(ModParticles.DISC_BOOM);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
