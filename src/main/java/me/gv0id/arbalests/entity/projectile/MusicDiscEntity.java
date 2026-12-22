@@ -250,7 +250,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.launchBoom && !this.level().isClientSide() && this.getDeltaMovement().lengthSqr() > 1.0E-6) {
             this.launchBoom = false;
             Vec3 d = this.getDeltaMovement();
-            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(d.normalize().scale(LAUNCH_BOOM_AHEAD)), 0.0F);
+            // Where the disc will be a tick after leaving the crossbow
+            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(d), 0.0F);
         }
         if (this.getStack() == null || this.getStack().getItem() == Items.AIR) {
             this.discard();
@@ -992,8 +993,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double STRIKE_EFFECT_AHEAD = 0.4;
     /// How far behind the disc the ring for setting off toward a target appears.
     private static final double LOCK_RING_BEHIND = 0.2;
-    /// How far ahead of the crossbow the launch sonic boom appears.
-    private static final double LAUNCH_BOOM_AHEAD = 0.3;
     /// Size of the turning-back ring, and of the rings for redirecting toward a target, against their full size.
     private static final float RETURN_RING_SIZE = 0.8F;
     private static final float REDIRECT_RING_SIZE = 0.65F;
