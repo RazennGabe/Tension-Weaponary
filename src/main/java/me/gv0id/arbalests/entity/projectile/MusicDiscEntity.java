@@ -773,6 +773,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
         // White for impacts (struck by a player, hitting a block), otherwise the colour of the disc it carries
+        // Nudged a random hair along its facing, so two rings in the same place never sit at exactly the same depth
+        at = at.add(d.scale(DEPTH_JITTER_MIN + this.random.nextDouble() * (DEPTH_JITTER_MAX - DEPTH_JITTER_MIN)));
         int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_STRIKE_RING || type == ModParticles.DISC_LOCK_RING || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
                         ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
@@ -1017,6 +1019,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double PROJECTILE_DEFLECT_SPEED = 1.3;
     /// How far each disc's clash ring sits from the middle, toward its own disc.
     private static final double CLASH_RING_GAP = 0.0001;
+    /// Range of the random nudge (blocks) along a ring's facing, against z-fighting.
+    private static final double DEPTH_JITTER_MIN = 1.0E-7;
+    private static final double DEPTH_JITTER_MAX = 1.0E-4;
     /// Ticks two discs that bounced off each other ignore each other for.
     private static final int CLASH_IGNORE_TICKS = 3;
     private static final double WALL_REFERENCE_SPEED = 1.0;
