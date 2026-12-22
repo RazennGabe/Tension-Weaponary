@@ -141,6 +141,13 @@ public class RibbonTrailParticle extends ArbParticle {
         List<Point> curve = smooth(path);
         Vec3 cameraPos = ClientCompat.position(camera);
         int count = curve.size();
+        // Distance of each point from the head, along the trail: the trail narrows and fades by it, so its end always
+        // closes into a point (a triangle) whatever the speed, and the texture runs along it evenly
+        double[] fromHead = new double[count];
+        for (int i = count - 2; i >= 0; i--) {
+            fromHead[i] = fromHead[i + 1] + curve.get(i).pos.distanceTo(curve.get(i + 1).pos);
+        }
+        double total = Math.max(fromHead[0], 1.0E-6);
         // Rows across the trail, from one edge to the other: one flat strip, or for flat trails two shallow arcs, one
         // on each side of the entity's plane, meeting at the edges (a lens-shaped cross-section)
         int across = this.flat ? ARC_ROWS : 2;
@@ -153,7 +160,7 @@ public class RibbonTrailParticle extends ArbParticle {
             Point point = curve.get(i);
             Vec3 side;
             Vec3 normal = null;
-            float life = Mth.clamp((now - point.time) / this.length, 0.0F, 1.0F);
+            float life = (float) (fromHead[i] / total);
             double half = point.width * Mth.lerp(life, 1.0F, this.endWidth) * 0.5;
             if (point.side != null) {
                 // Lies in the entity's plane, curved slightly out of it so it still shows edge-on
