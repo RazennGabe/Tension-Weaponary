@@ -45,16 +45,6 @@
       "arbalests:copper_disc/deflect_glass_light_3"
     ]
   },
-  "entity.copper_disc.return": {
-    "subtitle": "subtitles.arbalests.entity.copper_disc.return",
-    "sounds": [
-      "arbalests:copper_disc/return_glass_medium_0",
-      "arbalests:copper_disc/return_glass_medium_1",
-      "arbalests:copper_disc/return_glass_medium_2",
-      "arbalests:copper_disc/return_glass_medium_3",
-      "arbalests:copper_disc/return_glass_medium_4"
-    ]
-  },
   "entity.copper_disc.strike": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.strike",
     "sounds": [

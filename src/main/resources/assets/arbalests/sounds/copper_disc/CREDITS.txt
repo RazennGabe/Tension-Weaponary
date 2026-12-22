@@ -3,7 +3,6 @@ All CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain
 Kenney "Impact Sounds" (kenney.nl), see LICENSE-Kenney-Impact-Sounds-CC0.txt:
   throw_tin_medium_0..4.ogg     <- impact_tin_medium_000..004     (throwing)
   hit_plate_heavy_0..4.ogg      <- impact_plate_heavy_000..004    (hitting a mob)
-  return_glass_medium_0..4.ogg  <- impact_glass_medium_000..004   (turning back)
   water_generic_light_0..4.ogg  <- impact_generic_light_000..004  (skipping off water)
   strike_mining_0..4.ogg        <- impact_mining_000..004         (turning back, deflected by a player)
   surface_glass_heavy_0..4.ogg  <- impact_glass_heavy_000..004    (bouncing off or landing on a block)

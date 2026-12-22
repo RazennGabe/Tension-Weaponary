@@ -249,8 +249,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
-                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_RETURN, 1.0F, 1.0F + this.random.nextFloat() * 0.2F);
-                    // Quietly, under the glass, and always heard by the owner
+                    // Quietly, and always heard by the owner
                     this.ownerAlwaysHears(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
