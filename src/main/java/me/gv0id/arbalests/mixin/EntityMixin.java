@@ -17,6 +17,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(Entity.class)
 public abstract class EntityMixin implements EntityInterface {
 
+    /// A Cosmic Disc whose chunk unloads mid-flight goes home through a portal instead of being stuck there.
+    @Inject(method = "setRemoved", at = @At("HEAD"))
+    private void arbalests$cosmicDiscUnloaded(Entity.RemovalReason reason, CallbackInfo ci) {
+        if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK && (Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc) {
+            disc.unloadedAway();
+        }
+    }
+
     @Unique
     boolean tagged;
 

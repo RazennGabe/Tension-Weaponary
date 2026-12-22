@@ -38,6 +38,8 @@ public final class CosmicDiscs {
     private static final Map<UUID, UUID> CLAIMED = new HashMap<>();
     /// New Cosmic Discs bound for a spot in the End nobody has been to yet: placed (with their island) once someone
     /// gets there and it has generated, so making one never generates the End on the spot.
+    /// Cosmic Discs (entity ids) that went home when their chunk unloaded: the copy saved there is dropped on load.
+    private static final java.util.Set<UUID> GONE = new java.util.HashSet<>();
     private static final List<Pending> PENDING = java.util.Collections.synchronizedList(new ArrayList<>());
 
     private record Pending(net.minecraft.core.BlockPos pos, ItemStack stack) {
@@ -75,6 +77,19 @@ public final class CosmicDiscs {
         if (!stack.is(net.minecraft.world.item.Items.RECOVERY_COMPASS)) return null;
         net.minecraft.world.item.component.LodestoneTracker tracker = stack.get(DataComponents.LODESTONE_TRACKER);
         return tracker == null ? null : tracker.target().orElse(null);
+    }
+
+    public static void markGone(MinecraftServer server, UUID entity) {
+        load(server);
+        if (GONE.add(entity)) save(server);
+    }
+
+    /// Whether this disc entity went home when unloaded (forgotten once asked: it is about to vanish).
+    public static boolean wasGone(MinecraftServer server, UUID entity) {
+        load(server);
+        if (GONE.isEmpty() || !GONE.remove(entity)) return false;
+        save(server);
+        return true;
     }
 
     /// Whether the player carries a Cosmic Disc of their own.
@@ -333,6 +348,7 @@ public final class CosmicDiscs {
         WAITING.clear();
         CLAIMED.clear();
         PENDING.clear();
+        GONE.clear();
         Path file = file(server);
         if (!Files.isRegularFile(file)) return;
         try {
@@ -343,7 +359,7 @@ public final class CosmicDiscs {
             *///?} else {
             for (String key : tag.getAllKeys()) {
             //?}
-                if (key.equals("claimed") || key.equals("pending")) continue;
+                if (key.equals("claimed") || key.equals("pending") || key.equals("gone")) continue;
                 Tag list = tag.get(key);
                 if (list == null) continue;
                 STACKS.parse(ops, list).result().ifPresent(stacks -> WAITING.put(UUID.fromString(key), new ArrayList<>(stacks)));
@@ -356,6 +372,11 @@ public final class CosmicDiscs {
                 *///?} else {
                 for (String key : claimed.getAllKeys()) CLAIMED.put(UUID.fromString(key), UUID.fromString(claimed.getString(key)));
                 //?}
+            }
+            if (tag.get("gone") instanceof net.minecraft.nbt.ListTag gone) {
+                for (Tag entry : gone) {
+                    if (entry instanceof net.minecraft.nbt.IntArrayTag ints && ints.size() == 4) GONE.add(net.minecraft.core.UUIDUtil.uuidFromIntArray(ints.getAsIntArray()));
+                }
             }
             if (tag.get("pending") instanceof net.minecraft.nbt.ListTag pending) {
                 for (Tag entry : pending) {
@@ -389,6 +410,9 @@ public final class CosmicDiscs {
             pending.add(entry);
         }
         tag.put("pending", pending);
+        net.minecraft.nbt.ListTag gone = new net.minecraft.nbt.ListTag();
+        for (UUID id : GONE) gone.add(new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(id)));
+        tag.put("gone", gone);
         try {
             NbtIo.writeCompressed(tag, file(server));
         } catch (Exception e) {

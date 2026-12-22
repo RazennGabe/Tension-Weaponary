@@ -620,8 +620,29 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private int cosmicFlightTicks;
     private static final int COSMIC_FLIGHT_LIMIT = 300;
 
+    /// Its chunk unloaded under it while it flew (out of everyone's reach): it goes home through a portal, and the copy
+    /// saved with the chunk vanishes when loaded again.
+    public void unloadedAway() {
+        if (!(this.level() instanceof ServerLevel level) || !this.isCosmicDisc() || this.isInert() || this.grounded
+                || this.inGroundTime > 0) return;
+        // (not as the server stops: it is saved with its chunk and flies on next time)
+        if (!level.getServer().isRunning()) return;
+        ItemStack stack = this.getStack().copy();
+        Vec3 at = this.position();
+        java.util.UUID id = this.getUUID();
+        // Once the unload is through: only then is the saved copy marked to vanish, so it is never lost both ways
+        level.getServer().execute(() -> {
+            CosmicDiscs.markGone(level.getServer(), id);
+            CosmicDiscs.portalAway(level, at, stack);
+        });
+    }
+
     private boolean tickCosmicDisc() {
         ServerLevel level = (ServerLevel) this.level();
+        if (CosmicDiscs.wasGone(level.getServer(), this.getUUID())) {
+            this.discard();
+            return true;
+        }
         Compat.loadChunksAround(level, this);
         if (this.getY() < level.getMinY() - 8.0) {
             // Into the void: a new one is lost there; any other is sent through to its owner until they are safe
@@ -1465,6 +1486,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             countDown = 0;
         }
         super.tick();
+        // (and where it got to this tick, before the next: a chunk it just flew into ticks it too)
+        if (!this.level().isClientSide() && this.isCosmicDisc() && !this.isRemoved()) Compat.loadChunksAround((ServerLevel) this.level(), this);
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }

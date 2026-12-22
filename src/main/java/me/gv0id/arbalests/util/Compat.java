@@ -47,14 +47,16 @@ public final class Compat {
     *///?}
 
     /// Keeps the chunks round an entity loaded (and ticking) for a moment, the way a thrown ender pearl does.
+    /// Keeps the chunks round the entity loaded, its own and the ones next to it ticking entities (so it keeps flying
+    /// into them out of everyone's view).
     public static void loadChunksAround(ServerLevel level, Entity entity) {
         net.minecraft.world.level.ChunkPos chunk = entity.chunkPosition();
         //? if >=1.21.5 {
-        /*level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.ENDER_PEARL, chunk, 2);
+        /*level.getChunkSource().addTicketWithRadius(net.minecraft.server.level.TicketType.ENDER_PEARL, chunk, 3);
         *///?} else if >=1.21.2 {
-        level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.ENDER_PEARL, chunk, 2, chunk);
+        level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.ENDER_PEARL, chunk, 3, chunk);
         //?} else {
-        /*level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, chunk, 2, entity.blockPosition());
+        /*level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, chunk, 3, entity.blockPosition());
         *///?}
     }
 
