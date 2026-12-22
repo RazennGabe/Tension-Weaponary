@@ -19,6 +19,7 @@ public final class ModEntityRenderers {
         // Thrown discs play their music disc's song as they bounce and hit (client side)
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_TICK = me.gv0id.arbalests.client.sound.DiscSongPlayer::tick;
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_HIT = me.gv0id.arbalests.client.sound.DiscSongPlayer::hit;
+        me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_RETURN = me.gv0id.arbalests.client.sound.DiscSongPlayer::turnBack;
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_FORGET = me.gv0id.arbalests.client.sound.DiscSongPlayer::forget;
         registrar.register(ModEntityType.WIND_GALE, WindGaleEntityRenderer::new);
         registrar.register(ModEntityType.MUSIC_DISC, MusicDiscEntityRenderer::new);

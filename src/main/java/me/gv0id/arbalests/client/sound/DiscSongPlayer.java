@@ -26,8 +26,9 @@ import java.util.WeakHashMap;
 /// Plays a simple version of the song of the music disc a thrown disc carries, in time, for as long as the disc flies:
 /// softly, on airy note block instruments (flute, didgeridoo), looping at its end.
 ///
-/// Each song has one clock shared by every disc playing it, started at a random point when the first disc picks it
-/// up: discs carrying the same song play the same notes together, and a disc thrown later joins wherever the song is.
+/// Each song has one place shared by every disc playing it, moving one game tick for each tick a disc plays it: discs
+/// carrying the same song play the same notes together, a disc thrown later picks up where the song was, and bounces
+/// and hits strike the note the song is on.
 ///
 /// The song is read from a MIDI file named after the disc's jukebox song, from any resource pack:
 /// `assets/<song namespace>/arbalests_songs/<song path>.mid` (for `minecraft:cat`, `assets/minecraft/arbalests_songs/cat.mid`).
@@ -39,6 +40,8 @@ public final class DiscSongPlayer {
     private static final float VOLUME = 0.45F;
     /// The note a hit strikes.
     private static final float HIT_VOLUME = 0.9F;
+    /// The note played when the disc turns back.
+    private static final float RETURN_VOLUME = 1.0F;
 
     private static final Map<MusicDiscEntity, Player> PLAYERS = new WeakHashMap<>();
     /// Songs read so far, by file; an empty list stands for a missing or broken file.
@@ -60,21 +63,48 @@ public final class DiscSongPlayer {
     }
 
     /// Called on the client when the disc bounces or hits something: plays the note its song is on at this tick,
-    /// on iron xylophone, so discs carrying the same song that hit on the same tick play the same note.
+    /// on iron xylophone, with a note particle per note coloured by its pitch, so discs carrying the same song that
+    /// hit on the same tick play the same note.
+    /// When no note starts on this tick, a plain hit sound plays instead: the song isn't forced.
     public static void hit(MusicDiscEntity disc) {
+        if (!player(disc).strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME)) {
+            playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F);
+        }
+    }
+
+    /// Called on the client when the disc turns back: the song's current note, on chime and bell.
+    public static void turnBack(MusicDiscEntity disc) {
+        Player player = player(disc);
+        if (player.strike(disc, NoteBlockInstrument.CHIME, RETURN_VOLUME)) {
+            player.strike(disc, NoteBlockInstrument.BELL, RETURN_VOLUME * 0.6F);
+        } else {
+            playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 1.0F);
+        }
+    }
+
+    private static void playPlain(MusicDiscEntity disc, SoundEvent sound, float volume, float pitch) {
+        Vec3 pos = disc.position();
+        disc.level().playLocalSound(pos.x, pos.y, pos.z, sound, SoundSource.NEUTRAL, volume,
+                pitch + (float) (Math.random() * 0.2), false);
+    }
+
+    private static Player player(MusicDiscEntity disc) {
         Player player = PLAYERS.get(disc);
         if (player == null || !player.matches(disc)) {
             player = Player.open(disc);
             PLAYERS.put(disc, player);
         }
-        player.hit(disc);
+        return player;
     }
 
     /// Called when a disc is gone.
     public static void forget(MusicDiscEntity disc) {
         PLAYERS.remove(disc);
-        // Cheap to read again, and this way a changed resource pack is picked up by the next throw
-        if (PLAYERS.isEmpty()) SONGS.clear();
+        if (PLAYERS.isEmpty()) {
+            // Cheap to read again, and this way a changed resource pack is picked up by the next throw; where each
+            // song was stays in Progress for a while
+            SONGS.clear();
+        }
     }
 
     /// One disc's place in its song: where the song's clock was at its last tick (negative before the first),
@@ -125,13 +155,25 @@ public final class DiscSongPlayer {
             this.last = now;
         }
 
-        /// The note the song is on at this tick (the last one started), struck on metal.
-        void hit(MusicDiscEntity disc) {
+        /// The note that starts on this tick of the song, on the given instrument, with note particles. False, and
+        /// nothing played, when none starts on it.
+        boolean strike(MusicDiscEntity disc, NoteBlockInstrument instrument, float volume) {
             List<Chord> chords = this.song.chords();
             double now = this.song.position(disc.level().getGameTime());
             int at = firstAtOrAfter(chords, now + 1e-9) - 1;
-            Chord chord = chords.get(at < 0 ? chords.size() - 1 : at);
-            play(disc, chord, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME);
+            if (at < 0 || now - chords.get(at).time() >= 0.05) return false;
+            Chord chord = chords.get(at);
+            play(disc, chord, instrument, volume);
+            Vec3 pos = disc.position();
+            for (Note note : chord.notes()) {
+                if (note.drum()) continue;
+                // A note block's particle colour goes with its note: 0 to 24 semitones up from its lowest
+                float pitch = Voice.of(note, instrument).pitch();
+                int semitone = Math.max(0, Math.min(24, Math.round(12.0F * (float) (Math.log(pitch) / Math.log(2.0))) + 12));
+                disc.level().addParticle(net.minecraft.core.particles.ParticleTypes.NOTE,
+                        pos.x, pos.y + 0.35, pos.z, semitone / 24.0, 0.0, 0.0);
+            }
+            return true;
         }
 
         private void playUntil(MusicDiscEntity disc, List<Chord> chords, double time) {
@@ -176,7 +218,7 @@ public final class DiscSongPlayer {
                 List<Chord> chords = simplify(midi.notes, midi.secondsPerTick());
                 double length = Math.max(midi.lastTick * midi.secondsPerTick(),
                         chords.isEmpty() ? 0.0 : chords.get(chords.size() - 1).time() + 0.25);
-                return new Song(chords, length);
+                return new Song(id, chords, length);
             } catch (IOException | RuntimeException e) {
                 Arbalests.LOGGER.warn("Couldn't read disc song {}: {}", id, e.toString());
                 return Song.EMPTY;
@@ -217,22 +259,26 @@ public final class DiscSongPlayer {
         int[] scale = {60, 62, 64, 67, 69, 72, 74, 76, 79, 76, 74, 72, 69, 67, 64, 62};
         List<Chord> chords = new ArrayList<>();
         for (int i = 0; i < scale.length; i++) chords.add(new Chord(i * 0.25, List.of(new Note(0, scale[i], 100, 73, false))));
-        return new Song(chords, scale.length * 0.25);
+        return new Song(null, chords, scale.length * 0.25);
     }
 
-    /// A song: its chords in order, how long it lasts (in seconds), and its clock, which counts game ticks: the tick
-    /// the first disc played it on, and the random point of the song it started from.
+    /// A song: its chords in order, how long it lasts (in seconds), and where it is. It moves on one game tick
+    /// (1/20 s) for each game tick a disc plays it, so it waits while no disc carries it, and every disc playing it on
+    /// the same tick is at the same place. It starts at a random place, or where it was if a disc played it in the last 20 seconds.
     static final class Song {
-        static final Song EMPTY = new Song(List.of(), 0.0);
+        static final Song EMPTY = new Song(null, List.of(), 0.0);
+        private final ResourceLocation id;
         private final List<Chord> chords;
         private final double length;
-        private final double startAt;
-        private long startTick = Long.MIN_VALUE;
+        private double position;
+        private long lastTick = Long.MIN_VALUE;
 
-        Song(List<Chord> chords, double length) {
+        Song(ResourceLocation id, List<Chord> chords, double length) {
+            this.id = id;
             this.chords = chords;
             this.length = length;
-            this.startAt = Math.random() * length;
+            Double kept = id == null ? null : Progress.get(id);
+            this.position = kept != null && kept < length ? kept : Math.random() * length;
         }
 
         List<Chord> chords() {
@@ -242,8 +288,29 @@ public final class DiscSongPlayer {
         /// Where the song is at the given game tick, in seconds.
         double position(long gameTime) {
             if (this.length <= 0.0) return 0.0;
-            if (this.startTick == Long.MIN_VALUE || gameTime < this.startTick) this.startTick = gameTime;
-            return (this.startAt + (gameTime - this.startTick) * 0.05) % this.length;
+            if (gameTime != this.lastTick) {
+                if (this.lastTick != Long.MIN_VALUE) this.position = (this.position + 0.05) % this.length;
+                this.lastTick = gameTime;
+                if (this.id != null) Progress.put(this.id, this.position);
+            }
+            return this.position;
+        }
+    }
+
+    /// Where each song was when a disc last played it, kept for a while: a disc thrown within KEEP_MILLIS picks the
+    /// song up there, a later one from a new random place.
+    static final class Progress {
+        private static final long KEEP_MILLIS = 20_000L;
+        private static final Map<ResourceLocation, double[]> POSITIONS = new HashMap<>();
+
+        static Double get(ResourceLocation id) {
+            double[] kept = POSITIONS.get(id);
+            if (kept == null || System.currentTimeMillis() - (long) kept[1] > KEEP_MILLIS) return null;
+            return kept[0];
+        }
+
+        static void put(ResourceLocation id, double position) {
+            POSITIONS.put(id, new double[]{position, System.currentTimeMillis()});
         }
     }
 

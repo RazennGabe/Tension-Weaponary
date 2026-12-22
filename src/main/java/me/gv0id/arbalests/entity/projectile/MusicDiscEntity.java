@@ -84,6 +84,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public static java.util.function.Consumer<MusicDiscEntity> SONG_FORGET = disc -> {};
     /// Client side: strikes the note the carried disc's song is on, for a bounce or hit.
     public static java.util.function.Consumer<MusicDiscEntity> SONG_HIT = disc -> {};
+    /// Client side: the note played when the disc turns back.
+    public static java.util.function.Consumer<MusicDiscEntity> SONG_RETURN = disc -> {};
+    /// Counts the times the disc turned back, for the same reason.
+    private static final EntityDataAccessor<Integer> RETURN_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    private int heardReturns = -1;
     /// Counts bounces and hits, so clients hear each one (only those after the disc reached them).
     private static final EntityDataAccessor<Integer> SONG_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
     private int heardCues = -1;
@@ -155,6 +160,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickSpin();
             if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
+            if (this.heardReturns < 0) this.heardReturns = this.getEntityData().get(RETURN_CUES);
             if (!this.getRecord().isEmpty()) SONG_TICK.accept(this);
         }
         if (this.inGroundTime < 1){
@@ -215,8 +221,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 double d = 0.05 * (double)returnSpeed;
                 if (this.distanceTo(owner) <= 2) this.setDeltaMovement(this.getDeltaMovement().scale(0.05));
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
-                if (this.returnTimer == 0) {
-                    this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
+                if (this.returnTimer == 0 && !this.level().isClientSide()) {
+                    // A disc with a record plays its song's note (on the clients); one without, the trident's
+                    if (this.getRecord().isEmpty()) this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
+                    else this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
                 this.returnTimer++;
@@ -440,11 +448,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
-    /// The sound of a bounce or hit: a sharp metal clang over the given sound.
+    /// The sound of a bounce or hit: a sharp metal clang, and with a record, the note its song is on (played on the
+    /// clients); without one, the given sound.
     private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
-        this.playSound(sound, volume * 0.6F, pitch);
         if (!this.getRecord().isEmpty()) this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
+        else this.playSound(sound, volume * 0.6F, pitch);
         this.playSound(SoundEvents.ANVIL_LAND, 0.25F * volume, 1.7F + this.random.nextFloat() * 0.3F);
     }
 
@@ -834,6 +843,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(SONG_CUES, 0);
+        builder.define(RETURN_CUES, 0);
         builder.define(ITEM_STACK, getDefaultPickupItem());
         builder.define(ROTATION, 0F);
     }
@@ -857,6 +867,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             int cues = this.getEntityData().get(SONG_CUES);
             if (this.heardCues >= 0 && cues > this.heardCues) SONG_HIT.accept(this);
             this.heardCues = cues;
+        }
+        if (data.equals(RETURN_CUES) && this.level().isClientSide()) {
+            int returns = this.getEntityData().get(RETURN_CUES);
+            if (this.heardReturns >= 0 && returns > this.heardReturns) SONG_RETURN.accept(this);
+            this.heardReturns = returns;
         }
     }
 
