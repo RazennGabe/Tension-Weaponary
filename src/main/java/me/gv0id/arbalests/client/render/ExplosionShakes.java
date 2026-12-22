@@ -16,6 +16,17 @@ public final class ExplosionShakes {
     private ExplosionShakes() {
     }
 
+    /// A cosmic explosion is seen (and felt) from anywhere it is on screen: full strength up close, still a third
+    /// of it however far; up close it shakes even unseen. scale: smaller for a portal's.
+    public static void cosmic(double x, double y, double z, float scale) {
+        float[] shake = SHAKES[COSMIC];
+        double distance = CameraShake.eye().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
+        boolean near = distance < 24.0;
+        if (!near && !CameraShake.inView(x, y, z)) return;
+        float strength = (float) (shake[0] * Math.max(1.0 / 3.0, 1.0 - distance / shake[1]));
+        CameraShake.offer(strength * scale, shake[2]);
+    }
+
     public static void at(double x, double y, double z, int kind) {
         float[] shake = SHAKES[kind];
         CameraShake.explosion(x, y, z, shake[0], shake[1], shake[2]);

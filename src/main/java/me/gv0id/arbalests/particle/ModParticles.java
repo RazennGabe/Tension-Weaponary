@@ -76,6 +76,10 @@ public class ModParticles{
     public static final ModParticleType COSMIC_SPARK = register("cosmic_spark", true);
     public static final ModParticleType SMALL_COSMIC_BOOM = register("small_cosmic_boom", true);
     public static final ModParticleType COSMIC_BOOM_EMITTER = register("cosmic_boom_emitter", true);
+    /// A cosmic explosion seen from further than the explosion itself reaches (any distance, no chunk needed).
+    public static final ModParticleType COSMIC_FAR_BOOM = register("cosmic_far_boom", true);
+    /// The harmless small cosmic explosion of a cosmic portal (the Cosmic Disc going through, an explosion's echo).
+    public static final ModParticleType COSMIC_PORTAL_BOOM = register("cosmic_portal_boom", true);
 
     // Trails
     public static final ParticleType<RibbonTrailEffect> TRAIL = register("trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);

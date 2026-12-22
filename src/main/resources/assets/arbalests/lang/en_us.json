@@ -30,5 +30,6 @@
   "subtitles.arbalests.entity.copper_disc.strike": "Copper Disc struck",
   "subtitles.arbalests.entity.copper_disc.shatter": "Copper Disc halo shatters",
   "subtitles.arbalests.entity.copper_disc.flick": "Copper Disc flicked",
-  "subtitles.arbalests.entity.copper_disc.cosmic_boom": "Cosmic boom"
+  "subtitles.arbalests.entity.copper_disc.cosmic_boom": "Cosmic boom",
+  "subtitles.arbalests.entity.cosmic_portal.glitch": "Cosmic portal glitches"
 }

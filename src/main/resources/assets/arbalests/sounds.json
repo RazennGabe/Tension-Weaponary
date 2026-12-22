@@ -255,5 +255,35 @@
       "arbalests:copper_disc/end_flash7",
       "arbalests:copper_disc/end_flash8"
     ]
+  },
+  "entity.cosmic_portal.glitch": {
+    "subtitle": "subtitles.arbalests.entity.cosmic_portal.glitch",
+    "sounds": [
+      {
+        "name": "minecraft:mob/endermen/portal",
+        "pitch": 0.5
+      },
+      {
+        "name": "minecraft:mob/endermen/portal2",
+        "pitch": 1.6
+      },
+      {
+        "name": "minecraft:mob/endermen/portal",
+        "pitch": 1.9,
+        "volume": 0.8
+      },
+      {
+        "name": "minecraft:block/end_portal/eyeplace1",
+        "pitch": 0.6
+      },
+      {
+        "name": "minecraft:block/end_portal/eyeplace2",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:mob/endermen/portal2",
+        "pitch": 0.7
+      }
+    ]
   }
 }

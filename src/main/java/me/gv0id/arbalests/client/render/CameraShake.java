@@ -19,16 +19,34 @@ public final class CameraShake {
     /// A shake from an explosion at x, y, z: strongest (degrees) on top of it, fading to nothing at range blocks. It
     /// only replaces a shake going on now if it is stronger than what is left of that one.
     public static void explosion(double x, double y, double z, float degrees, double range, float seconds) {
+        double distance = eye().distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
+        if (distance >= range) return;
+        offer((float) (degrees * (1.0 - distance / range)), seconds);
+    }
+
+    /// Starts a shake unless the one going on now is still stronger.
+    public static void offer(float degrees, float seconds) {
+        if (degrees > remaining()) start(degrees, seconds);
+    }
+
+    public static net.minecraft.world.phys.Vec3 eye() {
         net.minecraft.client.Camera camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
         //? if >=1.21.11 {
-        /*net.minecraft.world.phys.Vec3 eye = camera.position();
+        /*return camera.position();
         *///?} else {
-        net.minecraft.world.phys.Vec3 eye = camera.getPosition();
+        return camera.getPosition();
         //?}
-        double distance = eye.distanceTo(new net.minecraft.world.phys.Vec3(x, y, z));
-        if (distance >= range) return;
-        float wanted = (float) (degrees * (1.0 - distance / range));
-        if (wanted > remaining()) start(wanted, seconds);
+    }
+
+    /// Whether x, y, z is on screen (roughly: within the field of view of where the camera looks).
+    public static boolean inView(double x, double y, double z) {
+        net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(x, y, z).subtract(eye());
+        if (to.lengthSqr() < 1.0E-6) return true;
+        net.minecraft.world.entity.Entity viewer = net.minecraft.client.Minecraft.getInstance().getCameraEntity();
+        if (viewer == null) return false;
+        net.minecraft.world.phys.Vec3 look = viewer.getViewVector(1.0F);
+        double fov = Math.toRadians(net.minecraft.client.Minecraft.getInstance().options.fov().get());
+        return to.normalize().dot(look) >= Math.cos(fov * 0.6);
     }
 
     /// What is left of the shake going on now (degrees).

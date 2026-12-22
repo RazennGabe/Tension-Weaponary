@@ -28,6 +28,8 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_FLICK_CHIME = register("entity.copper_disc.flick_chime");
     /// A cosmic disc's boom: the End's sky flash, carried by the mod so it plays before 1.21.9 too.
     public static final SoundEvent COPPER_DISC_COSMIC_BOOM = register("entity.copper_disc.cosmic_boom");
+    /// The glitch of something going through a cosmic portal.
+    public static final SoundEvent COSMIC_PORTAL_GLITCH = register("entity.cosmic_portal.glitch");
 
     private ModSounds() {
     }

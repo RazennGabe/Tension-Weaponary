@@ -1,0 +1,124 @@
+package me.gv0id.arbalests.util;
+
+import me.gv0id.arbalests.particle.ModParticles;
+import me.gv0id.arbalests.sound.ModSounds;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+/// Cosmic explosions as portals to the End: seen from anywhere, echoed in the End, and the small harmless cosmic
+/// explosions things go through it by.
+public final class CosmicPortal {
+    /// Players nearer than this see the explosion itself (the game sends it out to here).
+    private static final double EXPLOSION_SEEN = 64.0;
+    /// How far round a cosmic explosion ender pearls are drawn into the End.
+    private static final double PEARL_RANGE = 12.0;
+
+    private static boolean endSeen;
+
+    private CosmicPortal() {
+    }
+
+    /// After a (real) cosmic explosion at pos: players further off see it all the same, it echoes in the End (if the
+    /// End has been generated), and ender pearls round it are sent through to the End (or lost, before there is one).
+    public static void cosmicExplosion(ServerLevel level, Vec3 pos) {
+        send(level, ModParticles.COSMIC_FAR_BOOM, pos, EXPLOSION_SEEN);
+        @Nullable ServerLevel end = end(level);
+        @Nullable Vec3 there = end == null ? null : endPos(level, pos);
+        if (end != null && there != null) boom(end, there);
+        for (Entity pearl : level.getEntities((Entity) null, new AABB(pos, pos).inflate(PEARL_RANGE),
+                e -> e.isAlive() && e.position().distanceTo(pos) <= PEARL_RANGE && isPearl(e))) {
+            if (end != null && there != null) {
+                Vec3 to = endPos(level, pearl.position());
+                if (to != null) {
+                    teleport(pearl, end, to);
+                    continue;
+                }
+            }
+            if (level.dimension() != Level.END) pearl.discard();
+        }
+    }
+
+    private static boolean isPearl(Entity entity) {
+        return entity instanceof ThrownEnderpearl;
+    }
+
+    /// A small cosmic explosion that breaks and hurts nothing: a flash, the End's flash sound and a glitch. Seen
+    /// from anywhere in its dimension.
+    public static void boom(ServerLevel level, Vec3 pos) {
+        send(level, ModParticles.COSMIC_PORTAL_BOOM, pos, -1.0);
+        level.playSound(null, pos.x, pos.y, pos.z, ModSounds.COPPER_DISC_COSMIC_BOOM, SoundSource.NEUTRAL, 1.2F,
+                0.9F + level.getRandom().nextFloat() * 0.3F);
+        level.playSound(null, pos.x, pos.y, pos.z, ModSounds.COSMIC_PORTAL_GLITCH, SoundSource.NEUTRAL, 1.0F,
+                0.8F + level.getRandom().nextFloat() * 0.4F);
+    }
+
+    /// The End, if the explosion isn't in it already and it has been generated.
+    public static @Nullable ServerLevel end(ServerLevel from) {
+        if (from.dimension() == Level.END) return null;
+        MinecraftServer server = from.getServer();
+        if (!endGenerated(server)) return null;
+        return server.getLevel(Level.END);
+    }
+
+    /// Where pos is in the End: the same x and z from the overworld (or any other), eight times them from the Nether.
+    public static @Nullable Vec3 endPos(ServerLevel from, Vec3 pos) {
+        if (from.dimension() == Level.END) return null;
+        double scale = from.dimension() == Level.NETHER ? 8.0 : 1.0;
+        return new Vec3(pos.x * scale, pos.y, pos.z * scale);
+    }
+
+    /// Whether anyone has been to (generated) the End yet: whether it has any saved region.
+    public static boolean endGenerated(MinecraftServer server) {
+        if (endSeen) return true;
+        try {
+            java.nio.file.Path root = server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            java.nio.file.Path region = net.minecraft.world.level.dimension.DimensionType.getStorageFolder(Level.END, root).resolve("region");
+            if (java.nio.file.Files.isDirectory(region)) {
+                try (java.util.stream.Stream<java.nio.file.Path> files = java.nio.file.Files.list(region)) {
+                    endSeen = files.anyMatch(p -> p.toString().endsWith(".mca"));
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        // (loaded right now counts too: it may not have been saved yet)
+        if (!endSeen) {
+            ServerLevel end = server.getLevel(Level.END);
+            endSeen = end != null && !end.players().isEmpty();
+        }
+        return endSeen;
+    }
+
+    /// Moves an entity to another dimension (or within one), keeping its motion.
+    public static @Nullable Entity teleport(Entity entity, ServerLevel to, Vec3 pos) {
+        //? if >=1.21.2 {
+        return entity.teleport(new net.minecraft.world.level.portal.TeleportTransition(to, pos, entity.getDeltaMovement(),
+                entity.getYRot(), entity.getXRot(), net.minecraft.world.level.portal.TeleportTransition.DO_NOTHING));
+        //?} else {
+        /*return entity.changeDimension(new net.minecraft.world.level.portal.DimensionTransition(to, pos, entity.getDeltaMovement(),
+                entity.getYRot(), entity.getXRot(), net.minecraft.world.level.portal.DimensionTransition.DO_NOTHING));
+        *///?}
+    }
+
+    /// Sends a particle to every player in the level further than beyond, however far.
+    public static void send(ServerLevel level, ParticleOptions particle, Vec3 pos, double beyond) {
+        //? if >=1.21.4 {
+        net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket packet = new net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket(
+                particle, true, true, pos.x, pos.y, pos.z, 0.0F, 0.0F, 0.0F, 0.0F, 0);
+        //?} else {
+        /*net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket packet = new net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket(
+                particle, true, pos.x, pos.y, pos.z, 0.0F, 0.0F, 0.0F, 0.0F, 0);
+        *///?}
+        for (ServerPlayer player : level.players()) {
+            if (player.position().distanceTo(pos) > beyond) player.connection.send(packet);
+        }
+    }
+}

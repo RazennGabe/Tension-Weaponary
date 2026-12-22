@@ -15,14 +15,22 @@ public class CosmicBoomEmiterParticle extends NoRenderParticle {
 
 
     CosmicBoomEmiterParticle(ClientLevel world, double x, double y, double z, double deviation, int maxAge, int interval) {
+        this(world, x, y, z, deviation, maxAge, interval, true);
+        me.gv0id.arbalests.client.render.ExplosionShakes.cosmic(x, y, z, 1.0F);
+    }
+
+    /// (small: a portal's small cosmic explosion, only the cosmic booms and a smaller burst)
+    CosmicBoomEmiterParticle(ClientLevel world, double x, double y, double z, double deviation, int maxAge, int interval, boolean full) {
         super(world, x, y, z, 0.0, 0.0, 0.0);
-        me.gv0id.arbalests.client.render.ExplosionShakes.at(x, y, z, me.gv0id.arbalests.client.render.ExplosionShakes.COSMIC);
         this.deviation = deviation;
         this.lifetime = maxAge;
         this.interval = interval;
-        this.level.addParticle(ModParticles.COSMIC_EXPANDING_BOOM, x, y, z, 0.0, 0.0, 0.0);
-        this.level.addParticle(ModParticles.COSMIC_BOOM, x, y, z, 0.0, 0.0, 0.0);
-        this.level.addParticle(AngularColoredParticleEffect.create(ModParticles.COSMIC_ANGULAR_BOOM, 0.838F,0.834F, 1F, 0F,0F,0F,0F,0F,0F), x, y, z, 0.0, 0.0, 0.0);
+        // (always shown: the burst may be drawn far off, standing in for an explosion further away)
+        if (full) {
+            this.level.addAlwaysVisibleParticle(ModParticles.COSMIC_EXPANDING_BOOM, true, x, y, z, 0.0, 0.0, 0.0);
+            this.level.addAlwaysVisibleParticle(ModParticles.COSMIC_BOOM, true, x, y, z, 0.0, 0.0, 0.0);
+        }
+        this.level.addAlwaysVisibleParticle(AngularColoredParticleEffect.create(ModParticles.COSMIC_ANGULAR_BOOM, 0.838F,0.834F, 1F, 0F,0F,0F,0F,0F,0F), true, x, y, z, 0.0, 0.0, 0.0);
     }
 
     @Override
@@ -34,12 +42,39 @@ public class CosmicBoomEmiterParticle extends NoRenderParticle {
                 double e = this.y + (this.random.nextDouble() - this.random.nextDouble()) * (this.deviation + mult);
                 double f = this.z + (this.random.nextDouble() - this.random.nextDouble()) * (this.deviation + mult);
 
-                this.level.addParticle(ModParticles.SMALL_COSMIC_BOOM, d, e, f, (double)((float)this.age / (float)this.lifetime), 0.0, 0.0);
+                this.level.addAlwaysVisibleParticle(ModParticles.SMALL_COSMIC_BOOM, true, d, e, f, (double)((float)this.age / (float)this.lifetime), 0.0, 0.0);
             }
         }
 
         if (this.age++ == this.lifetime) {
             this.remove();
+        }
+    }
+
+    /// Seen from far off: the explosion stands in as a small cosmic explosion no further than PROXY_DISTANCE from the
+    /// camera, along the way to the real one, so it keeps a least size on screen and shows whether or not its chunk is
+    /// loaded (or within the far plane). A portal's is always the small one, wherever it is.
+    public static class FarFactory implements ParticleProvider<SimpleParticleType> {
+        private static final double PROXY_DISTANCE = 96.0;
+        private final boolean portal;
+
+        public FarFactory(boolean portal) {
+            this.portal = portal;
+        }
+
+        //? if >=1.21.9 {
+        /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
+        *///?} else {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
+        //?}
+            net.minecraft.world.phys.Vec3 eye = me.gv0id.arbalests.client.render.CameraShake.eye();
+            net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(d, e, f).subtract(eye);
+            double distance = to.length();
+            net.minecraft.world.phys.Vec3 at = distance > PROXY_DISTANCE ? eye.add(to.scale(PROXY_DISTANCE / distance)) : new net.minecraft.world.phys.Vec3(d, e, f);
+            me.gv0id.arbalests.client.render.ExplosionShakes.cosmic(d, e, f, this.portal ? 0.35F : 1.0F);
+            return this.portal || distance > PROXY_DISTANCE
+                    ? new CosmicBoomEmiterParticle(clientWorld, at.x, at.y, at.z, this.portal ? 1.0 : 2.0, 6, 0, false)
+                    : new CosmicBoomEmiterParticle(clientWorld, at.x, at.y, at.z, 5, 6, 0, true);
         }
     }
 

@@ -92,6 +92,8 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_SPARK, CosmicBoomParticle.SparkFactory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SMALL_COSMIC_BOOM, CosmicBoomParticle.SmallFactory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_BOOM_EMITTER, new CosmicBoomEmiterParticle.Factory( 5, 6, 0));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_FAR_BOOM, new CosmicBoomEmiterParticle.FarFactory(false));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_PORTAL_BOOM, new CosmicBoomEmiterParticle.FarFactory(true));
 
         // Sonic Boom
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SONIC_BOOM, AngularSonicBoomParticle.Factory::new);

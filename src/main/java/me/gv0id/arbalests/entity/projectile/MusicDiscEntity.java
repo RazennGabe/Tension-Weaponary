@@ -433,6 +433,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                     net.minecraft.core.Holder.direct(net.minecraft.sounds.SoundEvents.DRAGON_FIREBALL_EXPLODE));
             this.level().playSound(null, crystal.getX(), crystal.getY(), crystal.getZ(), net.minecraft.sounds.SoundEvents.TOTEM_USE,
                     net.minecraft.sounds.SoundSource.PLAYERS, 5.5F, 1.0F);
+            if (this.level() instanceof ServerLevel server) me.gv0id.arbalests.util.CosmicPortal.cosmicExplosion(server, crystal.position());
         }
         this.discard();
     }

@@ -402,6 +402,7 @@ public class EndCrystalProjectileEntity extends AbstractHurtingProjectile implem
                 );
         if (this.level() instanceof ServerLevel serverWorld){
             serverWorld.playLocalSound(this.getX(), this.getY(), this.getZ(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 5.5F, 1.0F, false);
+            me.gv0id.arbalests.util.CosmicPortal.cosmicExplosion(serverWorld, this.position());
         }
     }
 
