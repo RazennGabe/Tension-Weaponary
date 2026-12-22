@@ -68,6 +68,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         *///?} else {
         super.render(musicDiscEntityState, matrixStack, vertexConsumerProvider, i);
         //?}
+        this.drawWetTrails(musicDiscEntityState, vertexConsumerProvider);
         matrixStack.pushPose();
 
         matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT, 0);
@@ -128,6 +129,33 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
 
 
+    /// Trails in water, drawn here (before the water) rather than as particles (after it, hidden by its surface).
+    //? if >=1.21.9 {
+    /*private void drawWetTrails(MusicDiscEntityState state, net.minecraft.client.renderer.SubmitNodeCollector out) {
+        Camera camera = ClientCompat.camera();
+        for (me.gv0id.arbalests.client.particles.RibbonTrailParticle trail : state.wetTrails) {
+            RenderType type = trail.isCosmic() && me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
+                    ? ClientCompat.endCutout(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES)
+                    : ClientCompat.translucent(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES);
+            out.submitCustomGeometry(new PoseStack(), type, (pose, consumer) -> trail.renderBeforeWater(consumer, camera, state.partialTick));
+        }
+    }
+    *///?} else {
+    private void drawWetTrails(MusicDiscEntityState state, MultiBufferSource buffers) {
+        Camera camera = ClientCompat.camera();
+        for (me.gv0id.arbalests.client.particles.RibbonTrailParticle trail : state.wetTrails) {
+            RenderType type = trail.isCosmic() && me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
+                    ? ClientCompat.endCutout(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES)
+                    : ClientCompat.translucent(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_PARTICLES);
+            com.mojang.blaze3d.vertex.VertexConsumer consumer = buffers.getBuffer(type);
+            //? if <1.21.4 {
+            /*consumer = new WakeRingRenderer.EntityVertices(consumer);
+            *///?}
+            trail.renderBeforeWater(consumer, camera, state.partialTick);
+        }
+    }
+    //?}
+
     /// The marked copy of each cosmic disc's stack (see CopperDiscCosmicProperty), kept while the stack stays the same.
     private static final java.util.Map<MusicDiscEntity, ItemStack[]> COSMIC_STACKS = new java.util.WeakHashMap<>();
 
@@ -185,5 +213,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.instability = musicDiscEntity.instabilityFraction();
         musicDiscEntityState.broken = musicDiscEntity.isUnstable();
         musicDiscEntityState.special = musicDiscEntity.isSpecial();
+        musicDiscEntityState.wetTrails = me.gv0id.arbalests.client.particles.RibbonTrailParticle.wetTrails(musicDiscEntity);
+        musicDiscEntityState.partialTick = f;
     }
 }

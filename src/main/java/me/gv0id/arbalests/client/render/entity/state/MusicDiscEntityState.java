@@ -19,6 +19,9 @@ public class MusicDiscEntityState extends EntityRenderState {
     public float instability;
     public boolean broken;
     public boolean special;
+    /// Its trails that are in water, drawn by the renderer so they show through the water's surface.
+    public java.util.List<me.gv0id.arbalests.client.particles.RibbonTrailParticle> wetTrails = java.util.List.of();
+    public float partialTick;
     /// Drawn as the cosmic disc through the cosmic shader.
     public boolean cosmicShader;
 }

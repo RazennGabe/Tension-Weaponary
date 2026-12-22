@@ -63,7 +63,7 @@ public class WakeRingRenderer extends EntityRenderer<WakeRingEntity, WakeRingRen
     //?}
 
     //? if <1.21.4 {
-    /*private record EntityVertices(VertexConsumer out) implements VertexConsumer {
+    /*public record EntityVertices(VertexConsumer out) implements VertexConsumer {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {
             this.out.addVertex(x, y, z);

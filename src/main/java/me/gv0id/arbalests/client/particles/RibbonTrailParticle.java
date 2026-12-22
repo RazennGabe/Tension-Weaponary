@@ -73,6 +73,7 @@ public class RibbonTrailParticle extends ArbParticle {
     protected RibbonTrailParticle(ClientLevel level, Entity target, SpriteSet sprites, RibbonTrailEffect effect, Style style) {
         super(level, target.getX(), target.getY(), target.getZ(), sprites);
         this.target = target;
+        BY_TARGET.computeIfAbsent(target, t -> new ArrayList<>()).add(new java.lang.ref.WeakReference<>(this));
         this.type = effect.type();
         this.width = effect.width();
         this.length = Math.max(1, effect.length());
@@ -162,12 +163,56 @@ public class RibbonTrailParticle extends ArbParticle {
         this.setPos(pos.x, pos.y, pos.z);
     }
 
+    /// Each entity's trails, so its renderer can draw them when they're in water.
+    private static final java.util.Map<Entity, List<java.lang.ref.WeakReference<RibbonTrailParticle>>> BY_TARGET = new java.util.WeakHashMap<>();
+    /// Whether any of the trail is in water. Particles are drawn after the water, whose surface then hides them from
+    /// above; a wet trail is drawn by its entity's renderer instead, before the water (like WakeRingEntity's rings).
+    private boolean wet;
+    private boolean viaEntity;
+
+    /// The live trails of an entity that are in water (for its renderer to draw with `renderBeforeWater`).
+    public static List<RibbonTrailParticle> wetTrails(Entity entity) {
+        List<java.lang.ref.WeakReference<RibbonTrailParticle>> trails = BY_TARGET.get(entity);
+        if (trails == null) return List.of();
+        List<RibbonTrailParticle> wet = new ArrayList<>();
+        trails.removeIf(ref -> {
+            RibbonTrailParticle trail = ref.get();
+            if (trail == null || !trail.isAlive() || trail.target != entity) return true;
+            if (trail.wet) wet.add(trail);
+            return false;
+        });
+        return wet;
+    }
+
+    private boolean drawnByEntity() {
+        return this.wet && this.target != null && !this.target.isRemoved();
+    }
+
+    /// Draws the trail from its entity's renderer (positions are camera-relative, as for a particle).
+    public void renderBeforeWater(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+        this.viaEntity = true;
+        try {
+            this.render(vertexConsumer, camera, tickDelta);
+        } finally {
+            this.viaEntity = false;
+        }
+    }
+
+    private void updateWet() {
+        boolean wet = this.target != null && this.target.isInWater();
+        for (int i = 0; !wet && i < this.points.size(); i++) {
+            wet = this.level.getFluidState(net.minecraft.core.BlockPos.containing(this.points.get(i).pos)).is(net.minecraft.tags.FluidTags.WATER);
+        }
+        this.wet = wet;
+    }
+
     @Override
     public void tick() {
         this.age++;
         if (this.target != null && (this.target.isRemoved() || this.target.level() != this.level)) {
             this.target = null;
         }
+        this.updateWet();
         if (this.target != null) {
             this.record();
         }
@@ -182,6 +227,7 @@ public class RibbonTrailParticle extends ArbParticle {
 
     @Override
     public void render(VertexConsumer vertexConsumer, Camera camera, float tickDelta) {
+        if (this.drawnByEntity() && !this.viaEntity) return;
         // Entities are drawn one tick behind, between their last two positions: match that.
         float now = this.age - 1 + tickDelta;
         List<Point> path = new ArrayList<>(this.points.size() + 1);
