@@ -2,7 +2,7 @@ package me.gv0id.arbalests.mixin.client;
 
 import org.spongepowered.asm.mixin.Mixin;
 
-//? if >=1.21.11 && <26.2 {
+//? if >=1.21.11 && <26.3 {
 /*import org.spongepowered.asm.mixin.gen.Invoker;
 
 /// RenderType's factory is package private from 1.21.11; the cosmic render type needs it.
