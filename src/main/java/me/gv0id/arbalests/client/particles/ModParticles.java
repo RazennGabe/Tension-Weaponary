@@ -53,7 +53,7 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.125F, 9).faded(DISC_RING_ALPHA).fixedSize());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_TARGET_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F, 6).faded(DISC_RING_ALPHA));
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WAKE_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F, 8).faded(DISC_RING_ALPHA).waterTinted().waterOnly().sizedByParameter());
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.075F).faded(DISC_RING_ALPHA).waterTinted());
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.075F).faded(DISC_RING_ALPHA).waterTinted().waterOnly());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WALL_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.03F, 5).faded(DISC_RING_ALPHA));
 
         // Snow Gust
