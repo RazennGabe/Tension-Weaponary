@@ -59,6 +59,17 @@ public final class Compat {
         //?}
     }
 
+    /// The projectiles a crossbow holds, as a list of copies.
+    public static List<ItemStack> items(net.minecraft.world.item.component.ChargedProjectiles projectiles) {
+        //? if >=26.3 {
+        /*return projectiles.itemCopies().toList();
+        *///?} else if >=26.1 {
+        /*return projectiles.itemCopies();
+        *///?} else {
+        return projectiles.getItems();
+        //?}
+    }
+
     public static boolean deflect(Projectile projectile, ProjectileDeflection deflection, @Nullable Entity deflector,
                                   @Nullable Entity owner, boolean fromAttack) {
         //? if >=1.21.9 {

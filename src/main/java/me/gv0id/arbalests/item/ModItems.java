@@ -3,7 +3,9 @@ package me.gv0id.arbalests.item;
 import me.gv0id.arbalests.util.Compat;
 
 import net.minecraft.world.item.CreativeModeTab;
+//? if <26.3 {
 import net.minecraft.world.item.alchemy.PotionBrewing;
+//?}
 
 import me.gv0id.arbalests.Arbalests;
 import me.gv0id.arbalests.components.ModDataComponentTypes;
@@ -145,11 +147,13 @@ public class ModItems {
         }
     }
 
-    /// Brewing recipes; both loaders hand out the vanilla builder.
+    //? if <26.3 {
+    /// Brewing recipes; both loaders hand out the vanilla builder. From 26.3 brewing is data driven: see ModRecipesProvider.
     public static void registerBrewing(PotionBrewing.Builder builder) {
         builder.addMix(Potions.WIND_CHARGED, Items.FERMENTED_SPIDER_EYE, ModPotions.UNSTABLE_STRAFE_POTION);
         builder.addMix(ModPotions.UNSTABLE_STRAFE_POTION, Items.OMINOUS_BOTTLE, ModPotions.STRAFE_POTION);
     }
+    //?}
 
     // ----------------------------------------------------------------------------------------------------------
     // registry functions

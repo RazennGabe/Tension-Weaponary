@@ -31,8 +31,8 @@ public class DeadbeatCrossbowThirdChargeTypeProperty implements SelectItemModelP
         if (chargedProjectilesComponent == null || chargedProjectilesComponent.isEmpty()) {
             return DeadbeatCrossbowItem.Projectiles.NONE;
         } else {
-            if (chargedProjectilesComponent.getItems().size() >= 3){
-                ItemStack temp = chargedProjectilesComponent.getItems().get(2);
+            if (me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent).size() >= 3){
+                ItemStack temp = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent).get(2);
                 return DeadbeatCrossbowItem.getProjectileData(temp);
             }
             return DeadbeatCrossbowItem.Projectiles.NONE;

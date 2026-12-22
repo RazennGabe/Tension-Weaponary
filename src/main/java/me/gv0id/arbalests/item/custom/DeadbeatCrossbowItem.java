@@ -210,7 +210,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
              */
             if (chargeValueComponent.points() <= ammo - projectile.slots){
                 // List of current
-                ArrayList<ItemStack> stackList = new ArrayList<>(crossbow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems());
+                ArrayList<ItemStack> stackList = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(crossbow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY)));
 
                 // Add new stack to List of stacks
                 stackList.add(consume ? stack.split(1) : stack.copyWithCount(1));
@@ -258,7 +258,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
 
         // Tick selected projectile
         if (selected && entity instanceof LivingEntity livingEntity && isCharged(stack)){
-            List<ItemStack> list = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems();
+            List<ItemStack> list = me.gv0id.arbalests.util.Compat.items(stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY));
             if(!list.isEmpty()){
                 ItemStack stk = list.getFirst();
                 Projectiles proj = getProjectileData(stk);
@@ -283,7 +283,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         // Charge discs into Copper Disc
         if (otherStack.is(ModItemTypeTags.DISCS)){
             ChargedProjectiles chargedProjectilesComponent = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
-            ArrayList<ItemStack> projStackList = new ArrayList<>(chargedProjectilesComponent.getItems());
+            ArrayList<ItemStack> projStackList = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent));
             if (!projStackList.isEmpty()){
 
                 int i = 0;
@@ -292,7 +292,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
                     // Check if it is a CopperDisc
                     if(stk.is(ModItems.COPPER_DISC)){
 
-                        if (stk.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems().isEmpty()){
+                        if (me.gv0id.arbalests.util.Compat.items(stk.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY)).isEmpty()){
                             // Add disc to CopperDisc if it is empty
                             stk.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(otherStack.split(1)));
                             projStackList.set(i, stk);
@@ -327,7 +327,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
             return InteractionResult.FAIL;
 
         ChargedProjectiles chargedProjectilesComponent = itemStack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
-        List<ItemStack> loadedProjectiles = chargedProjectilesComponent.getItems();
+        List<ItemStack> loadedProjectiles = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent);
 
         // Fire the next loaded projectile
         if (!loadedProjectiles.isEmpty() && isCharged(itemStack)) {
@@ -449,7 +449,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         {
             // Creating cooldown with each ammo loaded
             float cooldown = 0.1F;
-            for (ItemStack st : stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems()){
+            for (ItemStack st : me.gv0id.arbalests.util.Compat.items(stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY))){
                 cooldown += getProjectileData(st).cooldown;
             }
             if (cooldown > 8.0F)
@@ -515,7 +515,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
     ){
         if (world instanceof ServerLevel serverWorld){
 
-            ArrayList<ItemStack> projectilesList = new ArrayList<>(crossbow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems());
+            ArrayList<ItemStack> projectilesList = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(crossbow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY)));
             for (ItemStack proj : projectilesList){
 
                 Projectiles selected = getProjectileData(proj);
@@ -556,7 +556,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         if (world instanceof ServerLevel serverWorld) {
             ChargeValueComponent chargeValueComponent = stack.getOrDefault(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT);
 
-            ArrayList<ItemStack> tList = new ArrayList<>(temp.getItems());
+            ArrayList<ItemStack> tList = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(temp));
 
             ItemStack projStack = tList.removeFirst();
             if (tList.isEmpty()){
@@ -592,7 +592,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
             }
         }
         else {
-            ItemStack projStack = temp.getItems().getFirst();
+            ItemStack projStack = me.gv0id.arbalests.util.Compat.items(temp).getFirst();
 
             if (!projStack.isEmpty()) {
                 Projectiles projectiles = getProjectileData(projStack);
@@ -705,7 +705,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         ChargedProjectiles chargedProjectilesComponent = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
         if (!isFullyCharged(stack) && isNotLoaded(stack)){
 
-            List<ItemStack> list = chargedProjectilesComponent.getItems();
+            List<ItemStack> list = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent);
             int slots = getAmmo(stack);
             for (ItemStack stack1 : list){
                 slots -= getProjectileData(stack1).slots;
@@ -713,14 +713,14 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
             if (slots > 0){
                 tooltip.add(Component.translatable("item.arbalests.deadbeat_crossbow.right_click_request").withStyle(ChatFormatting.GRAY));
 
-                if (!chargedProjectilesComponent.getItems().isEmpty())
+                if (!me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent).isEmpty())
                     tooltip.add(CommonComponents.SPACE);
             }
 
         }
 
         if (!chargedProjectilesComponent.isEmpty()) {
-            List<ItemStack> itemList = chargedProjectilesComponent.getItems();
+            List<ItemStack> itemList = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent);
             tooltip.add(Component.translatable("item.arbalests.deadbeat_crossbow.projectile").withStyle(ChatFormatting.DARK_PURPLE));
 
             for (ItemStack itemStack : itemList){

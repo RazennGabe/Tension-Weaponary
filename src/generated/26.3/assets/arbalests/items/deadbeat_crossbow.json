@@ -1,0 +1,784 @@
+{
+  "model": {
+    "type": "minecraft:composite",
+    "models": [
+      {
+        "type": "minecraft:select",
+        "cases": [
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_arrow"
+            },
+            "when": "arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_tipped_arrow",
+              "tints": [
+                {
+                  "type": "arbalests:main_charge_potion",
+                  "default": -13083194
+                }
+              ]
+            },
+            "when": "tipped_arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_spectral_arrow"
+            },
+            "when": "spectral_arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_firework_rocket"
+            },
+            "when": "firework_rocket"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_wind_charge"
+            },
+            "when": "wind_charge"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_snowball"
+            },
+            "when": "snowball"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_egg"
+            },
+            "when": "egg"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_ender_pearl"
+            },
+            "when": "ender_pearl"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_fire_charge"
+            },
+            "when": "fire_charge"
+          },
+          {
+            "model": {
+              "type": "minecraft:select",
+              "cases": [
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_13"
+                  },
+                  "when": "music_disc_13"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_11"
+                  },
+                  "when": "music_disc_11"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_blocks"
+                  },
+                  "when": "music_disc_blocks"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_cat"
+                  },
+                  "when": "music_disc_cat"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_5"
+                  },
+                  "when": "music_disc_5"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_chirp"
+                  },
+                  "when": "music_disc_chirp"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_creator"
+                  },
+                  "when": "music_disc_creator"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_creator_music_box"
+                  },
+                  "when": "music_disc_creator_music_box"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_far"
+                  },
+                  "when": "music_disc_far"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_mall"
+                  },
+                  "when": "music_disc_mall"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_mellohi"
+                  },
+                  "when": "music_disc_mellohi"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_otherside"
+                  },
+                  "when": "music_disc_otherside"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_pigstep"
+                  },
+                  "when": "music_disc_pigstep"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_precipice"
+                  },
+                  "when": "music_disc_precipice"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_relic"
+                  },
+                  "when": "music_disc_relic"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_stal"
+                  },
+                  "when": "music_disc_stal"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_strad"
+                  },
+                  "when": "music_disc_strad"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_wait"
+                  },
+                  "when": "music_disc_wait"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_copper_disc_music_disc_ward"
+                  },
+                  "when": "music_disc_ward"
+                }
+              ],
+              "fallback": {
+                "type": "minecraft:model",
+                "model": "arbalests:item/deadbeat_crossbow_copper_disc"
+              },
+              "property": "arbalests:deadbeat_crossbow/copper_disc_music"
+            },
+            "when": "copper_disc"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_end_crystal"
+            },
+            "when": "end_crystal"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_echo_crystal"
+            },
+            "when": "echo_crystal"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_nether_star"
+            },
+            "when": "nether_star"
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "arbalests:item/deadbeat_crossbow_none"
+        },
+        "property": "arbalests:deadbeat_crossbow/charge_type"
+      },
+      {
+        "type": "minecraft:condition",
+        "on_false": {
+          "type": "minecraft:model",
+          "model": "arbalests:item/deadbeat_crossbow"
+        },
+        "on_true": {
+          "type": "minecraft:range_dispatch",
+          "entries": [
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arbalests:item/deadbeat_crossbow_pulling_1"
+              },
+              "threshold": 0.3
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arbalests:item/deadbeat_crossbow_pulling_2"
+              },
+              "threshold": 0.6
+            },
+            {
+              "model": {
+                "type": "minecraft:model",
+                "model": "arbalests:item/deadbeat_crossbow_pulling_3"
+              },
+              "threshold": 0.95
+            }
+          ],
+          "fallback": {
+            "type": "minecraft:model",
+            "model": "arbalests:item/deadbeat_crossbow_pulling_0"
+          },
+          "property": "arbalests:deadbeat_crossbow/pull"
+        },
+        "property": "arbalests:deadbeat_crossbow/charging"
+      },
+      {
+        "type": "minecraft:select",
+        "cases": [
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_arrow"
+            },
+            "when": "arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_tipped_arrow",
+              "tints": [
+                {
+                  "type": "arbalests:second_charge_potion",
+                  "default": -13083194
+                }
+              ]
+            },
+            "when": "tipped_arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_spectral_arrow"
+            },
+            "when": "spectral_arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_firework_rocket"
+            },
+            "when": "firework_rocket"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_wind_charge"
+            },
+            "when": "wind_charge"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_snowball"
+            },
+            "when": "snowball"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_egg"
+            },
+            "when": "egg"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_ender_pearl"
+            },
+            "when": "ender_pearl"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_fire_charge"
+            },
+            "when": "fire_charge"
+          },
+          {
+            "model": {
+              "type": "minecraft:select",
+              "cases": [
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_13"
+                  },
+                  "when": "music_disc_13"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_11"
+                  },
+                  "when": "music_disc_11"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_blocks"
+                  },
+                  "when": "music_disc_blocks"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_cat"
+                  },
+                  "when": "music_disc_cat"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_5"
+                  },
+                  "when": "music_disc_5"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_chirp"
+                  },
+                  "when": "music_disc_chirp"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_creator"
+                  },
+                  "when": "music_disc_creator"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_creator_music_box"
+                  },
+                  "when": "music_disc_creator_music_box"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_far"
+                  },
+                  "when": "music_disc_far"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_mall"
+                  },
+                  "when": "music_disc_mall"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_mellohi"
+                  },
+                  "when": "music_disc_mellohi"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_otherside"
+                  },
+                  "when": "music_disc_otherside"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_pigstep"
+                  },
+                  "when": "music_disc_pigstep"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_precipice"
+                  },
+                  "when": "music_disc_precipice"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_relic"
+                  },
+                  "when": "music_disc_relic"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_stal"
+                  },
+                  "when": "music_disc_stal"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_strad"
+                  },
+                  "when": "music_disc_strad"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_wait"
+                  },
+                  "when": "music_disc_wait"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_second_copper_disc_music_disc_ward"
+                  },
+                  "when": "music_disc_ward"
+                }
+              ],
+              "fallback": {
+                "type": "minecraft:model",
+                "model": "arbalests:item/deadbeat_crossbow_second_copper_disc"
+              },
+              "property": "arbalests:deadbeat_crossbow/copper_disc_second_music"
+            },
+            "when": "copper_disc"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_end_crystal"
+            },
+            "when": "end_crystal"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_echo_crystal"
+            },
+            "when": "echo_crystal"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_second_nether_star"
+            },
+            "when": "nether_star"
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "arbalests:item/deadbeat_crossbow_second_none"
+        },
+        "property": "arbalests:deadbeat_crossbow/second_charge_type"
+      },
+      {
+        "type": "minecraft:select",
+        "cases": [
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_arrow"
+            },
+            "when": "arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_tipped_arrow",
+              "tints": [
+                {
+                  "type": "arbalests:third_charge_potion",
+                  "default": -13083194
+                }
+              ]
+            },
+            "when": "tipped_arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_spectral_arrow"
+            },
+            "when": "spectral_arrow"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_firework_rocket"
+            },
+            "when": "firework_rocket"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_wind_charge"
+            },
+            "when": "wind_charge"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_snowball"
+            },
+            "when": "snowball"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_egg"
+            },
+            "when": "egg"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_ender_pearl"
+            },
+            "when": "ender_pearl"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_fire_charge"
+            },
+            "when": "fire_charge"
+          },
+          {
+            "model": {
+              "type": "minecraft:select",
+              "cases": [
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_13"
+                  },
+                  "when": "music_disc_13"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_11"
+                  },
+                  "when": "music_disc_11"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_blocks"
+                  },
+                  "when": "music_disc_blocks"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_cat"
+                  },
+                  "when": "music_disc_cat"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_5"
+                  },
+                  "when": "music_disc_5"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_chirp"
+                  },
+                  "when": "music_disc_chirp"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_creator"
+                  },
+                  "when": "music_disc_creator"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_creator_music_box"
+                  },
+                  "when": "music_disc_creator_music_box"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_far"
+                  },
+                  "when": "music_disc_far"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_mall"
+                  },
+                  "when": "music_disc_mall"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_mellohi"
+                  },
+                  "when": "music_disc_mellohi"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_otherside"
+                  },
+                  "when": "music_disc_otherside"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_pigstep"
+                  },
+                  "when": "music_disc_pigstep"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_precipice"
+                  },
+                  "when": "music_disc_precipice"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_relic"
+                  },
+                  "when": "music_disc_relic"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_stal"
+                  },
+                  "when": "music_disc_stal"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_strad"
+                  },
+                  "when": "music_disc_strad"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_wait"
+                  },
+                  "when": "music_disc_wait"
+                },
+                {
+                  "model": {
+                    "type": "minecraft:model",
+                    "model": "arbalests:item/deadbeat_crossbow_third_copper_disc_music_disc_ward"
+                  },
+                  "when": "music_disc_ward"
+                }
+              ],
+              "fallback": {
+                "type": "minecraft:model",
+                "model": "arbalests:item/deadbeat_crossbow_third_copper_disc"
+              },
+              "property": "arbalests:deadbeat_crossbow/copper_disc_third_music"
+            },
+            "when": "copper_disc"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_end_crystal"
+            },
+            "when": "end_crystal"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_echo_crystal"
+            },
+            "when": "echo_crystal"
+          },
+          {
+            "model": {
+              "type": "minecraft:model",
+              "model": "arbalests:item/deadbeat_crossbow_third_nether_star"
+            },
+            "when": "nether_star"
+          }
+        ],
+        "fallback": {
+          "type": "minecraft:model",
+          "model": "arbalests:item/deadbeat_crossbow_third_none"
+        },
+        "property": "arbalests:deadbeat_crossbow/third_charge_type"
+      }
+    ]
+  }
+}

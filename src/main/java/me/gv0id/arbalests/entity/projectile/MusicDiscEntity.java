@@ -398,7 +398,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void swapWithJukebox(JukeboxBlockEntity jukebox) {
         ItemStack stack = this.getStack();
         ChargedProjectiles carried = stack.get(DataComponents.CHARGED_PROJECTILES);
-        ArrayList<ItemStack> records = new ArrayList<>(carried == null ? java.util.List.of() : carried.getItems());
+        ArrayList<ItemStack> records = new ArrayList<>(carried == null ? java.util.List.of() : me.gv0id.arbalests.util.Compat.items(carried));
         ItemStack old = jukebox.getTheItem().copy();
         if (old.isEmpty() && records.isEmpty()) return;
         if (!old.isEmpty()) jukebox.splitTheItem(1);
@@ -415,7 +415,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public ItemStack getRecord() {
         ChargedProjectiles records = this.getStack().get(DataComponents.CHARGED_PROJECTILES);
         if (records == null) return ItemStack.EMPTY;
-        java.util.List<ItemStack> items = records.getItems();
+        java.util.List<ItemStack> items = me.gv0id.arbalests.util.Compat.items(records);
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
@@ -807,7 +807,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private void spawnParticles(int amount) {
         if (amount <= 0) return;
-        ArrayList<ItemStack> list = new ArrayList<>(Objects.requireNonNull(getStack().get(DataComponents.CHARGED_PROJECTILES)).getItems());
+        ArrayList<ItemStack> list = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(Objects.requireNonNull(getStack().get(DataComponents.CHARGED_PROJECTILES))));
         CopperDiscItem.Music music = CopperDiscItem.getMusic(list.isEmpty()? null : list.getFirst());
         RibbonTrailEffect.attach(music.getParticleType(), music.getColor(), this, 0.5F, 8);
     }

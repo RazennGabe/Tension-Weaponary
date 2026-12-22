@@ -31,13 +31,13 @@ public class CopperDiscProjectileVariationTypeProperty implements SelectItemMode
         if (chargedProjectilesComponent == null || chargedProjectilesComponent.isEmpty()) {
             return ItemVariation.NONE;
         } else {
-            ItemStack temp = chargedProjectilesComponent.getItems().getFirst().copy();
+            ItemStack temp = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent).getFirst().copy();
 
             ChargedProjectiles chargedProjectilesComponent1 = temp.get(DataComponents.CHARGED_PROJECTILES);
             if (chargedProjectilesComponent1 == null || chargedProjectilesComponent1.isEmpty()){
                 return ItemVariation.NONE;
             }
-            temp = chargedProjectilesComponent1.getItems().getFirst();
+            temp = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent1).getFirst();
 
             return ItemVariation.getItemVariation(temp);
         }

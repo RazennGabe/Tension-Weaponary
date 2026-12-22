@@ -19,6 +19,8 @@ import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -28,6 +30,19 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(ItemInHandRenderer.class)
 public class HeldItemRendererMixin {
 
+    //? if >=26.3 {
+    /*// From 26.3 the first-person code draws from render states. Its crossbow branch does what the code below did
+    // by hand, so let it take the Deadbeat Crossbow too (the charge times are already worked out for any item).
+    @WrapOperation(method = "submitArmWithItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/ItemStack;is(Ljava/lang/Object;)Z"))
+    private boolean arbalests$deadbeatIsCrossbow(ItemStack stack, Object item, Operation<Boolean> original) {
+        return original.call(stack, item) || (item == Items.CROSSBOW && stack.is(ModItems.DEADBEAT_CROSSBOW));
+    }
+
+    @WrapOperation(method = "submitArmWithItem", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/item/CrossbowItem;isCharged(Lnet/minecraft/world/item/ItemStack;)Z"))
+    private boolean arbalests$deadbeatCharged(ItemStack stack, Operation<Boolean> original) {
+        return stack.is(ModItems.DEADBEAT_CROSSBOW) ? DeadbeatCrossbowItem.isCharged(stack) : original.call(stack);
+    }
+    *///?} else {
     @Shadow
     private void applyItemArmTransform(PoseStack matrices, HumanoidArm arm, float equipProgress){}
 
@@ -133,5 +148,5 @@ public class HeldItemRendererMixin {
             }
         }
     }
+//?}
 }
-

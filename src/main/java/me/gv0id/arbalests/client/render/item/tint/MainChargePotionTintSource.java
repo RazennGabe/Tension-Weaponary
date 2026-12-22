@@ -32,7 +32,7 @@ public record MainChargePotionTintSource (int defaultColor) implements ItemTintS
     }
 
     public int calculate(ItemStack stack, @Nullable ClientLevel world, @Nullable LivingEntity user) {
-        ArrayList<ItemStack> stk = new ArrayList<>(Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES)).getItems());
+        ArrayList<ItemStack> stk = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES))));
         if(stk.isEmpty()){
             return ARGB.opaque(this.defaultColor);
         }

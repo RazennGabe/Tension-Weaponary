@@ -86,8 +86,27 @@ stonecutter parameters {
                     move("net.minecraft.client.renderer.state.$state", "net.minecraft.client.renderer.state.level.$state")
                 }
             }
-            // Charged projectiles are stored as ItemStackTemplate; itemCopies() gives the same list of copies
-            replace(".getItems()", ".itemCopies()")
+        }
+        string(current.parsed >= "26.3") {
+            // PoseStack#mulPose(Quaternionf) became rotate
+            replace("matrices.mulPose(", "matrices.rotate(")
+            replace("matrixStack.mulPose(", "matrixStack.rotate(")
+            replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+            // Deflections take a power; vanilla hits and attacks use 1
+            replace("@Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack) {", "@Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack, net.minecraft.world.phys.Vec3 power) {")
+            replace("super.deflect(deflection, deflector, owner, fromAttack)", "super.deflect(deflection, deflector, owner, fromAttack, power)")
+            replace("deflection.deflect(this, deflector, this.random);", "deflection.deflect(this, deflector, this.random, power);")
+            // Hitting a projectile with a projectile moved out of onHit
+            replace("method  = \"onHit\"", "method  = \"onRedirectProjectile\"")
+            replace("EntityReference;Z)Z\"", "EntityReference;ZD)Z\"")
+            replace("boolean fromAttack, Operation<Boolean> original){", "boolean fromAttack, double power, Operation<Boolean> original){")
+            replace("(Projectile)(Object)this, owner, fromAttack);", "(Projectile)(Object)this, owner, fromAttack, power);")
+            replace("projectile.deflect(deflection, deflector, EntityReference.of(owner), fromAttack)", "projectile.deflect(deflection, deflector, EntityReference.of(owner), fromAttack, 1.0)")
+            // The crumbling overlay argument is gone and the sprite became a UvMapping
+            replace("OverlayTexture.NO_OVERLAY, null, color, null, 0)", "OverlayTexture.NO_OVERLAY, null, color, 0)")
+            replace("renderType, light, OverlayTexture.NO_OVERLAY, 0, null)", "renderType, light, OverlayTexture.NO_OVERLAY, 0)")
+            replace("import net.minecraft.client.renderer.ItemInHandRenderer;", "import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;")
+            replace("@Mixin(ItemInHandRenderer.class)", "@Mixin(FirstPersonHandsAndItemsRenderer.class)")
         }
         string(current.parsed >= "1.21.6") {
             // Fabric datagen

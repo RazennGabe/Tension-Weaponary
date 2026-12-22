@@ -3,6 +3,8 @@ package me.gv0id.arbalests.datagen.recipes;
 //? if fabric {
 
 import me.gv0id.arbalests.item.ModItems;
+import me.gv0id.arbalests.item.potion.ModPotions;
+import net.minecraft.resources.ResourceLocation;
 import net.fabricmc.fabric.api.datagen.v1.FabricDataOutput;
 import net.fabricmc.fabric.api.datagen.v1.provider.FabricRecipeProvider;
 import net.minecraft.core.HolderLookup;
@@ -23,11 +25,17 @@ public class ModRecipesProvider extends FabricRecipeProvider {
 
     //? if >=1.21.2 {
     @Override
+    //? if >=26.3 {
+    /*protected RecipeProvider createRecipeProvider(HolderLookup.Provider registryLookup,
+                                                  net.minecraft.data.worldgen.BootstrapContext<net.minecraft.world.item.crafting.Recipe<?>> recipes,
+                                                  net.minecraft.data.worldgen.BootstrapContext<net.minecraft.advancements.Advancement> advancements) {
+        return new RecipeProvider(recipes, advancements) {
+    *///?} else {
     protected RecipeProvider createRecipeProvider(HolderLookup.Provider registryLookup, RecipeOutput exporter) {
         return new RecipeProvider(registryLookup, exporter) {
+    //?}
             @Override
             public void buildRecipes() {
-                HolderLookup.RegistryLookup<Item> itemLookup = registries.lookupOrThrow(Registries.ITEM);
                 shaped(RecipeCategory.COMBAT, ModItems.ECHO_CRYSTAL, 1)
                         .pattern(" E ")
                         .pattern("ECE")
@@ -66,7 +74,27 @@ public class ModRecipesProvider extends FabricRecipeProvider {
                         .define('C', Items.COPPER_INGOT)
                         .unlockedBy("has_copper", has(Items.COPPER_INGOT))
                         .save(output);
+                //? if >=26.3 {
+                /*// Brewing is data driven from 26.3: the two mixes in every bottle, and the splash and lingering
+                // versions of the mod's potions (vanilla only makes those for its own potions)
+                for (Item container : List.of(Items.POTION, Items.SPLASH_POTION, Items.LINGERING_POTION)) {
+                    brew(net.minecraft.data.recipes.BrewingRecipeBuilder.brewingMix(container,
+                            net.minecraft.world.item.alchemy.Potions.WIND_CHARGED, Items.FERMENTED_SPIDER_EYE, ModPotions.UNSTABLE_STRAFE_POTION));
+                    brew(net.minecraft.data.recipes.BrewingRecipeBuilder.brewingMix(container,
+                            ModPotions.UNSTABLE_STRAFE_POTION, Items.OMINOUS_BOTTLE, ModPotions.STRAFE_POTION));
+                }
+                for (var potion : List.of(ModPotions.UNSTABLE_STRAFE_POTION, ModPotions.STRAFE_POTION)) {
+                    brew(net.minecraft.data.recipes.BrewingRecipeBuilder.brewingContainerTransform(Items.POTION, potion, Items.GUNPOWDER, Items.SPLASH_POTION));
+                    brew(net.minecraft.data.recipes.BrewingRecipeBuilder.brewingContainerTransform(Items.SPLASH_POTION, potion, Items.DRAGON_BREATH, Items.LINGERING_POTION));
+                }
+                *///?}
             }
+            //? if >=26.3 {
+            /*private void brew(net.minecraft.data.recipes.BrewingRecipeBuilder recipe) {
+                recipe.save(output, net.minecraft.resources.ResourceKey.create(Registries.RECIPE,
+                        ResourceLocation.fromNamespaceAndPath(me.gv0id.arbalests.Arbalests.MOD_ID, recipe.defaultId().identifier().getPath())));
+            }
+            *///?}
         };
     }
     //?} else {

@@ -75,7 +75,7 @@ public class CopperDiscItem extends Item {
         if (!slotStack.isEmpty()) return super.overrideStackedOnOther(stack,slot,clickType,player);
 
         if (clickType.equals(ClickAction.SECONDARY)){
-            ArrayList<ItemStack> stackList = new ArrayList<>(chargedProjectilesComponent.getItems());
+            ArrayList<ItemStack> stackList = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent));
             slot.safeInsert(stackList.removeFirst());
 
             stack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(stackList));
@@ -90,10 +90,10 @@ public class CopperDiscItem extends Item {
         if ((clickType == ClickAction.PRIMARY) || otherStack.isEmpty()) return false;
 
         if (DISCS.test(otherStack)) {
-            int siz = Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES)).getItems().size();
+            int siz = me.gv0id.arbalests.util.Compat.items(Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES))).size();
             if (siz < AMOUNT) {
                 ChargedProjectiles chargedProjectilesComponent = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES,ChargedProjectiles.EMPTY);
-                List<ItemStack> list = new ArrayList<>(List.copyOf(chargedProjectilesComponent.getItems()));
+                List<ItemStack> list = new ArrayList<>(List.copyOf(me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent)));
                 
                 list.add(otherStack.split(1));
                 stack.set(DataComponents.CHARGED_PROJECTILES,Compat.chargedProjectiles(list));
@@ -167,7 +167,7 @@ public class CopperDiscItem extends Item {
         }
         if (itemStack.is(ModItems.COPPER_DISC)) {
             if (chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty()){
-                ArrayList<ItemStack> list = new ArrayList<>(chargedProjectilesComponent.getItems());
+                ArrayList<ItemStack> list = new ArrayList<>(me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent));
                 jukeboxBlockEntity.setSongItemWithoutPlaying(list.removeFirst());
                 jukeboxBlockEntity.tryForcePlaySong();
                 world.setBlock(
@@ -202,12 +202,12 @@ public class CopperDiscItem extends Item {
             tooltip.add(Component.translatable("item.arbalests.copper_disc.right_click_request").withStyle(ChatFormatting.GRAY));
 
             assert chargedProjectilesComponent != null;
-            if (!chargedProjectilesComponent.getItems().isEmpty())
+            if (!me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent).isEmpty())
                 tooltip.add(CommonComponents.SPACE);
         }
 
         if (chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty()) {
-            List<ItemStack> itemList = chargedProjectilesComponent.getItems();
+            List<ItemStack> itemList = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent);
             if (AMOUNT > 1){
                 tooltip.add(Component.translatable("item.arbalests.copper_disc.music").withStyle(ChatFormatting.DARK_PURPLE));
             }

@@ -31,7 +31,7 @@ public class CopperDiscVariationTypeProperty implements SelectItemModelProperty<
         if (chargedProjectilesComponent == null || chargedProjectilesComponent.isEmpty()) {
             return CopperDiscItem.Music.NONE;
         } else {
-            ItemStack temp = chargedProjectilesComponent.getItems().getFirst();
+            ItemStack temp = me.gv0id.arbalests.util.Compat.items(chargedProjectilesComponent).getFirst();
             return CopperDiscItem.getMusic(temp);
         }
     }
