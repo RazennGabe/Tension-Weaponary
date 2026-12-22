@@ -69,7 +69,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         //?}
         matrixStack.pushPose();
 
-        matrixStack.translate(0,0.15,0);
+        matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT, 0);
 
         matrixStack.mulPose(Axis.YP.rotationDegrees(musicDiscEntityState.yaw - 90.0F));
         matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.pitch + 90.0F));
@@ -142,7 +142,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.direction = musicDiscEntity.getDeltaMovement().normalize();
         ItemStack itemStack = musicDiscEntity.getStack();
         this.itemModelManager.updateForNonLiving(musicDiscEntityState.itemRenderState, itemStack, ItemDisplayContext.FIXED, musicDiscEntity);
-        musicDiscEntityState.rotation = musicDiscEntity.getRotation();
+        musicDiscEntityState.rotation = musicDiscEntity.getSpin(f);
         musicDiscEntityState.glow = musicDiscEntity.getType() == EntityType.GLOW_ITEM_FRAME;
         musicDiscEntityState.owner = musicDiscEntity.getOwner();
         musicDiscEntityState.onGround = musicDiscEntity.ground;

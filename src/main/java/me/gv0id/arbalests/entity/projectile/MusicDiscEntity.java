@@ -42,6 +42,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
@@ -129,6 +130,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.inGroundTime > 4) {
             this.dealtDamage = 0;
             this.ground = true;
+        }
+        if (this.level().isClientSide()) {
+            this.tickSpin();
         }
         if (this.inGroundTime < 1){
             float rotation = this.getEntityData().get(ROTATION);
@@ -487,6 +491,39 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public float getRotation(){
         return this.getEntityData().get(ROTATION) - 180F;
     }
+
+    /// The spin drawn on the client, between this tick's and the last: the synced rotation only changes once a
+    /// tick, in big steps, so the client spins its own copy and the renderer interpolates it.
+    private float spin;
+    private float spinO;
+    private boolean spinStarted;
+
+    public float getSpin(float partialTick) {
+        return Mth.lerp(partialTick, this.spinO, this.spin);
+    }
+
+    private void tickSpin() {
+        if (!this.spinStarted) {
+            this.spin = this.getRotation();
+            this.spinStarted = true;
+        }
+        if (this.spin > 3600.0F) {
+            this.spin -= 3600.0F;
+        }
+        this.spinO = this.spin;
+        if (this.inGroundTime < 1) {
+            this.spin += ROTATION_SPEED;
+        }
+    }
+
+    /// The disc is drawn around this point, so its trail starts here too.
+    @Override
+    public Vec3 trailOrigin(float partialTick) {
+        return this.getPosition(partialTick).add(0.0, RENDER_HEIGHT, 0.0);
+    }
+
+    /// Height above the entity's position that the renderer draws the disc at.
+    public static final double RENDER_HEIGHT = 0.15;
 
 
     //? if >=1.21.6 {

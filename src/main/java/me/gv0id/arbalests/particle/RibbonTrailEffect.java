@@ -58,6 +58,11 @@ public record RibbonTrailEffect(ParticleType<RibbonTrailEffect> type, int color,
     /// Implemented by entities whose trail changes width as they fly: 1 is the trail's full width, 0 hides it.
     public interface Source {
         float trailWidth();
+
+        /// Where the trail starts, if not at the entity's eyes: the point its renderer draws around.
+        default net.minecraft.world.phys.Vec3 trailOrigin(float partialTick) {
+            return null;
+        }
     }
 
     public float red() { return (this.color >> 16 & 0xFF) / 255.0F; }

@@ -71,6 +71,10 @@ public class RibbonTrailParticle extends ArbParticle {
     }
 
     private Vec3 anchor(float partialTick) {
+        if (this.target instanceof RibbonTrailEffect.Source source) {
+            Vec3 origin = source.trailOrigin(partialTick);
+            if (origin != null) return origin;
+        }
         return this.target.getEyePosition(partialTick);
     }
 
