@@ -406,7 +406,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void collideWith(MusicDiscEntity other, Vec3 contact) {
         // This disc's move this tick ends where it touched the other (not a whole tick's move past it), so the two
         // trails and the rings meet at one point
-        Vec3 normal = contact.subtract(other.getBoundingBox().getCenter());
+        Vec3 normal = contact.subtract(other.position());
         if (normal.lengthSqr() < 1.0E-6) normal = this.getDeltaMovement().reverse();
         if (normal.lengthSqr() < 1.0E-6) return;
         normal = normal.normalize();
@@ -433,7 +433,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // One ring per disc in its own colour, both at the middle between them along the line joining them, each
         // nudged toward its own disc (so they don't overlap and fight), bigger the faster they met
         float size = impactSize(closing, CLASH_REFERENCE_SPEED);
-        Vec3 middle = contact.add(0.0, RENDER_HEIGHT, 0.0);
+        // Halfway between the two discs, lying across the line joining them: the plane they bounce off as mirror images
+        Vec3 middle = contact.add(other.position()).scale(0.5).add(0.0, RENDER_HEIGHT, 0.0);
         this.shockwave(ModParticles.DISC_TARGET_BOOM, normal, middle.add(normal.scale(CLASH_RING_GAP)), size);
         other.shockwave(ModParticles.DISC_TARGET_BOOM, normal.reverse(), middle.subtract(normal.scale(CLASH_RING_GAP)), size);
         if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
