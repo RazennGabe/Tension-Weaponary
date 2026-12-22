@@ -131,11 +131,25 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected double getDefaultGravity() {
         // A thrown disc glides: lighter than an arrow on the way out, and none while it homes back to its owner
-        if (this.BOOMERANG && this.getOwner() != null) return this.returning() ? 0.0 : DISC_GRAVITY;
+        if (this.BOOMERANG && this.getOwner() != null) return this.returning() ? 0.0 : DISC_GRAVITY - this.lift();
         return super.getDefaultGravity();
     }
 
-    private static final double DISC_GRAVITY = 0.01;
+    private static final double DISC_GRAVITY = 0.03;
+    /// Horizontal speed (blocks per tick) at which the disc's lift holds it up completely.
+    private static final double FULL_LIFT_SPEED = 1.0;
+
+    /// Lift, like a frisbee: the disc levels out (see tickDiscNormal), and a level disc moving sideways through the air
+    /// is held up, the more the faster it goes (with the square of its speed), up to all of its weight. Flying steeply
+    /// up or down, it gets less: its face meets the air edge-on less.
+    private double lift() {
+        Vec3 velocity = this.getDeltaMovement();
+        double horizontal = velocity.horizontalDistanceSqr();
+        double total = velocity.lengthSqr();
+        if (total < 1.0E-6) return 0.0;
+        double level = Math.sqrt(horizontal / total);
+        return DISC_GRAVITY * Math.min(1.0, horizontal / (FULL_LIFT_SPEED * FULL_LIFT_SPEED)) * level;
+    }
     /// Hitting a block slower than this (blocks per tick) ends the bouncing.
     private static final double MIN_BOUNCE_SPEED = 0.3;
     /// Ticks a returning disc waits for a missing owner (a relog) before it gives up and falls.
@@ -747,6 +761,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// down, or bounces back, and the disc and its trail twisted with them.
     private Vec3 discNormal;
     private Vec3 discNormalO;
+    /// How much of the way to level the disc turns each tick.
+    private static final double LEVELLING = 0.12;
 
     private void tickDiscNormal() {
         if (this.discNormal == null) {
@@ -756,7 +772,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 velocity = this.getDeltaMovement();
         if (this.inGroundTime < 1 && velocity.lengthSqr() > 1.0E-6) {
             Vec3 direction = velocity.normalize();
-            Vec3 normal = this.discNormal.subtract(direction.scale(this.discNormal.dot(direction)));
+            // It tries to fly level, face up, which is what gives it lift: each tick it turns part of the way there
+            Vec3 up = this.discNormal.y < 0.0 ? new Vec3(0.0, -1.0, 0.0) : new Vec3(0.0, 1.0, 0.0);
+            Vec3 levelled = this.discNormal.scale(1.0 - LEVELLING).add(up.scale(LEVELLING));
+            Vec3 normal = levelled.subtract(direction.scale(levelled.dot(direction)));
             if (normal.lengthSqr() < 1.0E-4) {
                 // Flying straight along the old normal: any face across the flight will do
                 normal = direction.cross(Math.abs(direction.x) < 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 0.0, 1.0));
