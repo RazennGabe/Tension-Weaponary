@@ -360,8 +360,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             pDmg++;
         }
 
-        Entity target = targetNearest(this.getOwner(), null,null);
-        if (target != null){
+        Entity target = deflector instanceof Projectile ? null : targetNearest(this.getOwner(), null,null);
+        if (deflector instanceof Projectile shot && shot.getDeltaMovement().lengthSqr() > 1.0E-6) {
+            // Struck by another projectile (an arrow...): sent the way that projectile was flying, with no target lock,
+            // so a shot can steer it. Vanilla's aim deflection goes by the projectile's facing, which for arrows is
+            // mirrored from their flight.
+            this.setDeltaMovement(shot.getDeltaMovement().normalize().scale(PROJECTILE_DEFLECT_SPEED));
+        }
+        else if (target != null){
             Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
             double vel = this.getDeltaMovement().length();
             this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
@@ -810,6 +816,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
+    /// Speed (blocks per tick) a disc leaves at when another projectile knocks it.
+    private static final double PROJECTILE_DEFLECT_SPEED = 1.3;
     /// How far each disc's clash ring sits from the middle, toward its own disc.
     private static final double CLASH_RING_GAP = 0.06;
     private static final double WALL_REFERENCE_SPEED = 1.0;
