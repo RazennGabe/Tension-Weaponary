@@ -33,6 +33,7 @@ public class ProjectileEntityMixin {
         if (deflected && (Object)this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc
                 && !(instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)) {
             disc.deflectSound();
+            disc.clashRing();
         }
         return deflected;
     }

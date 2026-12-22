@@ -28,6 +28,8 @@ public class ModParticles{
     public static final ParticleType<AngularColoredParticleEffect> ANGULAR_BOOM = register("angular_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Shockwave ring of a Copper Disc struck by a player, facing its new direction.
     public static final ParticleType<AngularColoredParticleEffect> DISC_BOOM = register("disc_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    /// Hitting another projectile, or being hit by one: the strike animation in the disc's colour.
+    public static final ParticleType<AngularColoredParticleEffect> DISC_CLASH_BOOM = register("disc_clash_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Skipping on water: flat on the surface.
     public static final ParticleType<AngularColoredParticleEffect> DISC_WATER_BOOM = register("disc_water_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Hitting a mob and flying on to the next target, a tick later, facing the new way.
