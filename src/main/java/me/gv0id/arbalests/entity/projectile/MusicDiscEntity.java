@@ -1465,7 +1465,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         double speed = this.getDeltaMovement().length();
         if (speed < WAKE_MIN_SPEED || this.tickCount % WAKE_INTERVAL != 0) return;
         Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-        float size = (float) (speed / WAKE_MIN_SPEED);
+        float size = (float) Math.min(WAKE_MAX_SIZE, WAKE_SIZE * speed / WAKE_MIN_SPEED);
         // Only fully underwater: the whole ring (its quad reaches 6 x 0.03 x size from the middle) below the surface
         if (this.waterDepth(at) < 6.0 * 0.03 * size) return;
         this.shockwave(ModParticles.DISC_WAKE_BOOM, this.getDeltaMovement(), at, size);
@@ -1829,7 +1829,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final int CLASH_IGNORE_TICKS = 3;
     private static final double WALL_REFERENCE_SPEED = 1.0;
     private static final double WATER_REFERENCE_SPEED = 0.6;
-    private static final int WAKE_INTERVAL = 3;
+    private static final int WAKE_INTERVAL = 6;
+    /// A wake ring's size at the slowest speed that makes one, and the biggest it gets.
+    private static final double WAKE_SIZE = 0.6;
+    private static final double WAKE_MAX_SIZE = 1.5;
     /// Slowest horizontal speed (blocks per tick) that still skips: coming in flat, and at the steepest angle.
     private static final double SKIP_MIN_SPEED_FLAT = 0.1;
     private static final double SKIP_MIN_SPEED_STEEP = 0.35;
