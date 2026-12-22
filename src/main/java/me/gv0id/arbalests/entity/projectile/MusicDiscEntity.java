@@ -334,9 +334,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// next): it is spent.
     private void endTracking(boolean spend) {
         boolean wasCosmic = this.isCosmic();
+        boolean wasTracking = this.isTracking();
         this.trackTarget = null;
         this.trackHeading = null;
         if (this.level().isClientSide()) return;
+        // Back to a speed it can fly (and come home) at: a curve leaves it far faster than a throw, which made it
+        // circle round its owner on the way back
+        if (wasTracking && this.getDeltaMovement().length() > AFTER_CURVE_SPEED) {
+            this.setDeltaMovement(this.getDeltaMovement().normalize().scale(AFTER_CURVE_SPEED));
+        }
         this.getEntityData().set(COSMIC, false);
         if (wasCosmic && spend) this.spend();
     }
@@ -484,6 +490,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
             this.setTheme(this.hitCanReflect ? THEME_COSMIC : THEME_RAINBOW);
             this.chain.clear();
+            this.flicker = player;
+            this.lookRetargeted = false;
             Entity target;
             if (this.hitCanReflect) {
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
@@ -609,7 +617,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Entity best = null;
         double bestCos = FLICK_CONE_COS;
         for (Entity entity : this.level().getEntities(player, player.getBoundingBox().inflate(FLICK_RANGE))) {
-            if (!(entity instanceof LivingEntity) || !entity.isAlive() || entity == this || entity.isSpectator()) continue;
+            if (!(entity instanceof LivingEntity) || !entity.isAlive() || entity == this || entity.isSpectator()
+                    || this.chain.contains(entity.getId())) continue;
             Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
             double distance = to.length();
             if (distance > FLICK_RANGE || distance < 1.0E-3) continue;
@@ -629,8 +638,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.trackHeading != null) this.tickHeading(this.trackHeading);
             return;
         }
-        if (!target.isAlive() || target.level() != this.level() || ++this.trackTicks > TRACK_MAX_TICKS) {
+        if (++this.trackTicks > TRACK_MAX_TICKS) {
             this.stopTracking();
+            return;
+        }
+        if (!target.isAlive() || target.level() != this.level()) {
+            // Its target is gone: a new way from its flicker's look, or it stops curving
+            if (!this.lookRetarget()) this.stopTracking();
             return;
         }
         Vec3 to = target.getBoundingBox().getCenter().subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
@@ -640,7 +654,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.chain.add(target.getId());
             Entity next = this.isCosmic() ? this.nextChainTarget() : null;
             if (next == null) {
-                this.stopTracking();
+                // Nothing left: it picks a new way from where its flicker looks (a rainbow disc once), or stops
+                if (!this.lookRetarget()) this.stopTracking();
                 return;
             }
             this.trackTarget = next;
@@ -648,6 +663,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         this.trackClosest = Math.min(this.trackClosest, distance);
+        this.cosmicBooms();
         Vec3 velocity = this.getDeltaMovement();
         double speed = Math.min(TRACK_MAX_SPEED, Math.max(velocity.length(), TRACK_MIN_SPEED) * TRACK_ACCELERATION);
         Vec3 way = target.isInWater() ? to.normalize() : this.overWater(to.normalize());
@@ -669,7 +685,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.stopTracking();
             return;
         }
+        this.cosmicBooms();
         Vec3 velocity = this.getDeltaMovement();
+        // A cosmic disc that has come round onto its way has finished that move: it takes a new one from its flicker's
+        // look (a target there, or the way they look)
+        if (this.isCosmic() && velocity.lengthSqr() > 1.0E-6 && velocity.normalize().dot(way) >= HEADING_DONE_COS && this.trackTicks % 10 == 0) {
+            if (this.lookRetarget()) return;
+        }
         double speed = Math.min(TRACK_MAX_SPEED, Math.max(velocity.length(), TRACK_MIN_SPEED) * TRACK_ACCELERATION);
         Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? way : velocity.normalize();
         Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(way.scale(TRACK_TURN));
@@ -689,6 +711,39 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 flat = new Vec3(way.x, 0.0, way.z);
         return flat.lengthSqr() < 0.04 ? null : flat.normalize();
     }
+
+    /// Who last flicked it, and whether a rainbow disc has had its one new way from their look.
+    private @Nullable Player flicker;
+    private boolean lookRetargeted;
+    /// Fastest a disc flies on once its curve is over (blocks per tick).
+    private static final double AFTER_CURVE_SPEED = 1.6;
+    /// A heading counts as reached within this (cosine; about 8 degrees).
+    private static final double HEADING_DONE_COS = 0.99;
+
+    /// A new way from where its flicker looks: the target nearest their look (as a flick picks), or with none the way
+    /// they look. A rainbow disc gets this once, a cosmic one each time. Returns whether it took one.
+    private boolean lookRetarget() {
+        Player player = this.flicker;
+        if (player == null || !player.isAlive() || player.level() != this.level()) return false;
+        if (!this.isCosmic() && this.lookRetargeted) return false;
+        this.lookRetargeted = true;
+        Vec3 look = player.getLookAngle();
+        Entity target = this.flickTarget(player, look);
+        this.trackTarget = target;
+        this.trackHeading = target == null ? look.normalize() : null;
+        this.trackClosest = Double.MAX_VALUE;
+        this.lockRing(ModParticles.DISC_STRIKE_RING, REDIRECT_RING_SIZE);
+        return true;
+    }
+
+    /// A cosmic disc sets off cosmic sonic booms now and then as it flies.
+    private void cosmicBooms() {
+        if (!this.isCosmic() || this.trackTicks % COSMIC_BOOM_EVERY != 0) return;
+        this.shockwave(ModParticles.DISC_STRIKE_RING, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0), COSMIC_BOOM_SIZE);
+    }
+
+    private static final int COSMIC_BOOM_EVERY = 8;
+    private static final float COSMIC_BOOM_SIZE = 0.9F;
 
     /// What a flicked disc has hit (or missed) on this run, by entity id, so it goes on to others.
     private final java.util.Set<Integer> chain = new java.util.HashSet<>();
@@ -1806,6 +1861,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.trackTarget = next;
                 this.trackHeading = null;
                 this.trackClosest = Double.MAX_VALUE;
+                if (cosmic) this.getEntityData().set(COSMIC, true);
+                this.dealtDamage = Math.max(this.dealtDamage, 1);
+                this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
+                return;
+            }
+            // Out of targets before its last: it picks a new way from where its flicker looks (a rainbow disc once)
+            if ((cosmic || this.chain.size() < RAINBOW_CHAIN) && this.lookRetarget()) {
                 if (cosmic) this.getEntityData().set(COSMIC, true);
                 this.dealtDamage = Math.max(this.dealtDamage, 1);
                 this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
