@@ -62,6 +62,15 @@ public final class ClientCompat {
     ));
     *///?}
 
+    /// Vanilla's end portal: the moving starfield (position-only vertices).
+    public static RenderType endPortal() {
+        //? if >=1.21.11 {
+        /*return net.minecraft.client.renderer.rendertype.RenderTypes.endPortal();
+        *///?} else {
+        return RenderType.endPortal();
+        //?}
+    }
+
     /// Full-bright, translucent, unlit texture (what RenderType.translucentParticle used to be).
     public static RenderType translucent(ResourceLocation texture) {
         //? if >=1.21.11 {

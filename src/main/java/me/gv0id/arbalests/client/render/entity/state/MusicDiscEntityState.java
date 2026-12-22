@@ -18,4 +18,6 @@ public class MusicDiscEntityState extends EntityRenderState {
     /// How unstable the disc is (0 to 1), and whether its halo has broken.
     public float instability;
     public boolean broken;
+    /// The cosmic trail's points, relative to the disc as drawn, oldest first, ending at the disc (empty if none).
+    public java.util.List<Vec3> cosmicTrail = java.util.List.of();
 }

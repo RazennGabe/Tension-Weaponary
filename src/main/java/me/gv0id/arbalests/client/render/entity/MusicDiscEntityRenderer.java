@@ -68,6 +68,17 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         *///?} else {
         super.render(musicDiscEntityState, matrixStack, vertexConsumerProvider, i);
         //?}
+        // The cosmic trail: vanilla's end portal starfield along the last ticks of flight
+        if (musicDiscEntityState.cosmicTrail.size() > 1) {
+            java.util.List<Vec3> trail = musicDiscEntityState.cosmicTrail;
+            Vec3 cameraAt = ClientCompat.position(ClientCompat.camera()).subtract(musicDiscEntityState.x, musicDiscEntityState.y, musicDiscEntityState.z);
+            //? if >=1.21.9 {
+            /*vertexConsumerProvider.submitCustomGeometry(matrixStack, ClientCompat.endPortal(), (pose, consumer) -> cosmicTrail(trail, cameraAt, pose, consumer));
+            *///?} else {
+            cosmicTrail(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(ClientCompat.endPortal()));
+            //?}
+        }
+
         matrixStack.pushPose();
 
         matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT, 0);
@@ -115,6 +126,34 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
 
 
+    /// Half the cosmic trail's width at the disc; it narrows to a point at its tail.
+    private static final float COSMIC_TRAIL_WIDTH = 0.22F;
+
+    /// A ribbon through the points, facing the camera, as quads (both windings, so it shows from either side).
+    private static void cosmicTrail(java.util.List<Vec3> points, Vec3 camera, PoseStack.Pose pose, VertexConsumer out) {
+        int count = points.size();
+        Vec3[] left = new Vec3[count];
+        Vec3[] right = new Vec3[count];
+        for (int i = 0; i < count; i++) {
+            Vec3 point = points.get(i);
+            Vec3 along = points.get(Math.min(i + 1, count - 1)).subtract(points.get(Math.max(i - 1, 0)));
+            Vec3 side = along.cross(camera.subtract(point));
+            side = side.lengthSqr() < 1.0E-8 ? new Vec3(0.0, 1.0, 0.0) : side.normalize();
+            double half = COSMIC_TRAIL_WIDTH * i / (double) (count - 1);
+            left[i] = point.add(side.scale(half));
+            right[i] = point.subtract(side.scale(half));
+        }
+        for (int i = 0; i < count - 1; i++) {
+            Vec3 a = left[i], b = right[i], c = right[i + 1], d = left[i + 1];
+            vertex(out, pose, a); vertex(out, pose, b); vertex(out, pose, c); vertex(out, pose, d);
+            vertex(out, pose, d); vertex(out, pose, c); vertex(out, pose, b); vertex(out, pose, a);
+        }
+    }
+
+    private static void vertex(VertexConsumer out, PoseStack.Pose pose, Vec3 at) {
+        out.addVertex(pose, (float) at.x, (float) at.y, (float) at.z);
+    }
+
     public static LayerDefinition getHighlightTexturedModelData() {
         MeshDefinition modelData = new MeshDefinition();
         PartDefinition modelPartData = modelData.getRoot();
@@ -155,5 +194,15 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.onGround = musicDiscEntity.ground;
         musicDiscEntityState.instability = musicDiscEntity.instabilityFraction();
         musicDiscEntityState.broken = musicDiscEntity.isUnstable();
+        java.util.Collection<Vec3> trail = musicDiscEntity.getCosmicTrail();
+        if (trail.isEmpty()) {
+            musicDiscEntityState.cosmicTrail = java.util.List.of();
+        } else {
+            Vec3 at = new Vec3(musicDiscEntityState.x, musicDiscEntityState.y + MusicDiscEntity.RENDER_HEIGHT, musicDiscEntityState.z);
+            java.util.List<Vec3> points = new java.util.ArrayList<>(trail.size() + 1);
+            for (Vec3 point : trail) points.add(point.subtract(musicDiscEntityState.x, musicDiscEntityState.y, musicDiscEntityState.z));
+            points.add(at.subtract(musicDiscEntityState.x, musicDiscEntityState.y, musicDiscEntityState.z));
+            musicDiscEntityState.cosmicTrail = points;
+        }
     }
 }
