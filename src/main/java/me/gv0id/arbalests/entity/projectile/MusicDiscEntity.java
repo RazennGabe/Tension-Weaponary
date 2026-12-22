@@ -486,9 +486,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// With a recovery compass on its maker, the compass is bound to where it lands, and a small End island is raised
     /// there for it to land on (unless that is on or by a structure, where it lands on what is there). Returns where
     /// it lands, or null when there is none.
-    /// How far from the End's centre a Cosmic Disc made in the End lands (blocks; out among the outer islands).
-    private static final double END_RANDOM_MIN = 1500.0;
-    private static final double END_RANDOM_MAX = 6000.0;
+    /// How far from where it was made a Cosmic Disc made in the End lands (blocks, a random way).
+    private static final double END_RANDOM_MIN = 300.0;
+    private static final double END_RANDOM_MAX = 1000.0;
 
     private @Nullable Vec3 becomeCosmicDisc(ServerLevel level) {
         Player maker = this.flicker != null ? this.flicker : this.getOwner() instanceof Player player ? player : null;
@@ -505,7 +505,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             to = level;
             double angle = this.random.nextDouble() * Mth.TWO_PI;
             double distance = END_RANDOM_MIN + this.random.nextDouble() * (END_RANDOM_MAX - END_RANDOM_MIN);
-            at = new Vec3(Math.cos(angle) * distance, 64.0, Math.sin(angle) * distance);
+            at = new Vec3(this.getX() + Math.cos(angle) * distance, 64.0, this.getZ() + Math.sin(angle) * distance);
         } else {
             to = me.gv0id.arbalests.util.CosmicPortal.end(level);
             // (with a recovery compass it works before anyone has been to the End too: its spot is made when the End
