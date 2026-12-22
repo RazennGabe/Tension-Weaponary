@@ -74,21 +74,37 @@ public final class SaveData {
     }
 
     public float getFloat(String key, float fallback) {
+        //? if >=1.21.5 {
+        /*return tag.getFloatOr(key, fallback);
+        *///?} else {
         return tag.contains(key, Tag.TAG_ANY_NUMERIC) ? tag.getFloat(key) : fallback;
+        //?}
     }
 
     public int getInt(String key, int fallback) {
+        //? if >=1.21.5 {
+        /*return tag.getIntOr(key, fallback);
+        *///?} else {
         return tag.contains(key, Tag.TAG_ANY_NUMERIC) ? tag.getInt(key) : fallback;
+        //?}
     }
 
     public boolean getBoolean(String key, boolean fallback) {
+        //? if >=1.21.5 {
+        /*return tag.getBooleanOr(key, fallback);
+        *///?} else {
         return tag.contains(key, Tag.TAG_BYTE) ? tag.getBoolean(key) : fallback;
+        //?}
     }
 
     public ItemStack getStack(String key) {
+        //? if >=1.21.5 {
+        /*return tag.getCompound(key).flatMap(compound -> ItemStack.parse(lookup, compound)).orElse(ItemStack.EMPTY);
+        *///?} else {
         return tag.contains(key, Tag.TAG_COMPOUND)
                 ? ItemStack.parse(lookup, tag.getCompound(key)).orElse(ItemStack.EMPTY)
                 : ItemStack.EMPTY;
+        //?}
     }
 
     public void putFloat(String key, float value) {

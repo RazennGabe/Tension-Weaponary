@@ -7,7 +7,10 @@ uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
 
 uniform float GameTime;
-uniform int EndPortalLayers;
+// Layer count, set by the game as a define (EndPortalLayers used to be a uniform)
+#ifndef PORTAL_LAYERS
+#define PORTAL_LAYERS 15
+#endif
 
 in vec4 texProj0;
 in vec2 texCord0;
@@ -84,7 +87,7 @@ void main() {
 
     if (maskColor.r < 0.01 && maskColor.g < 0.01 && maskColor.b < 0.01) {
         vec3 color = textureProj(Sampler1, texProj0).rgb * COLORS[0];
-        for (int i = 0; i < EndPortalLayers; i++) {
+        for (int i = 0; i < PORTAL_LAYERS; i++) {
             color += textureProj(Sampler2, texProj0 * end_portal_layer(float(i + 1))).rgb * COLORS[i];
         }
         fragColor = vec4(color, 1.0);

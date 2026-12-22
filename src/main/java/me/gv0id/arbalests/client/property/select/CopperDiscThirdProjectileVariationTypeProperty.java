@@ -50,7 +50,7 @@ public class CopperDiscThirdProjectileVariationTypeProperty implements SelectIte
         return TYPE;
     }
     //?}
-    //? if >=1.21.11 {
+    //? if >=1.21.5 {
     /*@Override
     public com.mojang.serialization.Codec<ItemVariation> valueCodec() {
         return ItemVariation.CODEC;

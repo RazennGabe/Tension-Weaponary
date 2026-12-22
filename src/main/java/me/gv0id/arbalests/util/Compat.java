@@ -68,7 +68,7 @@ public final class Compat {
     }
 
     public static void snapTo(Entity entity, double x, double y, double z, float yRot, float xRot) {
-        //? if >=1.21.11 {
+        //? if >=1.21.5 {
         /*entity.snapTo(x, y, z, yRot, xRot);
         *///?} else {
         entity.moveTo(x, y, z, yRot, xRot);
@@ -101,8 +101,8 @@ public final class Compat {
 
     /// Tooltip lines an item stack would show on its own (item text plus component details such as discs and fireworks).
     public static void addStackDetails(ItemStack stack, Item.TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        //? if >=1.21.11 {
-        /*stack.addDetailsToTooltip(context, TooltipDisplay.DEFAULT, null, flag, lines::add);
+        //? if >=1.21.5 {
+        /*stack.addDetailsToTooltip(context, net.minecraft.world.item.component.TooltipDisplay.DEFAULT, null, flag, lines::add);
         *///?} else {
         JukeboxPlayable jukebox = stack.get(DataComponents.JUKEBOX_PLAYABLE);
         if (jukebox != null) jukebox.addToTooltip(context, lines::add, flag);

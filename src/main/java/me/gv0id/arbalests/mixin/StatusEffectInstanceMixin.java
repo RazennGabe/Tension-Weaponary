@@ -20,7 +20,7 @@ public class StatusEffectInstanceMixin {
     @Unique
     LivingEntity entity;
 
-    //? if >=1.21.11 {
+    //? if >=1.21.5 {
     /*@Inject(method = "tickServer", at = @At("HEAD"))
     void updateInject(net.minecraft.server.level.ServerLevel level, LivingEntity entity, Runnable overwriteCallback, CallbackInfoReturnable<Boolean> cir){
     *///?} else {
@@ -35,7 +35,7 @@ public class StatusEffectInstanceMixin {
     private Holder<MobEffect> effect;
 
     @Inject(method = "tickDownDuration", at = @At("HEAD"), cancellable = true)
-    //? if >=1.21.11 {
+    //? if >=1.21.5 {
     /*void updateDurationInject(org.spongepowered.asm.mixin.injection.callback.CallbackInfo cir){
     *///?} else {
     void updateDurationInject(CallbackInfoReturnable<Integer> cir){

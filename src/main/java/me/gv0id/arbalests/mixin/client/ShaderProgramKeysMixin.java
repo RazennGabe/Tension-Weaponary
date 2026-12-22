@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.mixin.client;
 
-//? if >=1.21.11 || <1.21.2 {
+//? if >=1.21.5 || <1.21.2 {
 /*import org.spongepowered.asm.mixin.Mixin;
 
 @Mixin(net.minecraft.client.Minecraft.class)

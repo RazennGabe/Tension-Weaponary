@@ -182,7 +182,7 @@ public class CopperDiscItem extends Item {
         return InteractionResult.PASS;
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.5 {
     /*@Override
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> consumer, TooltipFlag type) {
         List<Component> tooltip = new java.util.ArrayList<>();

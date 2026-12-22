@@ -107,7 +107,7 @@ public class HeldItemRendererMixin {
                     }
                 }
 
-                //? if >=1.21.11 {
+                //? if >=1.21.5 {
                 /*((ItemInHandRenderer)(Object)this).renderItem(
                         player,
                         item,

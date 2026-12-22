@@ -36,7 +36,7 @@ import java.util.WeakHashMap;
 /// - `shader`: always the custom shader, even with a shader pack.
 /// - `baked`: always the baked textures.
 ///
-/// The custom shader only exists on 1.21.2 - 1.21.10; every other version always draws the baked textures.
+/// The custom shader exists on 1.21.2 - 1.21.5 so far (the other versions are being ported); every other version always draws the baked textures.
 public final class CosmicParticles {
     public enum Mode { AUTO, SHADER, BAKED }
 
@@ -59,7 +59,7 @@ public final class CosmicParticles {
 
     /// Whether cosmic particles should draw with the custom end-portal shader right now.
     public static boolean useShader() {
-        //? if >=1.21.2 && <1.21.11 {
+        //? if >=1.21.2 && <1.21.6 {
         long now = System.nanoTime();
         if (now - lastCheck > 500_000_000L || lastCheck == 0) {
             // Particles ask several times per frame; the shader pack state only changes when the player switches packs

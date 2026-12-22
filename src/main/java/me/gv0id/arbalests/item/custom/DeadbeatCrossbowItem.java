@@ -235,7 +235,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
 
     // Tick Functions
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - //
-    //? if >=1.21.11 {
+    //? if >=1.21.5 {
     /*@Override
     public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel world, Entity entity, @Nullable net.minecraft.world.entity.EquipmentSlot equipmentSlot) {
         super.inventoryTick(stack, world, entity, equipmentSlot);
@@ -687,7 +687,7 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         return new Vector3f(vector3f).rotateAxis(yaw * (float) (Math.PI / 180.0), vector3f3.x, vector3f3.y, vector3f3.z);
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.5 {
     /*@Override
     public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> consumer, TooltipFlag type) {
         List<Component> tooltip = new java.util.ArrayList<>();

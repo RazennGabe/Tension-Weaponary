@@ -17,6 +17,15 @@ deps.fabric_api = "0.119.4+1.21.4"
 mod.mc_compat = "[1.21.4]"
 deps.neo_loader = "21.4.161"
 
+["1.21.5"]
+mod.mc_releases = ["1.21.5"]
+[fabric."1.21.5"]
+mod.mc_compat = ">=1.21.5 <1.21.6"
+deps.fabric_api = "0.128.2+1.21.5"
+[neoforge."1.21.5"]
+mod.mc_compat = "[1.21.5]"
+deps.neo_loader = "21.5.101"
+
 ["1.21.11"]
 mod.mc_releases = ["1.21.11"]
 
