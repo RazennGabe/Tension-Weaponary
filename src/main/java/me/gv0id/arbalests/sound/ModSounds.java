@@ -26,6 +26,8 @@ public final class ModSounds {
     /// A flick: a quick swish, with a bell chime under it (CC0, from OpenGameArt; see the sounds' CREDITS.txt).
     public static final SoundEvent COPPER_DISC_FLICK = register("entity.copper_disc.flick");
     public static final SoundEvent COPPER_DISC_FLICK_CHIME = register("entity.copper_disc.flick_chime");
+    /// A cosmic disc's boom: the End's sky flash, carried by the mod so it plays before 1.21.9 too.
+    public static final SoundEvent COPPER_DISC_COSMIC_BOOM = register("entity.copper_disc.cosmic_boom");
 
     private ModSounds() {
     }

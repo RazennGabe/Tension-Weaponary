@@ -242,5 +242,18 @@
         "name": "arbalests:copper_disc/flick_bell_3"
       }
     ]
+  },
+  "entity.copper_disc.cosmic_boom": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.cosmic_boom",
+    "sounds": [
+      "arbalests:copper_disc/end_flash1",
+      "arbalests:copper_disc/end_flash2",
+      "arbalests:copper_disc/end_flash3",
+      "arbalests:copper_disc/end_flash4",
+      "arbalests:copper_disc/end_flash5",
+      "arbalests:copper_disc/end_flash6",
+      "arbalests:copper_disc/end_flash7",
+      "arbalests:copper_disc/end_flash8"
+    ]
   }
 }

@@ -860,15 +860,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.endFlashSound(COSMIC_BOOM_VOLUME);
     }
 
-    /// The sound of a cosmic boom: the End's sky flash (before 1.21.9, which has none, an End gateway's).
+    /// The sound of a cosmic boom: the End's sky flash (the mod's own copy, so it plays on every version).
     private void endFlashSound(float volume) {
         if (this.level().isClientSide()) return;
-        //? if >=1.21.9 {
-        /*net.minecraft.sounds.SoundEvent sound = net.minecraft.sounds.SoundEvents.WEATHER_END_FLASH;
-        *///?} else {
-        net.minecraft.sounds.SoundEvent sound = net.minecraft.sounds.SoundEvents.END_GATEWAY_SPAWN;
-        //?}
-        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), sound, net.minecraft.sounds.SoundSource.NEUTRAL,
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_COSMIC_BOOM,
+                net.minecraft.sounds.SoundSource.NEUTRAL,
                 volume, 0.9F + this.random.nextFloat() * 0.3F);
     }
 
