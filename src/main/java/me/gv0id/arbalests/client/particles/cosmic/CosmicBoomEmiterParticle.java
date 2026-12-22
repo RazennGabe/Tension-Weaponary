@@ -16,6 +16,7 @@ public class CosmicBoomEmiterParticle extends NoRenderParticle {
 
     CosmicBoomEmiterParticle(ClientLevel world, double x, double y, double z, double deviation, int maxAge, int interval) {
         super(world, x, y, z, 0.0, 0.0, 0.0);
+        me.gv0id.arbalests.client.render.ExplosionShakes.at(x, y, z, me.gv0id.arbalests.client.render.ExplosionShakes.COSMIC);
         this.deviation = deviation;
         this.lifetime = maxAge;
         this.interval = interval;

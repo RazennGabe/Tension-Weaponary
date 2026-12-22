@@ -15,6 +15,7 @@ public class SnowGustEmitterParticle extends NoRenderParticle {
 
     protected SnowGustEmitterParticle(ClientLevel clientWorld, double d, double e, double f, int interval, int maxAge) {
         super(clientWorld, d, e, f);
+        me.gv0id.arbalests.client.render.ExplosionShakes.at(d, e, f, me.gv0id.arbalests.client.render.ExplosionShakes.SNOW);
         this.lifetime = maxAge;
         this.interval = interval;
         this.level.addParticle(ModParticles.SNOW_GUST, d, e, f, 0.0, 0.0, 0.0);
