@@ -1527,6 +1527,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
         // Nudged a random hair along its facing, so two rings in the same place never sit at exactly the same depth
         at = at.add(d.scale(DEPTH_JITTER_MIN + this.random.nextDouble() * (DEPTH_JITTER_MAX - DEPTH_JITTER_MIN)));
+        // Shaken off where it should be: a little for a rainbow disc, more the closer the halo is to breaking; never
+        // for cosmic effects
+        boolean cosmic = this.theme == THEME_COSMIC || type == ModParticles.COSMIC_STRIKE || type == ModParticles.COSMIC_ANGULAR_BOOM
+                || type == ModParticles.COSMIC_RING;
+        if (!cosmic) {
+            float f = this.instabilityFraction();
+            double shake = this.theme == THEME_RAINBOW ? RAINBOW_EFFECT_SHAKE : f * f * UNSTABLE_EFFECT_SHAKE;
+            if (shake > 0.0) at = at.add((this.random.nextDouble() - 0.5) * 2.0 * shake,
+                    (this.random.nextDouble() - 0.5) * 2.0 * shake, (this.random.nextDouble() - 0.5) * 2.0 * shake);
+        }
         var effect = me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
                 ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch);
         // Cosmic effects show as far as the disc does
@@ -1536,6 +1546,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             server.sendParticles(effect, at.x, at.y, at.z, 1, 0, 0, 0, 0);
         }
     }
+
+    /// How far (blocks, at most, along each axis) a rainbow disc's effects and a nearly broken disc's are shaken off.
+    private static final double RAINBOW_EFFECT_SHAKE = 0.2;
+    private static final double UNSTABLE_EFFECT_SHAKE = 0.35;
 
     /// The velocity after bouncing off the hit face; with a target, steered toward it.
     private Vec3 bounced(BlockHitResult hit, Vec3 velocity, double strength, @Nullable Entity aimAt) {
