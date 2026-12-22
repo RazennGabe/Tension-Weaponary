@@ -103,7 +103,7 @@ public class ModParticles {
 
         // Experimental
         registrar.register(me.gv0id.arbalests.particle.ModParticles.EXPERIMENTAL_TRAIL,
-                (spriteProvider) -> new RibbonTrailParticle.Factory(spriteProvider, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.1F)));
+                (spriteProvider) -> new RibbonTrailParticle.Factory(spriteProvider, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.1F, false, true)));
 
     }
 

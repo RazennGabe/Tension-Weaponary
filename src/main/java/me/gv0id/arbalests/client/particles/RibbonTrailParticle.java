@@ -58,7 +58,15 @@ public class RibbonTrailParticle extends ArbParticle {
     private final float endWidth;
     private final float startAlpha;
     private final float endAlpha;
+    /// Whether the trail has a closed cross-section: a lens (flat trails) or a circle (round ones).
     private final boolean flat;
+    private final boolean round;
+    /// How far each half of the cross-section bulges, relative to its half width: 1 is a circle.
+    private final double bow;
+    /// Transparent border on each side of the texture, left out across the cross-section.
+    private final float textureBorder;
+    /// Round trails: the last point's normal, carried along the path so the tube never twists.
+    private Vec3 lastNormal;
 
     protected RibbonTrailParticle(ClientLevel level, Entity target, SpriteSet sprites, RibbonTrailEffect effect, Style style) {
         super(level, target.getX(), target.getY(), target.getZ(), sprites);
@@ -68,7 +76,10 @@ public class RibbonTrailParticle extends ArbParticle {
         this.endWidth = style.endWidth;
         this.startAlpha = style.startAlpha * effect.alpha();
         this.endAlpha = style.endAlpha * effect.alpha();
-        this.flat = style.flat;
+        this.flat = style.flat || style.round;
+        this.round = style.round;
+        this.bow = style.round ? 1.0 : BOW;
+        this.textureBorder = style.round ? 0.0F : TEXTURE_BORDER;
         this.setColor(effect.red(), effect.green(), effect.blue());
         this.gravity = 0.0F;
         this.hasPhysics = false;
@@ -88,6 +99,10 @@ public class RibbonTrailParticle extends ArbParticle {
     private Point point(Vec3 pos, float time, float yaw, float pitch, float partialTick) {
         float width = this.width * this.sourceWidth();
         if (!this.flat) return new Point(pos, time, width);
+        if (this.round) {
+            Vec3 normal = this.carryNormal(pos);
+            return new Point(pos, time, width, normal, normal);
+        }
         if (this.target instanceof RibbonTrailEffect.Source source) {
             Vec3 normal = source.trailNormal(partialTick);
             // The side is worked out along the path when drawing
@@ -102,6 +117,24 @@ public class RibbonTrailParticle extends ArbParticle {
         return new Point(pos, time, width, new Vec3(side.x, side.y, side.z), new Vec3(normal.x, normal.y, normal.z));
     }
 
+    /// The normal for a new point of a round trail: the last one, minus its part along the step from the last point
+    /// (parallel transport), so it turns only as much as the path does. Starts from straight up.
+    private Vec3 carryNormal(Vec3 pos) {
+        Vec3 normal = this.lastNormal != null ? this.lastNormal : new Vec3(0.0, 1.0, 0.0);
+        if (!this.points.isEmpty()) {
+            Vec3 step = pos.subtract(this.points.getLast().pos);
+            if (step.lengthSqr() > 1.0E-10) {
+                Vec3 direction = step.normalize();
+                Vec3 carried = normal.subtract(direction.scale(normal.dot(direction)));
+                if (carried.lengthSqr() < 1.0E-4) {
+                    carried = direction.cross(Math.abs(direction.x) < 0.9 ? new Vec3(1.0, 0.0, 0.0) : new Vec3(0.0, 0.0, 1.0));
+                }
+                normal = carried.normalize();
+            }
+        }
+        return normal;
+    }
+
     private float sourceWidth() {
         return this.target instanceof RibbonTrailEffect.Source source ? Math.max(0.0F, source.trailWidth()) : 1.0F;
     }
@@ -111,7 +144,9 @@ public class RibbonTrailParticle extends ArbParticle {
         if (!this.points.isEmpty() && this.points.getLast().pos.distanceToSqr(pos) < 1.0E-6) {
             return;
         }
-        this.points.add(this.point(pos, this.age, this.target.getYRot(), this.target.getXRot(), 1.0F));
+        Point point = this.point(pos, this.age, this.target.getYRot(), this.target.getXRot(), 1.0F);
+        if (this.round) this.lastNormal = point.normal;
+        this.points.add(point);
         this.setPos(pos.x, pos.y, pos.z);
     }
 
@@ -218,7 +253,7 @@ public class RibbonTrailParticle extends ArbParticle {
                     // first surface and below it for the second. Rows are evenly spaced by angle, so evenly by length
                     // along the arc, and the texture spreads evenly across it.
                     Vec3 out = sf == 0 ? normal : normal.scale(-1);
-                    double rise = half * BOW;
+                    double rise = half * this.bow;
                     double radius = (half * half + rise * rise) / (2 * rise);
                     double spread = Math.asin(half / radius);
                     for (int r = 0; r < across; r++) {
@@ -265,8 +300,8 @@ public class RibbonTrailParticle extends ArbParticle {
         // The texture is fixed to the lens: each arc runs across it from one rim to the other, so the rim (where the
         // arcs meet) always shows the texture's edge, and the middle of each arc its middle. The transparent border
         // columns are left out, so the arcs meet on the painted edge instead of a see-through gap.
-        float u0 = Mth.lerp(TEXTURE_BORDER, this.getU0(), this.getU1());
-        float u1 = Mth.lerp(1.0F - TEXTURE_BORDER, this.getU0(), this.getU1());
+        float u0 = Mth.lerp(this.textureBorder, this.getU0(), this.getU1());
+        float u1 = Mth.lerp(1.0F - this.textureBorder, this.getU0(), this.getU1());
         float[] uAt = new float[loop];
         for (int k = 0; k < loop; k++) {
             int row = k < across ? k : loop - k;
@@ -381,9 +416,15 @@ public class RibbonTrailParticle extends ArbParticle {
 
     /// How a kind of trail narrows and fades from its head (start) to its tail (end). A flat trail lies in its entity's
     /// plane (as the disc's does) instead of facing the camera.
-    public record Style(float endWidth, float startAlpha, float endAlpha, boolean flat) {
+    /// `flat`: a lens lying in the entity's plane (discs). `round`: a round tube (anything else that flies).
+    /// Neither: a flat strip facing the camera.
+    public record Style(float endWidth, float startAlpha, float endAlpha, boolean flat, boolean round) {
+        public Style(float endWidth, float startAlpha, float endAlpha, boolean flat) {
+            this(endWidth, startAlpha, endAlpha, flat, false);
+        }
+
         public Style(float endWidth, float startAlpha, float endAlpha) {
-            this(endWidth, startAlpha, endAlpha, false);
+            this(endWidth, startAlpha, endAlpha, false, false);
         }
     }
 
