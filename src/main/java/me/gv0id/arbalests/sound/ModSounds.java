@@ -15,7 +15,7 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_HIT = register("entity.copper_disc.hit");
     /// Being deflected: a ringing metal bing, bong or clink.
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
-    /// Turning back to its owner: a ringing bell strike.
+    /// Turning back to its owner: always the long, reverberating bong of the deflection sounds.
     public static final SoundEvent COPPER_DISC_RETURN = register("entity.copper_disc.return");
 
     private ModSounds() {

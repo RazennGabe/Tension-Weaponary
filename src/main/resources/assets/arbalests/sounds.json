@@ -38,11 +38,7 @@
   "entity.copper_disc.return": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.return",
     "sounds": [
-      "arbalests:copper_disc/bell_heavy_0",
-      "arbalests:copper_disc/bell_heavy_1",
-      "arbalests:copper_disc/bell_heavy_2",
-      "arbalests:copper_disc/bell_heavy_3",
-      "arbalests:copper_disc/bell_heavy_4"
+      "arbalests:copper_disc/deflect_bong1"
     ]
   }
 }
