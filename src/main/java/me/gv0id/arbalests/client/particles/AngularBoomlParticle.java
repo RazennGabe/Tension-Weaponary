@@ -45,7 +45,8 @@ public class AngularBoomlParticle extends ArbParticle {
     public void tick() {
         this.alpha -= 1F /this.lifetime;
         float full = this.quadSize / this.scale;
-        this.quadSize = (full + 0.02F * full * full) * this.scale;
+        // A shorter life grows it as fast, to the same final size
+        this.quadSize = (full + 0.02F * full * full * (10.0F / this.lifetime)) * this.scale;
         if (this.age++ >= this.lifetime) {
             this.remove();
         } else {
@@ -112,9 +113,16 @@ public class AngularBoomlParticle extends ArbParticle {
             this(spriteProvider, 1.0F);
         }
 
+        private final int lifetime;
+
         public Factory(SpriteSet spriteProvider, float scale) {
+            this(spriteProvider, scale, 10);
+        }
+
+        public Factory(SpriteSet spriteProvider, float scale, int lifetime) {
             this.spriteProvider = spriteProvider;
             this.scale = scale;
+            this.lifetime = lifetime;
         }
 
         //? if >=1.21.9 {
@@ -130,6 +138,8 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.pitch = parameters.getLerpedPitch(1);
             streakParticle.scale = this.scale;
             streakParticle.quadSize *= this.scale;
+            streakParticle.lifetime = this.lifetime;
+            streakParticle.setSpriteFromAge(this.spriteProvider);
             return streakParticle;
         }
     }

@@ -465,7 +465,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setInGround(false);
         this.markMoved();
         this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.3F);
-        this.shockwave(ModParticles.DISC_HIT_BOOM);
+        // Flat on the face it hit, just off it
+        this.shockwave(ModParticles.DISC_WALL_BOOM, face, hit.getLocation().add(face.scale(0.02)));
     }
 
     /// A shockwave ring at the disc, facing the way it now flies (sent from the server).

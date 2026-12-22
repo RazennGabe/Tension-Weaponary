@@ -29,6 +29,8 @@ public class ModParticles{
     /// Shockwave rings of a Copper Disc, facing its new direction: struck by a player, and (much smaller) hitting something.
     public static final ParticleType<AngularColoredParticleEffect> DISC_BOOM = register("disc_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     public static final ParticleType<AngularColoredParticleEffect> DISC_HIT_BOOM = register("disc_hit_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    /// Bouncing off a block: smaller and quicker still, flat on the block's face.
+    public static final ParticleType<AngularColoredParticleEffect> DISC_WALL_BOOM = register("disc_wall_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
 
     // Snow Gust
     public static final ModParticleType SNOW_FLAKE = register("snow_flake", true);
