@@ -483,7 +483,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         Vec3 look = player.getLookAngle();
-        if (this.hitLook.dot(look) <= FLICK_COS) this.flickSeen = true;
+        if (this.hitToDisc.dot(look) < FLICK_SIDE_COS) this.flickSeen = true;
         boolean settled = this.flickSeen && this.lastLook.dot(look) >= FLICK_SETTLED_COS;
         this.lastLook = look;
         if (--this.pendingHitTicks == 0 || settled) {
@@ -494,9 +494,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Whether the player has turned far enough since the hit, and where they looked last tick.
     private boolean flickSeen;
-    /// Whether the hit sent the disc onward (see onDeflection), which a flick needs.
-    private boolean hitAimed;
-    private static final double FLICK_AIM_COS = 0.5;
+    /// The way from the player to the disc when they hit it, and how far off it a flick sends the disc (cosine).
+    private Vec3 hitToDisc = Vec3.ZERO;
+    private static final double FLICK_SIDE_COS = 0.5;
     private Vec3 lastLook = Vec3.ZERO;
     /// The look counts as stopped when it moves less than this (cosine; about 4 degrees) in a tick.
     private static final double FLICK_SETTLED_COS = 0.9975;
@@ -508,7 +508,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (player == null) return;
         Vec3 endLook = player.getLookAngle();
         this.hitEye = player.getEyePosition();
-        boolean flick = this.hitAimed && (this.flickSeen || this.hitLook.dot(endLook) <= FLICK_COS);
+        // A flick: the disc sent off to the side, the way it goes (where the player ends up looking) more than 60 degrees
+        // from the way from the player to the disc when they hit it
+        boolean flick = this.flickSeen || this.hitToDisc.dot(endLook) < FLICK_SIDE_COS;
         if (flick) {
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
             this.setTheme(this.hitCanReflect ? THEME_COSMIC : THEME_RAINBOW);
@@ -888,8 +890,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Ticks the game waits to see where a player ends up looking after hitting the disc.
     private static final int FLICK_WINDOW = 3;
-    /// A flick: the player ends up looking at least this far (cosine; about 50 degrees) from where they hit it.
-    private static final double FLICK_COS = 0.64;
     /// A flick's target: up to this far from the player, within this cone (cosine; about 20 degrees) of their look.
     private static final double FLICK_RANGE = 48.0;
     private static final double FLICK_CONE_COS = 0.94;
@@ -1282,12 +1282,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.lastLook = this.hitLook;
                 this.flickSeen = false;
                 this.hitPos = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-                // A flick needs the disc sent onward, away from the player: the way it was sent within FLICK_AIM_COS
-                // of the way from the player to the disc
+                // A flick sends the disc off to the side: measured against the way from the player to the disc here
                 Vec3 toDisc = this.hitPos.subtract(player.getEyePosition());
-                Vec3 sent = this.getDeltaMovement();
-                this.hitAimed = toDisc.lengthSqr() > 1.0E-6 && sent.lengthSqr() > 1.0E-6
-                        && sent.normalize().dot(toDisc.normalize()) > FLICK_AIM_COS;
+                this.hitToDisc = toDisc.lengthSqr() > 1.0E-6 ? toDisc.normalize() : this.hitLook;
                 this.hitPreviousOwner = previousOwner;
                 this.hitWasTracking = wasTracking;
                 this.hitCanReflect = wasTracking && !this.isUnstable();
