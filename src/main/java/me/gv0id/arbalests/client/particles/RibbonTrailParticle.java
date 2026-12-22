@@ -179,7 +179,7 @@ public class RibbonTrailParticle extends ArbParticle {
                 // Lies in the entity's plane: across the path, within the plane. Kept pointing the same way as the
                 // last point's, so the lens never flips over between two points.
                 normal = point.normal;
-                Vec3 tangent = curve.get(Math.min(i + 1, count - 1)).pos.subtract(curve.get(Math.max(i - 1, 0)).pos);
+                Vec3 tangent = tangent(curve.get(Math.max(i - 1, 0)).pos, point.pos, curve.get(Math.min(i + 1, count - 1)).pos);
                 side = tangent.cross(normal);
                 if (side.lengthSqr() < 1.0E-10) {
                     side = lastSide != null ? lastSide : point.side;
@@ -191,7 +191,7 @@ public class RibbonTrailParticle extends ArbParticle {
                 normal = side.cross(tangent.lengthSqr() < 1.0E-10 ? normal.cross(side) : tangent);
                 normal = normal.lengthSqr() < 1.0E-10 ? point.normal : normal.normalize();
             } else {
-                Vec3 tangent = curve.get(Math.min(i + 1, count - 1)).pos.subtract(curve.get(Math.max(i - 1, 0)).pos);
+                Vec3 tangent = tangent(curve.get(Math.max(i - 1, 0)).pos, point.pos, curve.get(Math.min(i + 1, count - 1)).pos);
                 side = tangent.cross(cameraPos.subtract(point.pos));
                 if (side.lengthSqr() < 1.0E-10) {
                     side = lastSide != null ? lastSide : new Vec3(0, 1, 0);
@@ -258,7 +258,7 @@ public class RibbonTrailParticle extends ArbParticle {
         float[][] u = new float[loop][count];
         for (int i = 0; i < count; i++) {
             // Across the trail on screen: perpendicular to the trail and to the line of sight (camera at the origin)
-            Vec3 tangent = centers[Math.min(i + 1, count - 1)].subtract(centers[Math.max(i - 1, 0)]);
+            Vec3 tangent = tangent(centers[Math.max(i - 1, 0)], centers[i], centers[Math.min(i + 1, count - 1)]);
             Vec3 axis = tangent.cross(centers[i]);
             if (axis.lengthSqr() < 1.0E-12) axis = ring[0][i].subtract(centers[i]);
             double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
@@ -323,21 +323,50 @@ public class RibbonTrailParticle extends ArbParticle {
             out.add(p1);
             for (int s = 1; s < steps; s++) {
                 float t = (float) s / steps;
-                out.add(p2.at(catmullRom(p0, p1.pos, p2.pos, p3, t), Mth.lerp(t, p1.time, p2.time), Mth.lerp(t, p1.width, p2.width)));
+                Point point = p2.at(catmullRom(p0, p1.pos, p2.pos, p3, t), Mth.lerp(t, p1.time, p2.time), Mth.lerp(t, p1.width, p2.width));
+                if (p1.normal != null && p2.normal != null) {
+                    // Turn the entity's plane gradually between the two points instead of jumping at p2
+                    Vec3 normal = p1.normal.lerp(p2.normal.dot(p1.normal) < 0 ? p2.normal.scale(-1) : p2.normal, t);
+                    if (normal.lengthSqr() > 1.0E-6) point = new Point(point.pos, point.time, point.width, normal.normalize(), normal.normalize());
+                }
+                out.add(point);
             }
         }
         out.add(path.getLast());
         return out;
     }
 
+    /// Centripetal Catmull-Rom between p1 and p2 (t from 0 to 1). Unlike the uniform kind it never overshoots into
+    /// a loop or a cusp when the points are unevenly spaced, as they are around a bounce, so the trail can't fold.
     private static Vec3 catmullRom(Vec3 p0, Vec3 p1, Vec3 p2, Vec3 p3, double t) {
-        double t2 = t * t;
-        double t3 = t2 * t;
-        return p1.scale(2)
-                .add(p2.subtract(p0).scale(t))
-                .add(p0.scale(2).subtract(p1.scale(5)).add(p2.scale(4)).subtract(p3).scale(t2))
-                .add(p1.scale(3).subtract(p0).subtract(p2.scale(3)).add(p3).scale(t3))
-                .scale(0.5);
+        double k0 = 0.0;
+        double k1 = k0 + knot(p0, p1);
+        double k2 = k1 + knot(p1, p2);
+        double k3 = k2 + knot(p2, p3);
+        double k = Mth.lerp(t, k1, k2);
+        Vec3 a1 = blend(p0, p1, k0, k1, k);
+        Vec3 a2 = blend(p1, p2, k1, k2, k);
+        Vec3 a3 = blend(p2, p3, k2, k3, k);
+        Vec3 b1 = blend(a1, a2, k0, k2, k);
+        Vec3 b2 = blend(a2, a3, k1, k3, k);
+        return blend(b1, b2, k1, k2, k);
+    }
+
+    /// Direction of the path at `at`: the directions from the point before and to the point after, weighted evenly
+    /// whatever the distances, so a short step next to a long one doesn't swing it.
+    private static Vec3 tangent(Vec3 before, Vec3 at, Vec3 after) {
+        Vec3 in = at.subtract(before);
+        Vec3 out = after.subtract(at);
+        Vec3 sum = (in.lengthSqr() > 1.0E-12 ? in.normalize() : Vec3.ZERO).add(out.lengthSqr() > 1.0E-12 ? out.normalize() : Vec3.ZERO);
+        return sum.lengthSqr() > 1.0E-8 ? sum : after.subtract(before);
+    }
+
+    private static double knot(Vec3 a, Vec3 b) {
+        return Math.max(Math.sqrt(a.distanceTo(b)), 1.0E-4);
+    }
+
+    private static Vec3 blend(Vec3 a, Vec3 b, double ka, double kb, double k) {
+        return a.scale((kb - k) / (kb - ka)).add(b.scale((k - ka) / (kb - ka)));
     }
 
     private void vertex(VertexConsumer consumer, Vec3 pos, float u, float v, float alpha) {
