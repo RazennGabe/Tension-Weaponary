@@ -460,7 +460,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.hitWasTracking) {
             // A plain hit while it tracked a flick target: back to its owner, passing through everything
             this.returnAsGhost(this.hitPreviousOwner);
-            this.strike(instabilityColour(this.instabilityFraction()));
             return;
         }
         // A plain redirect: more unstable, then locks onto the nearest target (and plain effects again)
@@ -924,7 +923,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         returnHits.clear();
         // Who it belonged to, and whether it was tracking a flick target, before this hit
         Entity previousOwner = this.getOwner();
-        boolean wasTracking = this.isTracking();
+        // (a rainbow disc counts as special for its whole flight, whoever it's after, if anyone)
+        boolean wasTracking = this.isTracking() || this.theme == THEME_RAINBOW;
         this.stopTracking();
         this.pendingHitTicks = 0;
 
