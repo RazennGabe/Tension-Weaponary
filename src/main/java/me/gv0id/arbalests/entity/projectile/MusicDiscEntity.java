@@ -397,14 +397,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected void onHit(HitResult hitResult) {
         if (hitResult instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof MusicDiscEntity other) {
-            if (!this.level().isClientSide()) this.collideWith(other);
+            if (!this.level().isClientSide()) this.collideWith(other, entityHit.getLocation());
             return;
         }
         super.onHit(hitResult);
     }
 
-    private void collideWith(MusicDiscEntity other) {
-        Vec3 normal = this.position().subtract(other.position());
+    private void collideWith(MusicDiscEntity other, Vec3 contact) {
+        // This disc's move this tick ends where it touched the other (not a whole tick's move past it), so the two
+        // trails and the rings meet at one point
+        Vec3 normal = contact.subtract(other.getBoundingBox().getCenter());
         if (normal.lengthSqr() < 1.0E-6) normal = this.getDeltaMovement().reverse();
         if (normal.lengthSqr() < 1.0E-6) return;
         normal = normal.normalize();
@@ -414,6 +416,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (closing <= 0.0) return;
         Vec3 exchange = normal.scale(closing);
         this.setDeltaMovement(this.getDeltaMovement().add(exchange));
+        Vec3 at = contact.add(normal.scale(SURFACE_GAP));
+        //? if <1.21.2 {
+        // This version's arrow tick still moves the disc by its speed after the hit: start that move from the contact
+        this.setPos(at.subtract(this.getDeltaMovement()));
+        //?} else {
+        /*this.setPos(at);
+        *///?}
         other.setDeltaMovement(other.getDeltaMovement().subtract(exchange));
         this.markMoved();
         other.markMoved();
@@ -424,7 +433,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // One ring per disc in its own colour, both at the middle between them along the line joining them, each
         // nudged toward its own disc (so they don't overlap and fight), bigger the faster they met
         float size = impactSize(closing, CLASH_REFERENCE_SPEED);
-        Vec3 middle = this.position().add(other.position()).scale(0.5).add(0.0, RENDER_HEIGHT, 0.0);
+        Vec3 middle = contact.add(0.0, RENDER_HEIGHT, 0.0);
         this.shockwave(ModParticles.DISC_TARGET_BOOM, normal, middle.add(normal.scale(CLASH_RING_GAP)), size);
         other.shockwave(ModParticles.DISC_TARGET_BOOM, normal.reverse(), middle.subtract(normal.scale(CLASH_RING_GAP)), size);
         if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
@@ -828,7 +837,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Speed (blocks per tick) a disc leaves at when another projectile knocks it.
     private static final double PROJECTILE_DEFLECT_SPEED = 1.3;
     /// How far each disc's clash ring sits from the middle, toward its own disc.
-    private static final double CLASH_RING_GAP = 0.06;
+    private static final double CLASH_RING_GAP = 0.02;
     private static final double WALL_REFERENCE_SPEED = 1.0;
     private static final double WATER_REFERENCE_SPEED = 0.6;
     private static final int WAKE_INTERVAL = 3;
