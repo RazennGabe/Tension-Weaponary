@@ -601,7 +601,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.effectPos(d);
         int colour = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
-        // One big, slow sonic boom running through the rainbow
+        // The strike animation, and one big, slow sonic boom running through the rainbow
+        Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.sendShockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
         this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE, colour);
     }
 
