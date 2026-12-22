@@ -22,6 +22,7 @@ public final class ModEntityRenderers {
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_RETURN = me.gv0id.arbalests.client.sound.DiscSongPlayer::turnBack;
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_DEFLECT = me.gv0id.arbalests.client.sound.DiscSongPlayer::deflect;
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SONG_FORGET = me.gv0id.arbalests.client.sound.DiscSongPlayer::forget;
+        me.gv0id.arbalests.entity.projectile.MusicDiscEntity.COSMIC_AMBIENT = me.gv0id.arbalests.client.sound.CosmicAmbientSound::start;
         registrar.register(ModEntityType.WIND_GALE, WindGaleEntityRenderer::new);
         registrar.register(ModEntityType.MUSIC_DISC, MusicDiscEntityRenderer::new);
         registrar.register(ModEntityType.END_CRYSTAL_PROJECTILE, EndCrystalProjectileEntityRenderer::new);

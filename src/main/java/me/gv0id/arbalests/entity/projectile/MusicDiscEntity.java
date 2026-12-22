@@ -125,6 +125,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
     public static java.util.function.Consumer<MusicDiscEntity> SONG_TICK = disc -> {};
     public static java.util.function.Consumer<MusicDiscEntity> SONG_FORGET = disc -> {};
+    /// Client: starts the End's sound following a disc that just turned cosmic (it stops by itself after).
+    public static java.util.function.Consumer<MusicDiscEntity> COSMIC_AMBIENT = disc -> {};
+    private boolean cosmicAmbient;
     /// Client side: strikes the note the carried disc's song is on, for a bounce or hit.
     public static java.util.function.Consumer<MusicDiscEntity> SONG_HIT = disc -> {};
     /// Client side: the note played when the disc turns back.
@@ -1024,6 +1027,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
             if (this.isCosmic()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
+            if (this.isCosmic() && !this.cosmicAmbient) COSMIC_AMBIENT.accept(this);
+            this.cosmicAmbient = this.isCosmic();
             if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
             if (this.heardReturns < 0) this.heardReturns = this.getEntityData().get(RETURN_CUES);
             if (this.heardDeflects < 0) this.heardDeflects = this.getEntityData().get(DEFLECT_CUES);
