@@ -212,5 +212,38 @@
         "name": "minecraft:block/amethyst/break4"
       }
     ]
+  },
+  "entity.copper_disc.flick": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.flick",
+    "sounds": [
+      {
+        "name": "minecraft:entity/wind_charge/wind_burst1",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/wind_charge/wind_burst2",
+        "pitch": 1.4
+      },
+      {
+        "name": "minecraft:entity/wind_charge/wind_burst3",
+        "pitch": 1.4
+      }
+    ]
+  },
+  "entity.copper_disc.flick_chime": {
+    "sounds": [
+      {
+        "name": "minecraft:block/amethyst/resonate1"
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate2"
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate3"
+      },
+      {
+        "name": "minecraft:block/amethyst/resonate4"
+      }
+    ]
   }
 }

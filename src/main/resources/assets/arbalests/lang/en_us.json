@@ -28,5 +28,6 @@
   "subtitles.arbalests.entity.copper_disc.water_bounce": "Copper Disc skips on water",
   "subtitles.arbalests.entity.copper_disc.throw": "Copper Disc thrown",
   "subtitles.arbalests.entity.copper_disc.strike": "Copper Disc struck",
-  "subtitles.arbalests.entity.copper_disc.shatter": "Copper Disc halo shatters"
+  "subtitles.arbalests.entity.copper_disc.shatter": "Copper Disc halo shatters",
+  "subtitles.arbalests.entity.copper_disc.flick": "Copper Disc flicked"
 }

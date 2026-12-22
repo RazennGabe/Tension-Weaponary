@@ -257,6 +257,182 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
     }
 
+    // - - - Flicks - - -
+    // Hitting the disc and turning away right after (look aside, hit, look back): the disc goes the way it was hit,
+    // with a rainbow strike, then curves onto a target picked far along the way the player ends up looking.
+
+    /// Ticks left before a player's hit is settled, who hit it, where they looked and where it was then, and how
+    /// things stood before the hit.
+    private int pendingHitTicks;
+    private @Nullable Player pendingHitter;
+    private Vec3 hitLook = Vec3.ZERO;
+    private Vec3 hitPos = Vec3.ZERO;
+    private @Nullable Entity hitPreviousOwner;
+    private boolean hitWasTracking;
+    /// The flick target it curves toward, the closest it has come, and ticks spent tracking.
+    private @Nullable Entity trackTarget;
+    private double trackClosest;
+    private int trackTicks;
+    /// Heading home with no hitbox (knocked out of a flick track): passes through everything, can't be redirected.
+    private boolean ghost;
+
+    public boolean isGhost() {
+        return this.ghost;
+    }
+
+    public boolean isTracking() {
+        return this.trackTarget != null;
+    }
+
+    private void stopTracking() {
+        this.trackTarget = null;
+    }
+
+    /// A tick after a player hit it: a flick if the player turned far from where they hit it, else a plain redirect.
+    private void settleHit() {
+        Player player = this.pendingHitter;
+        this.pendingHitter = null;
+        if (player == null) return;
+        Vec3 endLook = player.getLookAngle();
+        boolean flick = this.hitLook.dot(endLook) <= FLICK_COS;
+        if (flick) {
+            Entity target;
+            if (this.hitWasTracking) {
+                // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
+                // ends up facing them
+                this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
+                this.breakHalo();
+                Entity back = this.hitPreviousOwner;
+                boolean facingOwner = back != null && back.isAlive() && back != player
+                        && back.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize().dot(endLook) >= OWNER_FAVOUR_COS;
+                target = facingOwner ? back : this.flickTarget(player, endLook);
+            } else {
+                this.redirectedByPlayer();
+                target = this.flickTarget(player, endLook);
+            }
+            this.rainbowStrike();
+            this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK, 1.0F, 0.95F + this.random.nextFloat() * 0.1F);
+            this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK_CHIME, 0.8F, 1.2F + this.random.nextFloat() * 0.2F);
+            if (target != null) {
+                this.trackTarget = target;
+                this.trackClosest = Double.MAX_VALUE;
+                this.trackTicks = 0;
+            }
+            return;
+        }
+        if (this.hitWasTracking) {
+            // A plain hit while it tracked a flick target: back to its owner, passing through everything
+            this.returnAsGhost(this.hitPreviousOwner);
+            this.strike(instabilityColour(this.instabilityFraction()));
+            return;
+        }
+        // A plain redirect: more unstable, then locks onto the nearest target
+        this.redirectedByPlayer();
+        Entity target = this.targetNearest(player, null, null);
+        if (target != null) {
+            Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
+            this.setDeltaMovement(targetPos.subtract(this.position()).normalize().scale(this.getDeltaMovement().length()));
+            this.lockRing(ModParticles.DISC_LOCK_RING, REDIRECT_RING_SIZE);
+        } else {
+            this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
+        }
+        this.markMoved();
+        this.strike(instabilityColour(this.instabilityFraction()));
+    }
+
+    /// The strike animation and its sonic boom ring where the player hit it, facing its way now.
+    private void strike(int colour) {
+        Vec3 d = this.getDeltaMovement();
+        Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.shockwave(ModParticles.DISC_BOOM, d, this.hitPos.add(ahead), 0.0F, colour);
+        this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 0.0F, colour);
+    }
+
+    /// A flick's strike: the strike in a random hue, with rings running on through the rainbow from it.
+    private void rainbowStrike() {
+        float hue = this.random.nextFloat();
+        Vec3 d = this.getDeltaMovement();
+        this.strike(java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF);
+        for (int i = 1; i <= FLICK_RINGS; i++) {
+            int colour = java.awt.Color.HSBtoRGB(hue + i / (float) (FLICK_RINGS + 1), 0.7F, 1.0F) & 0xFFFFFF;
+            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 1.0F + 0.25F * i, colour);
+        }
+    }
+
+    /// A flick's target: the living thing nearest the line the player ends up looking along, within FLICK_CONE of it
+    /// and FLICK_RANGE of them (much further than a plain redirect looks).
+    private @Nullable Entity flickTarget(Player player, Vec3 look) {
+        Vec3 eye = player.getEyePosition();
+        Entity best = null;
+        double bestCos = FLICK_CONE_COS;
+        for (Entity entity : this.level().getEntities(player, player.getBoundingBox().inflate(FLICK_RANGE))) {
+            if (!(entity instanceof LivingEntity) || !entity.isAlive() || entity == this || entity.isSpectator()) continue;
+            Vec3 to = entity.getBoundingBox().getCenter().subtract(eye);
+            double distance = to.length();
+            if (distance > FLICK_RANGE || distance < 1.0E-3) continue;
+            double cos = to.dot(look) / distance;
+            if (cos > bestCos) {
+                bestCos = cos;
+                best = entity;
+            }
+        }
+        return best;
+    }
+
+    /// Curving onto the flick target, faster every tick, until it hits or misses (starts getting further away).
+    private void tickTracking() {
+        Entity target = this.trackTarget;
+        if (target == null) return;
+        if (!target.isAlive() || target.level() != this.level() || ++this.trackTicks > TRACK_MAX_TICKS) {
+            this.stopTracking();
+            return;
+        }
+        Vec3 to = target.getBoundingBox().getCenter().subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
+        double distance = to.length();
+        if (distance > this.trackClosest + TRACK_MISS_MARGIN) {
+            this.stopTracking();
+            return;
+        }
+        this.trackClosest = Math.min(this.trackClosest, distance);
+        Vec3 velocity = this.getDeltaMovement();
+        double speed = Math.min(TRACK_MAX_SPEED, Math.max(velocity.length(), TRACK_MIN_SPEED) * TRACK_ACCELERATION);
+        Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? to.normalize() : velocity.normalize();
+        Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(to.normalize().scale(TRACK_TURN));
+        if (turned.lengthSqr() < 1.0E-6) turned = to;
+        this.setDeltaMovement(turned.normalize().scale(speed));
+        this.markMoved();
+    }
+
+    /// Back to its owner with no hitbox (through mobs, players and projectiles), unredirectable until caught.
+    private void returnAsGhost(@Nullable Entity owner) {
+        if (owner != null) this.setOwner(owner);
+        this.ghost = true;
+        this.BOOMERANG = true;
+        this.dealtDamage = 0;
+        this.countDown = 0;
+        this.stopTracking();
+    }
+
+    /// Ticks the game waits to see where a player ends up looking after hitting the disc.
+    private static final int FLICK_WINDOW = 1;
+    /// A flick: the player ends up looking at least this far (cosine; about 50 degrees) from where they hit it.
+    private static final double FLICK_COS = 0.64;
+    /// A flick's target: up to this far from the player, within this cone (cosine; about 20 degrees) of their look.
+    private static final double FLICK_RANGE = 48.0;
+    private static final double FLICK_CONE_COS = 0.94;
+    /// A second flick goes back for the last owner if the player faces within this (cosine; about 35 degrees) of them.
+    private static final double OWNER_FAVOUR_COS = 0.82;
+    /// Rings after a flick's strike, running through the rainbow.
+    private static final int FLICK_RINGS = 4;
+    /// Tracking: share of the way it turns toward the target each tick, speed gained each tick (times), its least
+    /// and most speed, how much further than its closest it can get before it has missed, and the longest it tracks.
+    private static final double TRACK_TURN = 0.3;
+    private static final double TRACK_ACCELERATION = 1.06;
+    private static final double TRACK_MIN_SPEED = 0.8;
+    private static final double TRACK_MAX_SPEED = 3.5;
+    private static final double TRACK_MISS_MARGIN = 1.5;
+    private static final int TRACK_MAX_TICKS = 100;
+
     /// Instability at which the halo breaks; redirects a crossbow-shot disc takes to get there.
     public static final float MAX_INSTABILITY = 10.0F;
     private static final float MAX_CROSSBOW_REDIRECTS = 3.0F;
@@ -322,6 +498,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public void tick() {
         this.movedAt = this.level().getGameTime();
+        if (!this.level().isClientSide()) {
+            if (this.pendingHitTicks > 0 && --this.pendingHitTicks == 0) this.settleHit();
+            this.tickTracking();
+        }
         if (this.getStack() == null || this.getStack().getItem() == Items.AIR) {
             this.discard();
         }
@@ -463,6 +643,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Nullable
     @Override
     protected EntityHitResult findHitEntity(Vec3 currentPosition, Vec3 nextPosition) {
+        if (this.ghost) return null;
         if (this.dealtDamage < 1 && !this.returning()) return null;
         EntityHitResult hit = super.findHitEntity(currentPosition, nextPosition);
         if (hit != null && this.returning() && (hit.getEntity() == this.getOwner() || this.returnHits.contains(hit.getEntity().getId()))) {
@@ -492,8 +673,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /*public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
     *///?}
         if (source.getEntity() != null && source.getDirectEntity() != source.getEntity()) return false;
-        // Broken: nothing redirects it any more
-        if (this.isUnstable()) return false;
+        // Broken, or heading home through everything: nothing redirects it
+        if (this.isUnstable() || this.ghost) return false;
         //? if >=1.21.2 {
         return super.hurtServer(world, source, amount);
         //?} else {
@@ -530,6 +711,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         flightTicks = 0;
         interactedWithJukebox = false;
         returnHits.clear();
+        // Who it belonged to, and whether it was tracking a flick target, before this hit
+        Entity previousOwner = this.getOwner();
+        boolean wasTracking = this.isTracking();
+        this.stopTracking();
+        this.pendingHitTicks = 0;
 
         if(deflector instanceof Projectile projectile) this.setOwner(projectile.getOwner());
         if(deflector instanceof Player playerEntity) this.setOwner(playerEntity);
@@ -538,8 +724,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             pDmg++;
         }
 
-        Entity target = deflector instanceof Projectile ? null : targetNearest(this.getOwner(), null,null);
-        if (deflector instanceof Projectile shot && (shot.getOwner() != null || shot.getDeltaMovement().lengthSqr() > 1.0E-6)) {
+        // A player's hit is settled a tick later (see settleHit): it may turn out to be a flick
+        Entity target = deflector instanceof Projectile || deflector instanceof Player ? null : targetNearest(this.getOwner(), null,null);
+        if (deflector instanceof Player && !this.level().isClientSide()) {
+            // For now it flies where the player looked as they hit it
+        }
+        else if (deflector instanceof Projectile shot && (shot.getOwner() != null || shot.getDeltaMovement().lengthSqr() > 1.0E-6)) {
             // Struck by another projectile (an arrow...): like vanilla's aim deflection, sent where the shooter is
             // looking, with no target lock (or the way the projectile flew, if it has no shooter)
             Vec3 way = shot.getOwner() != null ? shot.getOwner().getLookAngle() : shot.getDeltaMovement();
@@ -563,17 +753,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.deflectSound();
             // Knocked by another disc: the coloured redirect ring; by any other projectile: the coloured strike
             if (deflector instanceof Projectile && !(deflector instanceof MusicDiscEntity)) this.clashRing();
-            if (deflector instanceof Player) {
+            if (deflector instanceof Player player) {
                 // Struck by a player: spinning at least as fast as when thrown
                 this.setSpinAmount(Math.max(this.spinAmount, THROW_SPIN));
-                this.redirectedByPlayer();
-                // The strike and its sonic boom ring, white turning yellow then orange as it gets unstable
-                int tint = instabilityColour(this.instabilityFraction());
-                Vec3 d = this.getDeltaMovement();
-                Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-                this.shockwave(ModParticles.DISC_BOOM, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(ahead), 0.0F, tint);
-                this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0), 0.0F, tint);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
+                // Settled next tick, once it's clear where the player ends up looking
+                this.pendingHitTicks = FLICK_WINDOW;
+                this.pendingHitter = player;
+                this.hitLook = player.getLookAngle();
+                this.hitPos = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+                this.hitPreviousOwner = previousOwner;
+                this.hitWasTracking = wasTracking;
+            }
+            else if (wasTracking && deflector instanceof Projectile) {
+                // Knocked by a projectile while tracking a flick target: back to its owner, passing through everything
+                this.returnAsGhost(previousOwner);
             }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
@@ -585,7 +779,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected void onHit(HitResult hitResult) {
         if (hitResult instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof MusicDiscEntity other) {
-            if (!this.level().isClientSide()) this.collideWith(other);
+            if (!this.level().isClientSide() && !this.isTracking() && !other.isTracking()) this.collideWith(other);
             return;
         }
         super.onHit(hitResult);
@@ -600,6 +794,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected boolean canHitEntity(Entity entity) {
         if (entity == this.clashedWith && this.level().getGameTime() <= this.clashedUntil) return false;
+        if (this.ghost) return false;
+        // A disc tracking a flick target is safe from other discs (and leaves them be)
+        if (entity instanceof MusicDiscEntity other && (this.isTracking() || other.isTracking() || other.ghost)) return false;
         return super.canHitEntity(entity);
     }
 
@@ -673,6 +870,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     protected void onHitBlock(BlockHitResult blockHitResult) {
+        this.stopTracking();
 
 
         if (!interactedWithJukebox && this.level() instanceof ServerLevel
@@ -1137,6 +1335,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected void onHitEntity(EntityHitResult entityHitResult) {
         Entity entity = entityHitResult.getEntity();
+        this.stopTracking();
         if (this.returning()) {
             this.returnHit(entity);
             return;
