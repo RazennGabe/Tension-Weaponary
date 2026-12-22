@@ -42,6 +42,8 @@ public final class DiscSongPlayer {
     private static final float HIT_VOLUME = 0.9F;
     /// The note played when the disc turns back.
     private static final float RETURN_VOLUME = 1.0F;
+    /// The note played when the disc is deflected.
+    private static final float DEFLECT_VOLUME = 1.0F;
     /// The chance, each tick in flight, of a note particle coming off the disc.
     private static final double FLIGHT_PARTICLE_CHANCE = 0.25;
 
@@ -82,6 +84,18 @@ public final class DiscSongPlayer {
         } else {
             playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 1.0F);
         }
+    }
+
+    /// Called on the client when the disc is deflected: the song's current note, bright and ringing, on bell over
+    /// iron xylophone, with the metal clang under it.
+    public static void deflect(MusicDiscEntity disc) {
+        Player player = player(disc);
+        if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME)) {
+            player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F);
+        } else {
+            playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 0.2F);
+        }
+        playPlain(disc, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.3F, 1.5F);
     }
 
     private static void playPlain(MusicDiscEntity disc, SoundEvent sound, float volume, float pitch) {
