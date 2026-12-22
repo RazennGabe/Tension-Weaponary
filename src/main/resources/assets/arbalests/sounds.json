@@ -54,5 +54,133 @@
       "arbalests:copper_disc/strike_mining_3",
       "arbalests:copper_disc/strike_mining_4"
     ]
+  },
+  "disc_note.banjo": {
+    "sounds": [
+      {
+        "name": "minecraft:note/banjo",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.basedrum": {
+    "sounds": [
+      {
+        "name": "minecraft:note/bd",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.bass": {
+    "sounds": [
+      {
+        "name": "minecraft:note/bassattack",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.bell": {
+    "sounds": [
+      {
+        "name": "minecraft:note/bell",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.bit": {
+    "sounds": [
+      {
+        "name": "minecraft:note/bit",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.chime": {
+    "sounds": [
+      {
+        "name": "minecraft:note/icechime",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.cow_bell": {
+    "sounds": [
+      {
+        "name": "minecraft:note/cow_bell",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.didgeridoo": {
+    "sounds": [
+      {
+        "name": "minecraft:note/didgeridoo",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.flute": {
+    "sounds": [
+      {
+        "name": "minecraft:note/flute",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.guitar": {
+    "sounds": [
+      {
+        "name": "minecraft:note/guitar",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.harp": {
+    "sounds": [
+      {
+        "name": "minecraft:note/harp2",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.hat": {
+    "sounds": [
+      {
+        "name": "minecraft:note/hat",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.iron_xylophone": {
+    "sounds": [
+      {
+        "name": "minecraft:note/iron_xylophone",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.pling": {
+    "sounds": [
+      {
+        "name": "minecraft:note/pling",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.snare": {
+    "sounds": [
+      {
+        "name": "minecraft:note/snare",
+        "attenuation_distance": 48
+      }
+    ]
+  },
+  "disc_note.xylophone": {
+    "sounds": [
+      {
+        "name": "minecraft:note/xylobone",
+        "attenuation_distance": 48
+      }
+    ]
   }
 }

@@ -36,6 +36,9 @@ import java.util.WeakHashMap;
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
     private static final int MAX_VOICES = 3;
+    /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17, this is lower so a disc's speed
+    /// (1 to 3) is heard.
+    private static final double SPEED_OF_SOUND = 8.0;
     /// Between a song's last note and its first one again, in seconds.
     private static final double LOOP_GAP = 0.5;
     /// Soft: it plays the whole time the disc is out.
@@ -243,13 +246,27 @@ public final class DiscSongPlayer {
                 }
                 Voice voice = Voice.of(note, note.bass() ? null : instrument);
                 net.minecraft.client.resources.sounds.SimpleSoundInstance sound = new net.minecraft.client.resources.sounds.SimpleSoundInstance(
-                        voice.sound(), SoundSource.RECORDS, volume * note.volume(), voice.pitch(),
+                        voice.sound(), SoundSource.RECORDS, volume * note.volume(), voice.pitch() * doppler(disc, pos),
                         RANDOM, pos.x, pos.y, pos.z);
                 net.minecraft.client.sounds.SoundManager manager = Minecraft.getInstance().getSoundManager();
                 net.minecraft.client.resources.sounds.SoundInstance ringing = this.voices.put(slot, sound);
                 if (ringing != null) manager.stop(ringing);
                 manager.play(sound);
             }
+        }
+
+        /// The Doppler shift of a note from the disc at pos: higher while it closes in on the listener, lower while it
+        /// pulls away, by how fast (blocks per tick) against SPEED_OF_SOUND.
+        private static float doppler(MusicDiscEntity disc, Vec3 pos) {
+            net.minecraft.world.entity.Entity listener = Minecraft.getInstance().getCameraEntity();
+            if (listener == null) return 1.0F;
+            Vec3 toListener = listener.getEyePosition().subtract(pos);
+            if (toListener.lengthSqr() < 1.0E-4) return 1.0F;
+            Vec3 line = toListener.normalize();
+            double source = disc.getDeltaMovement().dot(line);
+            double ear = listener.getDeltaMovement().dot(line);
+            double shift = (SPEED_OF_SOUND - ear) / (SPEED_OF_SOUND - Math.max(-SPEED_OF_SOUND * 0.5, Math.min(SPEED_OF_SOUND * 0.5, source)));
+            return (float) Math.max(0.5, Math.min(2.0, shift));
         }
 
         /// The sound last played on each of this disc's voices.
@@ -413,9 +430,17 @@ public final class DiscSongPlayer {
             return new Voice(sound(instrument), (float) Math.pow(2.0, (key - center) / 12.0));
         }
 
+        /// The instrument's note block sound, heard from NOTE_RANGE blocks (arbalests:disc_note.<instrument> in
+        /// sounds.json, on the vanilla file), or the vanilla sound for an instrument it doesn't list.
         private static SoundEvent sound(NoteBlockInstrument instrument) {
-            return instrument.getSoundEvent().value();
+            return FAR.computeIfAbsent(instrument, i -> {
+                ResourceLocation id = Arbalests.identifierOf("disc_note." + i.getSerializedName());
+                return Minecraft.getInstance().getSoundManager().getSoundEvent(id) != null
+                        ? SoundEvent.createVariableRangeEvent(id) : i.getSoundEvent().value();
+            });
         }
+
+        private static final Map<NoteBlockInstrument, SoundEvent> FAR = new java.util.EnumMap<>(NoteBlockInstrument.class);
 
         /// The General MIDI program families, on note block instruments.
         private static NoteBlockInstrument instrument(int program) {
