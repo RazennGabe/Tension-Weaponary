@@ -1690,6 +1690,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
+    /// A cosmic disc's margin for projectiles, every way.
+    public static final double COSMIC_PROJECTILE_HIT_MARGIN = 2.0;
     /// How much bigger (blocks, each side) a disc and another projectile count as when one hits the other: across, and
     /// (more) up and down.
     public static final double PROJECTILE_HIT_MARGIN = 0.6;
