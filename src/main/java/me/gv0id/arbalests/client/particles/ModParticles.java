@@ -58,7 +58,7 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_STRIKE_RING, sprites -> new AngularBoomlParticle.Factory(sprites, 0.08F, 6).faded(0.85F).lateFade().sizedByParameter());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_LOCK_RING, sprites -> new AngularBoomlParticle.Factory(sprites, 0.025F, 6).faded(0.85F).lateFade().sizedByParameter());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_TARGET_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F, 6).faded(1.0F).lightened(0.55F).lateFade().sizedByParameter());
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WAKE_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.045F, 8).faded(1.0F).waterTinted().waterOnly().lightened(0.7F).glowing().lateFade().sizedByParameter().beforeWater());
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WAKE_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.045F, 8).faded(1.0F).waterTinted().waterOnly().lightened(0.15F).glowing().lateFade().sizedByParameter().beforeWater());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.06F).waterMaterial().lateFade().sizedByParameter());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WALL_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.03F, 5).faded(DISC_RING_ALPHA).lateFade().sizedByParameter());
 
