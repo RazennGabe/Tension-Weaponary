@@ -35,7 +35,7 @@ import java.util.WeakHashMap;
 /// So any disc, from any mod, can get its tune from a resource pack. A disc with no file plays a simple scale.
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
-    private static final int MAX_VOICES = 7;
+    private static final int MAX_VOICES = 3;
     /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17; this is far higher, so the shift
     /// is only a hint (under a tenth of a semitone at a disc's usual 1 to 2) and the song stays in tune.
     private static final double SPEED_OF_SOUND = 280.0;
@@ -55,6 +55,20 @@ public final class DiscSongPlayer {
     private static final double FLIGHT_PARTICLE_CHANCE = 0.25;
 
     private static final Map<MusicDiscEntity, Player> PLAYERS = new WeakHashMap<>();
+    /// The same note (sound and pitch) rings at most this many times at once, from all discs together; different
+    /// notes don't count against each other.
+    private static final int MAX_SAME_NOTE = 7;
+    private static final Map<String, java.util.ArrayDeque<net.minecraft.client.resources.sounds.SoundInstance>> RINGING = new HashMap<>();
+
+    /// Makes room for one more of this note: the oldest copy still ringing stops once there are MAX_SAME_NOTE.
+    private static void stack(net.minecraft.client.sounds.SoundManager manager, Voice voice,
+                              net.minecraft.client.resources.sounds.SoundInstance sound) {
+        String key = System.identityHashCode(voice.sound()) + "@" + Math.round(voice.pitch() * 1000.0F);
+        java.util.ArrayDeque<net.minecraft.client.resources.sounds.SoundInstance> ringing = RINGING.computeIfAbsent(key, k -> new java.util.ArrayDeque<>());
+        ringing.removeIf(playing -> !manager.isActive(playing));
+        while (ringing.size() >= MAX_SAME_NOTE) manager.stop(ringing.removeFirst());
+        ringing.addLast(sound);
+    }
     private static final net.minecraft.util.RandomSource RANDOM = net.minecraft.util.RandomSource.create();
     /// Songs read so far, by file; an empty list stands for a missing or broken file.
     private static final Map<ResourceLocation, Song> SONGS = new HashMap<>();
@@ -269,6 +283,7 @@ public final class DiscSongPlayer {
                 net.minecraft.client.sounds.SoundManager manager = Minecraft.getInstance().getSoundManager();
                 net.minecraft.client.resources.sounds.SoundInstance ringing = this.voices.put(slot, sound);
                 if (ringing != null) manager.stop(ringing);
+                stack(manager, voice, sound);
                 manager.play(sound);
             }
         }
