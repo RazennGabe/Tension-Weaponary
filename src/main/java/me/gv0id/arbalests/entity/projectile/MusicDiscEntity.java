@@ -583,16 +583,22 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.trackClosest = Math.min(this.trackClosest, distance);
         Vec3 velocity = this.getDeltaMovement();
         double speed = Math.min(TRACK_MAX_SPEED, Math.max(velocity.length(), TRACK_MIN_SPEED) * TRACK_ACCELERATION);
-        Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? to.normalize() : velocity.normalize();
-        Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(to.normalize().scale(TRACK_TURN));
+        Vec3 way = this.overWater(to.normalize());
+        if (way == null) {
+            this.stopTracking();
+            return;
+        }
+        Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? way : velocity.normalize();
+        Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(way.scale(TRACK_TURN));
         if (turned.lengthSqr() < 1.0E-6) turned = to;
         this.setDeltaMovement(turned.normalize().scale(speed));
         this.markMoved();
     }
 
     /// Curving onto a way to go (a flick with no target), faster every tick, until it hits something or times out.
-    private void tickHeading(Vec3 way) {
-        if (++this.trackTicks > TRACK_MAX_TICKS) {
+    private void tickHeading(Vec3 aim) {
+        Vec3 way = this.overWater(aim);
+        if (++this.trackTicks > TRACK_MAX_TICKS || way == null) {
             this.stopTracking();
             return;
         }
@@ -603,6 +609,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (turned.lengthSqr() < 1.0E-6) turned = way;
         this.setDeltaMovement(turned.normalize().scale(speed));
         this.markMoved();
+    }
+
+    /// At the water's surface (in it, or just above it) a curve never steers down into it, only along it (null if
+    /// the way left is too little to follow, so it stops curving); elsewhere the way as it is.
+    private @Nullable Vec3 overWater(Vec3 way) {
+        if (way.y >= 0.0) return way;
+        BlockPos at = this.blockPosition();
+        boolean water = this.isInWater() || this.level().getFluidState(at).is(net.minecraft.tags.FluidTags.WATER)
+                || this.level().getFluidState(at.below()).is(net.minecraft.tags.FluidTags.WATER);
+        if (!water) return way;
+        Vec3 flat = new Vec3(way.x, 0.0, way.z);
+        return flat.lengthSqr() < 0.04 ? null : flat.normalize();
     }
 
     /// Back to its owner with no hitbox (through mobs, players and projectiles), unredirectable until caught.
