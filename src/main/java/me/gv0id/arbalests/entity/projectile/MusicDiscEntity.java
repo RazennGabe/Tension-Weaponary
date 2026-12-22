@@ -105,8 +105,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private boolean passing;
     /// Ticks left passing through the block the returning disc chose to clip through (rather than bounce off).
     private int clipTicks;
-    /// Ticks until the ring for setting off toward a new target (0: none pending).
-    private int targetRingIn;
 
     public MusicDiscEntity(EntityType<? extends MusicDiscEntity> entityType, Level world) {
         super(entityType, world);
@@ -275,11 +273,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
         }
-        if (this.targetRingIn > 0 && --this.targetRingIn == 0) {
-            Vec3 d = this.getDeltaMovement();
-            Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(LOCK_RING_AHEAD);
-            this.shockwave(ModParticles.DISC_LOCK_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(ahead));
-        }
         if (this.isInWater()){
             if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
                 wasInWater = false;
@@ -371,8 +364,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
             double vel = this.getDeltaMovement().length();
             this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
-            // Locking onto its first target: the same ring a moment later as setting off for the next one
-            this.targetRingIn = LOCK_RING_DELAY;
+            // Locking onto its first target: the same ring as setting off for the next one
+            this.lockRing();
         }
         else {
             this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
@@ -535,6 +528,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The strike animation in the disc's colour, for a clash with another projectile (sent from the server).
     public void clashRing() {
         this.strikeEffect(ModParticles.DISC_CLASH_BOOM);
+    }
+
+    /// The ring for setting off toward a target: right away, a little behind the disc, facing its new way.
+    private void lockRing() {
+        Vec3 d = this.getDeltaMovement();
+        Vec3 behind = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(-LOCK_RING_BEHIND);
+        this.shockwave(ModParticles.DISC_LOCK_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind));
     }
 
     /// The strike animation, a little ahead of the disc along the way it now flies.
@@ -810,9 +810,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double WAKE_MIN_SPEED = 0.6;
     /// How far ahead of the disc (blocks) the strike animation appears.
     private static final double STRIKE_EFFECT_AHEAD = 0.4;
-    /// The ring for setting off toward a target: this many ticks after the lock, this far ahead of the disc.
-    private static final int LOCK_RING_DELAY = 2;
-    private static final double LOCK_RING_AHEAD = 0.3;
+    /// How far behind the disc the ring for setting off toward a target appears.
+    private static final double LOCK_RING_BEHIND = 0.2;
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
@@ -893,8 +892,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
                 double vel = this.getDeltaMovement().length();
                 vec3d = targetPos.add(this.position().reverse()).normalize().scale(vel * 1);
-                // A ring a moment later, as it sets off for the next target
-                this.targetRingIn = LOCK_RING_DELAY;
             }
             else {
                 Compat.deflect(this, ProjectileDeflection.REVERSE, entity, this.getOwner(), false);
@@ -903,6 +900,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
 
             this.setDeltaMovement(vec3d);
+            if (target != null) this.lockRing();
             this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
         }
         else {
