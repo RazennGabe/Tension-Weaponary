@@ -277,8 +277,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (instability >= MAX_INSTABILITY) this.breakHalo();
     }
 
-    /// The halo breaks: a rainbow shockwave, rings of every hue growing out from the disc.
+    /// The halo breaks: a rainbow shockwave, rings of every hue growing out from the disc. From then on it is a rainbow
+    /// disc, the same as a flicked one but with its halo broken instead of empowered.
     private void breakHalo() {
+        this.setTheme(THEME_RAINBOW);
+        this.chain.clear();
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
         for (int i = 0; i < RAINBOW_RINGS; i++) {
@@ -961,8 +964,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /*public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
     *///?}
         if (source.getEntity() != null && source.getDirectEntity() != source.getEntity()) return false;
-        // Broken, or heading home through everything: nothing redirects it
-        if (this.isUnstable() || this.ghost) return false;
+        // Cosmic, spent, or heading home through everything: nothing redirects it
+        if (this.isCosmic() || this.isSpent() || this.ghost) return false;
         //? if >=1.21.2 {
         return super.hurtServer(world, source, amount);
         //?} else {
@@ -1694,7 +1697,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     protected void onHitEntity(EntityHitResult entityHitResult) {
         Entity entity = entityHitResult.getEntity();
         boolean cosmic = this.isCosmic();
-        boolean special = this.isTracking();
+        boolean special = this.isTracking() || this.theme == THEME_RAINBOW;
         this.endTracking(false);
         if (this.returning()) {
             this.returnHit(entity);

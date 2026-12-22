@@ -36,8 +36,8 @@ public class ProjectileEntityMixin {
             }
             return false;
         }
-        // A broken disc can't be redirected
-        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity hit && (hit.isUnstable() || hit.isGhost())) return false;
+        // A spent disc, or one heading home through everything, can't be redirected
+        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity hit && (hit.isSpent() || hit.isGhost())) return false;
         // The projectile that was hit counts as the deflector (vanilla passes the hit entity)
         boolean deflected = original.call(instance, deflection, (Projectile)(Object)this, owner, fromAttack);
         // A disc knocking another projectile away (a disc being knocked away plays it itself)
