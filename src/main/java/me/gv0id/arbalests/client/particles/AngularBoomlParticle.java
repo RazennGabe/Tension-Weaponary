@@ -27,6 +27,8 @@ public class AngularBoomlParticle extends ArbParticle {
     float scale = 1.0F;
     /// The alpha it starts at; it fades from there to nothing over its life.
     float startAlpha = 1.0F;
+    /// Drawn at one size, for textures that grow by themselves, and fading only over its last third.
+    boolean fixedSize;
 
     protected AngularBoomlParticle(ClientLevel clientWorld, double d, double e, double f, SpriteSet spriteProvider) {
         super(clientWorld, d, e, f, spriteProvider);
@@ -48,6 +50,12 @@ public class AngularBoomlParticle extends ArbParticle {
 
     @Override
     public void tick() {
+        if (this.fixedSize) {
+            if (this.age > this.lifetime * 2 / 3) this.alpha -= this.startAlpha * 3.0F / this.lifetime;
+            if (this.age++ >= this.lifetime) this.remove();
+            else this.setSpriteFromAge(this.spriteProvider);
+            return;
+        }
         this.alpha -= this.startAlpha / this.lifetime;
         float full = this.quadSize / this.scale;
         // A shorter life grows it as fast, to the same final size
@@ -128,6 +136,13 @@ public class AngularBoomlParticle extends ArbParticle {
             return this;
         }
 
+        public Factory fixedSize() {
+            this.fixedSize = true;
+            return this;
+        }
+
+        private boolean fixedSize;
+
         /// Coloured like the water where it appears (the biome's water colour, blended like the water itself).
         public Factory waterTinted() {
             this.water = true;
@@ -158,6 +173,7 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.scale = this.scale;
             streakParticle.quadSize *= this.scale;
             streakParticle.lifetime = this.lifetime;
+            streakParticle.fixedSize = this.fixedSize;
             if (this.water) {
                 streakParticle.worldLit = true;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,

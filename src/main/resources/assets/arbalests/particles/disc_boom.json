@@ -1,10 +1,13 @@
 {
   "textures": [
-    "arbalests:colored_boom_1",
-    "arbalests:colored_boom_2",
-    "arbalests:colored_boom_3",
-    "arbalests:colored_boom_4",
-    "arbalests:colored_boom_5",
-    "arbalests:colored_boom_6"
+    "arbalests:disc_strike_1",
+    "arbalests:disc_strike_2",
+    "arbalests:disc_strike_3",
+    "arbalests:disc_strike_4",
+    "arbalests:disc_strike_5",
+    "arbalests:disc_strike_6",
+    "arbalests:disc_strike_7",
+    "arbalests:disc_strike_8",
+    "arbalests:disc_strike_9"
   ]
 }
