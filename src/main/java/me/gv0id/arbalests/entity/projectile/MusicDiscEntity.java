@@ -522,7 +522,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.markMoved();
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
-        this.addFlightTime();
+        // Skipping on water keeps it going longer than a bounce off a block
+        this.addFlightTime(SKIP_TIME);
+        this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
         return true;
     }
 
@@ -614,6 +616,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Flight time each bounce (off a block or water) adds, and the most flight time it can have left.
     private static final float BOUNCE_TIME = 6;
     private static final float MAX_COUNTDOWN = 30;
+    /// Flight time a skip on water adds; it also pushes back the MAX_FLIGHT_TICKS limit by as much.
+    private static final int SKIP_TIME = 15;
     /// Longest the disc flies out before it returns, however much it bounces.
     private static final int MAX_FLIGHT_TICKS = 100;
     /// On the way back it bounces off blocks for this long, then passes through them.
@@ -630,8 +634,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private final java.util.Set<Integer> returnHits = new java.util.HashSet<>();
 
     private void addFlightTime() {
+        this.addFlightTime(BOUNCE_TIME);
+    }
+
+    private void addFlightTime(float ticks) {
         if (!this.returning()) {
-            this.countDown = Math.min(this.countDown + BOUNCE_TIME, MAX_COUNTDOWN);
+            this.countDown = Math.min(this.countDown + ticks, MAX_COUNTDOWN);
         }
     }
 
