@@ -47,6 +47,8 @@ public class ModParticles {
 
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COLORED_BOOM, ColoredBoomParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.ANGULAR_BOOM, AngularBoomlParticle.Factory::new);
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.3F));
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_HIT_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.1F));
 
         // Snow Gust
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SNOW_FLAKE, SnowFlakeParticle.Factory::new);

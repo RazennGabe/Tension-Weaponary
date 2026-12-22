@@ -23,6 +23,8 @@ public class AngularBoomlParticle extends ArbParticle {
     float pitch;
 
     Vec3 camera;
+    /// Its size against the full boom (1): it grows the same way, scaled.
+    float scale = 1.0F;
 
     protected AngularBoomlParticle(ClientLevel clientWorld, double d, double e, double f, SpriteSet spriteProvider) {
         super(clientWorld, d, e, f, spriteProvider);
@@ -42,7 +44,8 @@ public class AngularBoomlParticle extends ArbParticle {
     @Override
     public void tick() {
         this.alpha -= 1F /this.lifetime;
-        this.quadSize += 0.02F * (this.quadSize * this.quadSize);
+        float full = this.quadSize / this.scale;
+        this.quadSize = (full + 0.02F * full * full) * this.scale;
         if (this.age++ >= this.lifetime) {
             this.remove();
         } else {
@@ -103,8 +106,15 @@ public class AngularBoomlParticle extends ArbParticle {
     public static class Factory implements ParticleProvider<AngularColoredParticleEffect> {
         private final SpriteSet spriteProvider;
 
+        private final float scale;
+
         public Factory(SpriteSet spriteProvider) {
+            this(spriteProvider, 1.0F);
+        }
+
+        public Factory(SpriteSet spriteProvider, float scale) {
             this.spriteProvider = spriteProvider;
+            this.scale = scale;
         }
 
         //? if >=1.21.9 {
@@ -118,6 +128,8 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.roll = parameters.getLerpedRoll(1);
             streakParticle.yaw = parameters.getLerpedYaw(1);
             streakParticle.pitch = parameters.getLerpedPitch(1);
+            streakParticle.scale = this.scale;
+            streakParticle.quadSize *= this.scale;
             return streakParticle;
         }
     }

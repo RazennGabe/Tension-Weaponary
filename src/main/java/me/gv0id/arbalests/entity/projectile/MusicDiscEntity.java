@@ -366,6 +366,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.level().isClientSide()) {
             this.deflectSound();
             if (deflector instanceof Player) {
+                this.shockwave(ModParticles.DISC_BOOM);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
             }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
@@ -464,6 +465,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setInGround(false);
         this.markMoved();
         this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.3F);
+        this.shockwave(ModParticles.DISC_HIT_BOOM);
+    }
+
+    /// A shockwave ring at the disc, facing the way it now flies (sent from the server).
+    private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        Vec3 d = this.getDeltaMovement();
+        if (d.lengthSqr() < 1.0E-6) return;
+        d = d.normalize();
+        // The ring's face points along (-sin p sin y, cos p, -sin p cos y) for pitch p and yaw y, in degrees
+        float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
+        server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type, 1F, 1F, 1F, 0F, yaw, pitch, 0F, yaw, pitch),
+                this.getX(), this.getY() + RENDER_HEIGHT, this.getZ(), 1, 0, 0, 0, 0);
     }
 
     /// The velocity after bouncing off the hit face; with a target, steered toward it.
@@ -634,6 +649,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.doPostHurtEffects(livingEntity);
         }
         this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.1F);
+        this.shockwave(ModParticles.DISC_HIT_BOOM);
     }
 
     /// How far off a surface a bounce puts the disc.
@@ -720,6 +736,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
             this.setDeltaMovement(vec3d);
             this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
+            this.shockwave(ModParticles.DISC_HIT_BOOM);
         }
         else {
             countDown = 0;
