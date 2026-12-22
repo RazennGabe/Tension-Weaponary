@@ -474,6 +474,17 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.shockwave(type, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0));
     }
 
+    /// A ring on the struck entity's body where the disc meets it, facing out toward the disc (at the disc, if it is
+    /// already inside the body).
+    private void hitRing(Entity entity) {
+        net.minecraft.world.phys.AABB box = entity.getBoundingBox();
+        Vec3 disc = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        Vec3 out = disc.subtract(box.getCenter());
+        if (out.lengthSqr() < 1.0E-6) out = this.getDeltaMovement().reverse();
+        Vec3 at = box.clip(disc.add(out.normalize().scale(0.5)), box.getCenter()).orElse(disc);
+        this.shockwave(ModParticles.DISC_HIT_BOOM, out, at.add(out.normalize().scale(0.05)));
+    }
+
     /// A shockwave ring at a point, its face toward the given direction.
     private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at) {
         if (!(this.level() instanceof ServerLevel server)) return;
@@ -529,7 +540,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
         // A ring lying flat on the water where it skipped, just above the surface
-        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.02, this.getZ()));
+        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()));
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
@@ -654,6 +665,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Hit on the way back: damage and knockback, without turning the disc from its way home.
     private void returnHit(Entity entity) {
         if (entity == this.getOwner() || !this.returnHits.add(entity.getId())) return;
+        this.hitRing(entity);
         Entity owner = this.getOwner();
         DamageSource damageSource = this.damageSources().trident(entity, owner == null ? this : owner);
         float damage = this.pDmg;
@@ -665,7 +677,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.doPostHurtEffects(livingEntity);
         }
         this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.1F);
-        this.shockwave(ModParticles.DISC_HIT_BOOM);
     }
 
     /// How far off a surface a bounce puts the disc.
@@ -705,6 +716,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (entity.equals(lastAffected))
             return;
+        this.hitRing(entity);
 
         countDown = LIFE_CYCLE;
         Entity lastTarget = lastAffected;
@@ -752,7 +764,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
             this.setDeltaMovement(vec3d);
             this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
-            this.shockwave(ModParticles.DISC_HIT_BOOM);
         }
         else {
             countDown = 0;
