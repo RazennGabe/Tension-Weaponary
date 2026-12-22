@@ -12,6 +12,7 @@
     "ItemRendererMixin",
     "ParticleEngineMixin",
     "ParticleEngineCosmicMixin",
+    "RenderTypeInvoker",
     "ShaderProgramKeysMixin",
     "SoundManagerMixin"
   ],

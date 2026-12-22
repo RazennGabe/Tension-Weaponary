@@ -291,6 +291,35 @@ public class RenderLayer {
                     )
     );
     //?}
+    //? if >=1.21.11 && <26.1 {
+    /*public static final net.minecraft.resources.ResourceLocation STARS = me.gv0id.arbalests.Arbalests.identifierOf("textures/particle/white_stars.png");
+
+    // 1.21.11 shaders are GLSL 330 (core/end_cutout_330); the uniforms are the same blocks as from 1.21.6
+    public static final com.mojang.blaze3d.pipeline.RenderPipeline END_CUTOUT_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/end_cutout"))
+            .withVertexShader(me.gv0id.arbalests.Arbalests.identifierOf("core/end_cutout_330"))
+            .withFragmentShader(me.gv0id.arbalests.Arbalests.identifierOf("core/end_cutout_330"))
+            .withSampler("Sampler0")
+            .withSampler("Sampler1")
+            .withSampler("Sampler2")
+            .withUniform("DynamicTransforms", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
+            .withUniform("Projection", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
+            .withUniform("Globals", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
+            .withShaderDefine("PORTAL_LAYERS", 15)
+            .withBlend(com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT)
+            .withVertexFormat(com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS)
+            .build();
+
+    /// The particle texture, the end sky and the stars on Sampler0-2.
+    public static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.rendertype.RenderType> END_CUTOUT = net.minecraft.util.Util.memoize(
+            texture -> me.gv0id.arbalests.mixin.client.RenderTypeInvoker.arbalests$create("arbalests_end_cutout",
+                    net.minecraft.client.renderer.rendertype.RenderSetup.builder(END_CUTOUT_PIPELINE)
+                            .withTexture("Sampler0", texture)
+                            .withTexture("Sampler1", net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer.END_SKY_LOCATION)
+                            .withTexture("Sampler2", STARS)
+                            .sortOnUpload()
+                            .createRenderSetup()));
+    *///?}
     //? if <1.21.2 {
     /*public static final net.minecraft.resources.ResourceLocation STARS = me.gv0id.arbalests.Arbalests.identifierOf("textures/particle/white_stars.png");
     public static final net.minecraft.resources.ResourceLocation END_CUTOUT_SHADER_ID = me.gv0id.arbalests.Arbalests.identifierOf("rendertype_end_cutout_legacy");
