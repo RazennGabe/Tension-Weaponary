@@ -273,6 +273,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         lastAffected = null;
         returnTimer = 0;
         flightTicks = 0;
+        interactedWithJukebox = false;
         returnHits.clear();
 
         if(deflector instanceof Projectile projectile) this.setOwner(projectile.getOwner());
@@ -306,45 +307,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     protected void onHitBlock(BlockHitResult blockHitResult) {
 
 
-        if (!interactedWithJukebox){
-            Level world = this.level();
-            BlockPos blockPos = blockHitResult.getBlockPos();
-            Block block = world.getBlockState(blockPos).getBlock();
-            if (block instanceof JukeboxBlock jukeboxBlock && (world.getBlockEntity(blockPos) instanceof JukeboxBlockEntity jukeboxBlockEntity)){
-                ItemStack itemStack = this.getStack();
-                ChargedProjectiles chargedProjectilesComponent = itemStack.get(DataComponents.CHARGED_PROJECTILES);
-                assert chargedProjectilesComponent != null;
-                ArrayList<ItemStack> list = new ArrayList<>(chargedProjectilesComponent.getItems());
-
-                if (world.getBlockState(blockPos).getValue(JukeboxBlock.HAS_RECORD)){
-                    if (list.isEmpty()){
-                        ItemStack stack = jukeboxBlockEntity.getTheItem();
-                        jukeboxBlockEntity.removeTheItem();
-                        world.setBlock(blockPos, world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.valueOf(false)), Block.UPDATE_CLIENTS);
-
-                        itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(stack));
-                        interactedWithJukebox = true;
-                    }
-                    else {
-                        ItemStack stack = jukeboxBlockEntity.getTheItem();
-                        jukeboxBlockEntity.setSongItemWithoutPlaying(list.removeFirst());
-                        jukeboxBlockEntity.tryForcePlaySong();
-                        world.setBlock(blockPos, world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.valueOf(true)), Block.UPDATE_CLIENTS);
-
-                        list.add(stack);
-                        itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(list));
-                        interactedWithJukebox = true;
-                    }
-                }
-                else if (!list.isEmpty()){
-                    jukeboxBlockEntity.setSongItemWithoutPlaying(list.removeFirst());
-                    jukeboxBlockEntity.tryForcePlaySong();
-                    world.setBlock(blockPos, world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.valueOf(true)), Block.UPDATE_CLIENTS);
-
-                    itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(list));
-                    interactedWithJukebox = true;
-                }
-            }
+        if (!interactedWithJukebox && this.level() instanceof ServerLevel
+                && this.level().getBlockEntity(blockHitResult.getBlockPos()) instanceof JukeboxBlockEntity jukebox) {
+            this.swapWithJukebox(jukebox);
         }
 
         Vec3 vel = this.getDeltaMovement();
@@ -408,6 +373,25 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.impactSound(null, 0.0F, 0.0F);
         this.addFlightTime();
         return true;
+    }
+
+    /// Hitting a jukebox swaps records with it: the jukebox's record (if any) comes out onto the disc, and the
+    /// first record the disc carries (if any) goes in and plays. Once per throw. The jukebox handles its own state
+    /// and song; the disc's item, as shown and as picked back up, gets the new records.
+    private void swapWithJukebox(JukeboxBlockEntity jukebox) {
+        ItemStack stack = this.getStack();
+        ChargedProjectiles carried = stack.get(DataComponents.CHARGED_PROJECTILES);
+        ArrayList<ItemStack> records = new ArrayList<>(carried == null ? java.util.List.of() : carried.getItems());
+        ItemStack old = jukebox.getTheItem().copy();
+        if (old.isEmpty() && records.isEmpty()) return;
+        if (!old.isEmpty()) jukebox.splitTheItem(1);
+        if (!records.isEmpty()) jukebox.setTheItem(records.removeFirst());
+        if (!old.isEmpty()) records.add(old);
+        ItemStack updated = stack.copy();
+        updated.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(records));
+        this.setHeldItemStack(updated);
+        this.setPickupItemStack(updated.copy());
+        this.interactedWithJukebox = true;
     }
 
     /// The music disc this disc carries (empty if none).
