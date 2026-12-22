@@ -180,8 +180,8 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         private static final float WATER_CREST = 0.9F;
-        /// Water itself is drawn at 180/255 (0.71); this is a little more solid.
-        private static final float WATER_ALPHA = 0.8F;
+        /// Fully solid (water itself is drawn at 180/255, 0.71).
+        private static final float WATER_ALPHA = 1.0F;
         private boolean sized;
 
         /// Only the water's colour, not mixed with the disc's.
