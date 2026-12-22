@@ -196,7 +196,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Spin of a thrown disc, and of one shot from the crossbow.
     public static final float THROW_SPIN = 1.0F;
-    public static final float CROSSBOW_SPIN = 2.5F;
+    public static final float CROSSBOW_SPIN = 3.5F;
     /// Share of its spin a disc keeps each tick in the air (about half after 10 seconds), and in water.
     private static final float SPIN_KEEP = 0.9965F;
     private static final float SPIN_KEEP_WATER = 0.96F;
