@@ -508,6 +508,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             at = new Vec3(Math.cos(angle) * distance, 64.0, Math.sin(angle) * distance);
         } else {
             to = me.gv0id.arbalests.util.CosmicPortal.end(level);
+            // (with a recovery compass it works before anyone has been to the End too: its spot is made when the End
+            // generates there)
+            if (to == null && compass >= 0) to = level.getServer().getLevel(Level.END);
             at = me.gv0id.arbalests.util.CosmicPortal.endPos(level, this.position());
             if (to == null || at == null) return null;
         }
