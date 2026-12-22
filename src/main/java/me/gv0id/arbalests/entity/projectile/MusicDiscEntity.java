@@ -382,7 +382,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
             else if (deflector instanceof Projectile) this.clashRing();
             if (deflector instanceof Player) {
-                this.shockwave(ModParticles.DISC_BOOM);
+                this.strikeEffect(ModParticles.DISC_BOOM);
                 // With a small sonic boom ring in the disc's colour
                 this.shockwave(ModParticles.DISC_TARGET_BOOM);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
@@ -490,7 +490,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// The strike animation in the disc's colour, for a clash with another projectile (sent from the server).
     public void clashRing() {
-        this.shockwave(ModParticles.DISC_CLASH_BOOM);
+        this.strikeEffect(ModParticles.DISC_CLASH_BOOM);
+    }
+
+    /// The strike animation, a little ahead of the disc along the way it now flies.
+    private void strikeEffect(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type) {
+        Vec3 d = this.getDeltaMovement();
+        Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.shockwave(type, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(ahead));
     }
 
     /// A shockwave ring at the disc, facing the way it now flies (sent from the server).
@@ -744,6 +751,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float WATER_INERTIA = 0.9F;
     /// Underwater wake rings: from this speed (blocks per tick), every this many ticks.
     private static final double WAKE_MIN_SPEED = 0.6;
+    /// How far ahead of the disc (blocks) the strike animation appears.
+    private static final double STRIKE_EFFECT_AHEAD = 0.4;
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
