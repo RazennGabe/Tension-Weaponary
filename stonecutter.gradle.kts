@@ -87,11 +87,22 @@ stonecutter parameters {
                 }
             }
         }
+        string(current.parsed >= "26.3" && current.parsed < "26.4") {
+            // 26.3 alone keeps RenderPipeline in a renderpearl package
+            replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
+        }
+        string(current.parsed >= "26.4") {
+            replace("Mth.clamp(", "Math.clamp(")
+            // Pipelines are built from parameters, per transparency stage; the translucent particle one is what TRANSLUCENT_PARTICLE was
+            replace("RenderSetup.builder(RenderPipelines.TRANSLUCENT_PARTICLE)", "RenderSetup.builder(stage -> RenderPipelines.particle(new RenderPipelines.ParticleParameters(net.minecraft.client.renderer.pipeline.variant.ParticleRenderPipelineVariant.TRANSLUCENT, stage)))")
+            replace("net.minecraft.client.renderer.RenderPipelines", "net.minecraft.client.renderer.pipeline.RenderPipelines")
+            // The snowball particle type is gone: snowballs use an item particle
+            replace("ParticleTypes.ITEM_SNOWBALL : Compat", "Compat.itemParticle(new ItemStack(net.minecraft.world.item.Items.SNOWBALL)) : Compat")
+        }
         string(current.parsed >= "26.3") {
             // PoseStack#mulPose(Quaternionf) became rotate
             replace("matrices.mulPose(", "matrices.rotate(")
             replace("matrixStack.mulPose(", "matrixStack.rotate(")
-            replace("com.mojang.blaze3d.pipeline.RenderPipeline", "com.mojang.renderpearl.api.pipeline.RenderPipeline")
             // Deflections take a power; vanilla hits and attacks use 1
             replace("@Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack) {", "@Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack, net.minecraft.world.phys.Vec3 power) {")
             replace("super.deflect(deflection, deflector, owner, fromAttack)", "super.deflect(deflection, deflector, owner, fromAttack, power)")

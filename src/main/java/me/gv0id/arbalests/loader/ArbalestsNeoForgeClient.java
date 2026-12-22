@@ -19,12 +19,21 @@ import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+//? if <26.4 {
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+//?} else {
+/^import net.minecraft.client.core.registries.ClientRegistries;
+import net.minecraft.core.registries.BuiltInRegistries;
+^///?}
 
 @Mod(value = Arbalests.MOD_ID, dist = Dist.CLIENT)
 public class ArbalestsNeoForgeClient {
     public ArbalestsNeoForgeClient(IEventBus modBus, ModContainer container) {
-        //? if >=1.21.4 {
+        //? if >=26.4 {
+        /^// From 26.4 entity renderers, particle providers and item model properties are client registries, which
+        // NeoForge fills through the usual RegisterEvent
+        modBus.addListener(net.neoforged.neoforge.registries.RegisterEvent.class, ArbalestsNeoForgeClient::registerClient);
+        ^///?} else if >=1.21.4 {
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent.class, event -> ModSelectProperties.initialization(event::register));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterConditionalItemModelPropertyEvent.class, event -> ModBoolProperties.initialization(event::register));
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterRangeSelectItemModelPropertyEvent.class, event -> ModNumericProperties.initialization(event::register));
@@ -41,6 +50,7 @@ public class ArbalestsNeoForgeClient {
                 .getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(id));
         ^///?}
 
+        //? if <26.4 {
         modBus.addListener(RegisterParticleProvidersEvent.class, event -> ModParticles.register(new ModParticles.Registrar() {
             @Override
             public <T extends ParticleOptions> void register(ParticleType<T> type, ModParticles.SpriteFactory<T> factory) {
@@ -59,6 +69,43 @@ public class ArbalestsNeoForgeClient {
                 event.registerEntityRenderer(type, provider);
             }
         }));
+        //?}
     }
+
+    //? if >=26.4 {
+    /^private static void registerClient(net.neoforged.neoforge.registries.RegisterEvent event) {
+        var key = event.getRegistryKey();
+        if (key.equals(ClientRegistries.SELECT_ITEM_MODEL_PROPERTY_TYPE)) {
+            ModSelectProperties.initialization((id, type) -> event.register(ClientRegistries.SELECT_ITEM_MODEL_PROPERTY_TYPE, id, () -> type));
+        } else if (key.equals(ClientRegistries.CONDITIONAL_ITEM_MODEL_PROPERTY_TYPE)) {
+            ModBoolProperties.initialization((id, codec) -> event.register(ClientRegistries.CONDITIONAL_ITEM_MODEL_PROPERTY_TYPE, id, () -> codec));
+        } else if (key.equals(ClientRegistries.RANGE_SELECT_ITEM_MODEL_PROPERTY_TYPE)) {
+            ModNumericProperties.initialization((id, codec) -> event.register(ClientRegistries.RANGE_SELECT_ITEM_MODEL_PROPERTY_TYPE, id, () -> codec));
+        } else if (key.equals(ClientRegistries.ITEM_TINT_SOURCE_TYPE)) {
+            ModTintSource.initialization((id, codec) -> event.register(ClientRegistries.ITEM_TINT_SOURCE_TYPE, id, () -> codec));
+        } else if (key.equals(ClientRegistries.PARTICLE_PROVIDER)) {
+            ModParticles.register(new ModParticles.Registrar() {
+                @Override
+                public <T extends ParticleOptions> void register(ParticleType<T> type, ModParticles.SpriteFactory<T> factory) {
+                    // Keeps track of the sprite set so the particle's textures get loaded
+                    ParticleProvider<T> provider = net.minecraft.client.particle.ParticleResources.instantiateSpriteParticleRegistration(type, factory::create);
+                    register(type, provider);
+                }
+
+                @Override
+                public <T extends ParticleOptions> void register(ParticleType<T> type, ParticleProvider<T> provider) {
+                    event.register(ClientRegistries.PARTICLE_PROVIDER, BuiltInRegistries.PARTICLE_TYPE.getKey(type), () -> provider);
+                }
+            });
+        } else if (key.equals(ClientRegistries.ENTITY_RENDERER)) {
+            ModEntityRenderers.register(new ModEntityRenderers.Registrar() {
+                @Override
+                public <T extends Entity> void register(EntityType<? extends T> type, EntityRendererProvider<T> provider) {
+                    event.register(ClientRegistries.ENTITY_RENDERER, BuiltInRegistries.ENTITY_TYPE.getKey(type), () -> provider);
+                }
+            });
+        }
+    }
+    ^///?}
 }
 *///?}

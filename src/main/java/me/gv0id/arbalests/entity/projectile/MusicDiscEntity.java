@@ -122,7 +122,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return super.getDefaultGravity();
     }
 
-    private static final double DISC_GRAVITY = 0.03;
+    private static final double DISC_GRAVITY = 0.01;
+    /// Ticks a returning disc waits for a missing owner (a relog) before it gives up and falls.
+    private static final int OWNER_GRACE_TICKS = 100;
+    private int ownerMissingTicks;
 
     public MusicDiscEntity(Level world, double x, double y, double z, ItemStack stack) {
         super(ModEntityType.MUSIC_DISC, x, y, z, world, stack, stack);
@@ -161,11 +164,17 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Stuck in a block on the way out (a corner, a thin block): head back right away
             this.countDown = 0;
         }
-        if (BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner == null && !this.level().isClientSide()) {
-            // Nobody to return to (the owner left, or was never loaded back): stop flying and drop like an item
+        // After a relog the disc can tick before its owner is back in the world: give the owner a moment to show up
+        this.ownerMissingTicks = owner == null ? this.ownerMissingTicks + 1 : 0;
+        if (BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner == null && this.ownerMissingTicks > OWNER_GRACE_TICKS
+                && !this.level().isClientSide()) {
+            // Nobody to return to (the owner left for good): stop flying and fall like a dropped arrow. It can be
+            // stuck inside a block it was passing through, so let go of that too.
             this.BOOMERANG = false;
+            this.passing = false;
             this.setNoPhysics(false);
             this.setNoGravity(false);
+            this.setInGround(false);
         }
         if ( BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner != null){
             if (!this.isOwnerAlive()) {

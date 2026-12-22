@@ -112,3 +112,15 @@ deps.fabric_api = "0.170.0+26.3"
 [neoforge."26.3"]
 mod.mc_compat = "[26.3]"
 deps.neo_loader = "26.3.0.119"
+
+["26.4.1"]
+mod.mc_releases = ["26.4", "26.4.1"]
+
+[fabric."26.4.1"]
+mod.mc_compat = ">=26.4 <26.5"
+deps.fabric_api = "0.170.0+26.4.1"
+
+[neoforge."26.4.1"]
+mod.mc_compat = "[26.4,26.4.1]"
+deps.neo_loader = "26.4.1.5-beta"
+deps.neo_min = "26.4.0.0-beta"
