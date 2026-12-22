@@ -115,7 +115,7 @@ public final class ClientCompat {
 
     /// The end-portal style type of the cosmic particles (see RenderLayer); the plain translucent one where the custom shader isn't ported yet.
     public static RenderType endCutout(ResourceLocation texture) {
-        //? if <26.1 {
+        //? if <26.2 {
         return RenderLayer.END_CUTOUT.apply(texture);
         //?} else {
         /*return translucent(texture);

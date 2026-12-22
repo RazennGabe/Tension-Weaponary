@@ -59,7 +59,7 @@ public final class CosmicParticles {
 
     /// Whether cosmic particles should draw with the custom end-portal shader right now.
     public static boolean useShader() {
-        //? if <26.1 {
+        //? if <26.2 {
         //? if <1.21.2 {
         /*if (me.gv0id.arbalests.client.render.RenderLayer.endCutoutShader == null) return false;
         *///?}
