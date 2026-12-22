@@ -646,8 +646,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 d = this.getDeltaMovement();
         Vec3 at = this.effectPos(d);
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.effectSlow = SLOW_HIT_EFFECTS;
         this.sendShockwave(ModParticles.COSMIC_STRIKE, d, at.add(ahead), 0.0F, 0xFFFFFF);
         this.sendShockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, at, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
+        this.effectSlow = 1.0F;
     }
 
     /// A flick's target: the living thing nearest the line the player ends up looking along, within FLICK_CONE of it

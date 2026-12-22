@@ -53,7 +53,8 @@ public class CosmicAngularBoomParticle extends ArbParticle {
     @Override
     public void tick() {
         this.alpha -= 1F /this.lifetime;
-        this.quadSize += 0.02F * (this.quadSize * this.quadSize);
+        // (a longer life grows it as fast, to the same size)
+        this.quadSize += 0.02F * (this.quadSize * this.quadSize) * (7.0F / this.lifetime);
         if (this.age++ >= this.lifetime) {
             this.remove();
         } else {
@@ -130,6 +131,9 @@ public class CosmicAngularBoomParticle extends ArbParticle {
             streakParticle.roll = parameters.getLerpedRoll(1);
             streakParticle.yaw = parameters.getLerpedYaw(1);
             streakParticle.pitch = parameters.getLerpedPitch(1);
+            // (the previous pitch carries how much longer it plays)
+            float slow = parameters.getPrevPitch();
+            if (slow > 1.0F && slow < 8.0F) streakParticle.lifetime = Math.round(streakParticle.lifetime * slow);
             return streakParticle;
         }
     }
