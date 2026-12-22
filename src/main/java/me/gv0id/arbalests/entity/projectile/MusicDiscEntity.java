@@ -297,8 +297,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         int colour = java.awt.Color.HSBtoRGB(this.random.nextFloat(), 0.7F, 1.0F) & 0xFFFFFF;
         // Always with the strike animation, just ahead of the ring
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.effectSlow = SLOW_HIT_EFFECTS;
         this.sendShockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
         this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE, colour);
+        this.effectSlow = 1.0F;
         // (the hit that broke it sends no strike of its own on top)
         this.haloBrokeAt = this.level().getGameTime();
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
@@ -575,6 +577,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private Vec3 hitEye = Vec3.ZERO;
     /// How hard the effects being sent shake as they play (blocks), and the most a redirect's strike does.
     private float effectShake;
+    /// How much longer the effects being sent play (times; 1 as registered). Carried in the previous pitch.
+    private float effectSlow = 1.0F;
+    /// The player hit effects of a halo breaking and of a rainbow strike play this much slower.
+    private static final float SLOW_HIT_EFFECTS = 1.6F;
     private static final float STRIKE_SHAKE = 0.12F;
     /// The game tick its halo broke on (its effects stand in for that hit's strike).
     private long haloBrokeAt = -1;
@@ -603,8 +609,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         int colour = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
         // The strike animation, and one big, slow sonic boom running through the rainbow
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.effectSlow = SLOW_HIT_EFFECTS;
         this.sendShockwave(ModParticles.DISC_BOOM, d, at.add(ahead), 0.0F, colour);
         this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, at, RAINBOW_RING_SIZE, colour);
+        this.effectSlow = 1.0F;
     }
 
     /// A flick's sonic boom (its size against a strike's), and the smaller one after it.
@@ -1563,7 +1571,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Strike animations turn a random way within their plane each time
         float roll = type == ModParticles.DISC_BOOM || type == ModParticles.COSMIC_STRIKE ? this.random.nextFloat() * Mth.TWO_PI : 0.0F;
         var effect = me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
-                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, roll, yaw, pitch, size, this.effectShake, pitch);
+                ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, roll, yaw, pitch, size, this.effectShake, this.effectSlow);
         // Cosmic effects show as far as the disc does
         if (this.theme == THEME_COSMIC || type == ModParticles.COSMIC_STRIKE || type == ModParticles.COSMIC_ANGULAR_BOOM) {
             Compat.sendFar(server, effect, at.x, at.y, at.z, 1, 0, 0, 0, 0);

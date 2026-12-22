@@ -307,14 +307,17 @@ public class AngularBoomlParticle extends ArbParticle {
                 streakParticle.rainbowFrom = hsb[0];
             }
             streakParticle.quadSize *= this.scale;
-            streakParticle.lifetime = this.lifetime;
+            // (the previous pitch carries how much longer it plays)
+            float slow = parameters.getPrevPitch();
+            streakParticle.lifetime = slow > 1.0F && slow < 8.0F ? Math.round(this.lifetime * slow) : this.lifetime;
             if (this.sized && parameters.getPrevRoll() > 0.0F) {
                 streakParticle.scale *= parameters.getPrevRoll();
                 streakParticle.quadSize *= parameters.getPrevRoll();
             }
             streakParticle.fixedSize = this.fixedSize;
             streakParticle.lateFade = this.lateFade;
-            streakParticle.growth = this.growth;
+            // (played slower, it grows slower too, to the same size)
+            streakParticle.growth = (float) Math.pow(this.growth, this.lifetime / (double) streakParticle.lifetime);
             if (this.water) {
                 streakParticle.worldLit = true;
                 if (this.glowing) streakParticle.minLight = 8;
