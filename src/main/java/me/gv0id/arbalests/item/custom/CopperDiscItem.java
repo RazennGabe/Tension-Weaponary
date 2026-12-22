@@ -138,7 +138,9 @@ public class CopperDiscItem extends Item {
         );
         if (world instanceof ServerLevel serverWorld) {
             ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();
-            Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, true, true), serverWorld, thrown,
+            // (a Revengeful Disc thrown by the one it was taken from doesn't come back: it stops where it lands)
+            boolean comesBack = !user.getUUID().equals(me.gv0id.arbalests.entity.projectile.CosmicDiscs.previousOwner(thrown));
+            Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, comesBack, true), serverWorld, thrown,
                     disc -> disc.shootFromRotation(user, user.getXRot(), user.getYRot(), 0.0F, POWER, 2.0F));
         }
 

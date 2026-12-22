@@ -759,6 +759,8 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
         disc.launchBoom();
         // and it gets unstable three times as fast
         disc.markCrossbowShot();
+        // (a Cosmic Disc comes back even from a crossbow)
+        if (me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(projectileStack)) disc.comeBack();
         return disc;
     }
     // Sonic Boom

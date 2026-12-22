@@ -186,6 +186,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     protected double getDefaultGravity() {
+        // (a Revengeful Disc in its previous owner's hands is heavy)
+        if (this.revengeWeak()) return super.getDefaultGravity() * REVENGE_WEAK_GRAVITY;
         // A thrown disc glides: lighter than an arrow on the way out, and none while it homes back to its owner
         if (this.BOOMERANG && this.getOwner() != null) {
             if (this.returning()) return 0.0;
@@ -224,6 +226,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// What spin does, exponential in it: 0 without spin, 1 at a throw's spin, e^spin - 1 over e - 1 above.
     private double spinPower() {
         double spin = this.level().isClientSide() ? this.getSpinAmount() : this.spinAmount;
+        if (this.revengeWeak()) spin *= REVENGE_WEAK_SPIN;
         return (Math.exp(spin) - 1.0) / (Math.E - 1.0);
     }
 
@@ -282,7 +285,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// A player redirected the disc: more unstable, faster and spinning faster; at the limit, it breaks.
     private void redirectedByPlayer() {
         // (a Cosmic Disc has no halo to wear down)
-        if (this.isUnstable() || this.isCosmicDisc()) return;
+        if (this.isUnstable() || this.isCosmicDisc() || this.isRevengeful()) return;
         float step = this.fromCrossbow ? MAX_INSTABILITY / MAX_CROSSBOW_REDIRECTS : 1.0F;
         float instability = Math.min(MAX_INSTABILITY, this.getInstability() + step);
         this.getEntityData().set(INSTABILITY, instability);
@@ -294,7 +297,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The halo breaks: one big rainbow sonic boom, running through the colours. From then on it is a rainbow disc, the
     /// same as a flicked one but with its halo broken instead of empowered.
     private void breakHalo() {
-        if (this.isCosmicDisc()) return;
+        if (this.isCosmicDisc() || this.isRevengeful()) return;
         this.cueBreakShake();
         this.setTheme(THEME_RAINBOW);
         this.chain.clear();
@@ -429,10 +432,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // (made first, so the explosion's ender pearls can follow it through)
         Vec3 made = this.level() instanceof ServerLevel madeIn && !this.isCosmicDisc() && this.isCosmic() ? this.becomeCosmicDisc(madeIn) : null;
         me.gv0id.arbalests.util.CosmicPortal.pearlTarget = made;
+        me.gv0id.arbalests.util.CosmicPortal.causer = this.flicker != null ? this.flicker : this.getOwner() instanceof Player thrower ? thrower : null;
         try {
             this.crystalExplosion(crystal);
         } finally {
             me.gv0id.arbalests.util.CosmicPortal.pearlTarget = null;
+            me.gv0id.arbalests.util.CosmicPortal.causer = null;
         }
         if (this.level() instanceof ServerLevel server && this.isCosmicDisc()) {
             // A Cosmic Disc goes back to its owner through a small cosmic explosion
@@ -501,6 +506,43 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     public boolean isCosmicDisc() {
         return CosmicDiscs.is(this.getStack());
+    }
+
+    public boolean isRevengeful() {
+        return CosmicDiscs.isRevengeful(this.getStack());
+    }
+
+    /// A Cosmic or Revengeful Disc: keeps who it belongs to whoever hits it, and can't be redirected, only deflected.
+    private boolean isBound() {
+        return this.isCosmicDisc() || this.isRevengeful();
+    }
+
+    /// A Revengeful Disc thrown by the very one it was taken from: heavy, slow spinning and weak.
+    public boolean revengeWeak() {
+        if (!this.isRevengeful()) return false;
+        Entity owner = this.getOwner();
+        return owner != null && owner.getUUID().equals(CosmicDiscs.previousOwner(this.getStack()));
+    }
+
+    /// The one a Revengeful Disc was taken from, if they are near, in sight and not on its thrower's team.
+    private @Nullable Entity revengeTarget() {
+        if (!this.isRevengeful() || this.revengeWeak()) return null;
+        java.util.UUID previous = CosmicDiscs.previousOwner(this.getStack());
+        Player target = previous == null ? null : this.level().getPlayerByUUID(previous);
+        if (target == null || !target.isAlive() || target.isSpectator() || target.distanceTo(this) > REVENGE_RANGE) return null;
+        Entity owner = this.getOwner();
+        if (owner != null && (owner == target || owner.isAlliedTo(target))) return null;
+        Vec3 centre = target.getBoundingBox().getCenter();
+        if (this.level().clip(new ClipContext(this.getEyePosition(), centre, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this))
+                .getType() == HitResult.Type.BLOCK) return null;
+        return target;
+    }
+
+    private static final double REVENGE_RANGE = 24.0;
+
+    /// Shot from a crossbow, a Cosmic Disc still comes back.
+    public void comeBack() {
+        this.BOOMERANG = true;
     }
 
     public boolean isInert() {
@@ -677,8 +719,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.hitLook.dot(endLook) <= FLICK_COS) this.turnSeen = true;
         if (this.hitToDisc.dot(endLook) < FLICK_SIDE_COS) this.sideSeen = true;
         // A Cosmic Disc only answers its maker's full tech; anything else deflects it home
-        boolean flick = this.flickReady() && (!this.isCosmicDisc() || CosmicDiscs.ownedBy(this.getStack(), player));
-        if (!flick && this.isCosmicDisc()) {
+        boolean flick = this.flickReady() && (!this.isCosmicDisc() || CosmicDiscs.ownedBy(this.getStack(), player)) && !this.isRevengeful();
+        // (a Revengeful Disc can't take the tech at all: every hit deflects it home)
+        if (!flick && this.isBound()) {
             this.returnAsGhost(null);
             return;
         }
@@ -1038,6 +1081,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// The nearest living thing the disc can see within CHAIN_RANGE that it hasn't hit this run (not its owner).
     private @Nullable Entity nextChainTarget() {
+        Entity revenge = this.revengeTarget();
+        if (revenge != null && !this.chain.contains(revenge.getId())) return revenge;
         Vec3 from = this.position().add(0.0, RENDER_HEIGHT, 0.0);
         Entity owner = this.getOwner();
         Entity best = null;
@@ -1073,6 +1118,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float COSMIC_DAMAGE = 2.0F;
     /// A Cosmic Disc's damage (times), always, on top of the rest.
     private static final float COSMIC_DISC_DAMAGE = 1.5F;
+    /// A Revengeful Disc thrown by the one it was taken from: its damage (times), weight (times) and spin (times).
+    private static final float REVENGE_WEAK_DAMAGE = 0.5F;
+    private static final double REVENGE_WEAK_GRAVITY = 2.0;
+    private static final double REVENGE_WEAK_SPIN = 0.3;
+    /// A Revengeful Disc's effects: all but black.
+    private static final int REVENGE_DARK = 0x140C18;
     private static final float COSMIC_SHIELD_DAMAGE = 0.2F;
 
     /// Ticks the game waits to see where a player ends up looking after hitting the disc.
@@ -1438,8 +1489,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.pendingHitTicks = 0;
 
         // (a Cosmic Disc only ever belongs to its maker)
-        if(deflector instanceof Projectile projectile && !this.isCosmicDisc()) this.setOwner(projectile.getOwner());
-        if(deflector instanceof Player playerEntity && !this.isCosmicDisc()) this.setOwner(playerEntity);
+        if(deflector instanceof Projectile projectile && !this.isBound()) this.setOwner(projectile.getOwner());
+        if(deflector instanceof Player playerEntity && !this.isBound()) this.setOwner(playerEntity);
 
         if (pDmg < MAX_DAMAGE){
             pDmg++;
@@ -1494,7 +1545,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 // (a Cosmic Disc takes the full tech every time)
                 this.hitCanReflect = wasTracking && !this.isUnstable() || this.isCosmicDisc();
             }
-            else if ((wasTracking || this.isCosmicDisc()) && deflector instanceof Projectile) {
+            else if ((wasTracking || this.isBound()) && deflector instanceof Projectile) {
                 // Knocked by a projectile while tracking a flick target: back to its owner, passing through everything
                 this.returnAsGhost(previousOwner);
             }
@@ -1863,6 +1914,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (shake > 0.0) at = at.add((this.random.nextDouble() - 0.5) * 2.0 * shake,
                     (this.random.nextDouble() - 0.5) * 2.0 * shake, (this.random.nextDouble() - 0.5) * 2.0 * shake);
         }
+        if (this.isRevengeful()) colour = REVENGE_DARK;
         // Strike animations turn a random way within their plane each time
         float roll = type == ModParticles.DISC_BOOM || type == ModParticles.COSMIC_STRIKE ? this.random.nextFloat() * Mth.TWO_PI : 0.0F;
         var effect = me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
@@ -2196,6 +2248,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
 
         if (this.isCosmicDisc()) f *= COSMIC_DISC_DAMAGE;
+        if (this.isRevengeful()) f *= this.revengeWeak() ? REVENGE_WEAK_DAMAGE : COSMIC_DISC_DAMAGE;
         if (cosmic) {
             this.cueShake();
             // Cosmic: hits harder, and through a raised shield, knocking it down (at a fifth of the damage)
@@ -2294,6 +2347,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     protected Entity targetNearest(Entity owner, Entity imune, Entity lastTarget){
+        // A Revengeful Disc goes for the one it was taken from before anything else
+        Entity revenge = this.revengeTarget();
+        if (revenge != null && revenge != imune) return revenge;
         // Get every entity in box radius
         ArrayList<Entity> entities = new ArrayList<>(level().getEntities(owner, AABB.ofSize(this.position(),20,10,20)));
 
@@ -2355,6 +2411,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public void playerTouch(Player player) {
+        if (this.isRevengeful()) {
+            // Anyone can take a Revengeful Disc lying about but the one it was taken from
+            java.util.UUID previous = CosmicDiscs.previousOwner(this.getStack());
+            boolean wasTheirs = player.getUUID().equals(previous);
+            if (this.inGroundTime > 0 && !wasTheirs && !this.level().isClientSide() && this.shakeTime <= 0
+                    && player.getInventory().add(this.getPickupItem())) {
+                player.take(this, 1);
+                this.discard();
+                return;
+            }
+            if (wasTheirs && !this.returning()) return;
+        }
         if (this.isCosmicDisc()) {
             // Only its owner takes a Cosmic Disc, whenever it reaches them; back with no room for it, it drops
             if (this.level().isClientSide() || !CosmicDiscs.ownedBy(this.getStack(), player)) return;
@@ -2586,7 +2654,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void spawnParticles(int amount) {
         if (amount <= 0) return;
         CopperDiscItem.Music music = this.music();
-        RibbonTrailEffect.attach(music.getParticleType(), music.getColor(), this, 0.5F, 8);
+        RibbonTrailEffect.attach(music.getParticleType(), this.isRevengeful() ? REVENGE_DARK : music.getColor(), this, 0.5F, 8);
     }
 
     @Override

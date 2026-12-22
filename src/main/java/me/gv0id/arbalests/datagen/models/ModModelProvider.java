@@ -70,7 +70,10 @@ public class ModModelProvider extends FabricModelProvider {
         }
 
         // A cosmic disc in flight draws as the cosmic disc (with its baked texture where the shader can't draw it)
-        itemModelGenerator.itemModelOutput.accept(item,
+        // (a Revengeful Disc is dark, over everything else)
+        itemModelGenerator.itemModelOutput.accept(item, ItemModelUtils.conditional(
+                new me.gv0id.arbalests.client.property.bool.CopperDiscRevengefulProperty(),
+                ItemModelUtils.plainModel(me.gv0id.arbalests.Arbalests.identifierOf("item/revengeful_disc")),
                 ItemModelUtils.conditional(
                         new me.gv0id.arbalests.client.property.bool.CopperDiscCosmicProperty(),
                         ItemModelUtils.conditional(
@@ -87,7 +90,7 @@ public class ModModelProvider extends FabricModelProvider {
                                 ),
                                 unbaked
                         )
-                )
+                ))
 
         );
     }

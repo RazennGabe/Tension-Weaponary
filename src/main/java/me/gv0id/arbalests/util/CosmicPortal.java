@@ -25,6 +25,8 @@ public final class CosmicPortal {
     private static boolean endSeen;
     /// Where this explosion's ender pearls go instead of the End's platform: a Cosmic Disc it just made.
     public static @Nullable Vec3 pearlTarget;
+    /// Who set this explosion off (the player behind the cosmic disc), if anyone.
+    public static @Nullable net.minecraft.world.entity.player.Player causer;
 
     private CosmicPortal() {
     }
@@ -36,6 +38,24 @@ public final class CosmicPortal {
         @Nullable ServerLevel end = end(level);
         @Nullable Vec3 there = end == null ? null : endPos(level, pos);
         if (end != null && there != null) boom(end, there);
+        // Discs caught in it: an inactive Cosmic Disc its owner has replaced wakes as a Revengeful Disc for whoever set
+        // it off; a Revengeful Disc goes back through to whoever has it
+        for (Entity entity : level.getEntities((Entity) null, new AABB(pos, pos).inflate(PEARL_RANGE),
+                e -> e.isAlive() && e.position().distanceTo(pos) <= PEARL_RANGE
+                        && e instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)) {
+            me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc = (me.gv0id.arbalests.entity.projectile.MusicDiscEntity) entity;
+            net.minecraft.world.item.ItemStack stack = disc.getStack();
+            if (disc.isCosmicDisc() && disc.isInert() && causer instanceof ServerPlayer by
+                    && me.gv0id.arbalests.entity.projectile.CosmicDiscs.canTurn(level.getServer(), stack, by)) {
+                boom(level, disc.position());
+                disc.discard();
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.arrive(by, me.gv0id.arbalests.entity.projectile.CosmicDiscs.makeRevengeful(stack));
+            } else if (disc.isRevengeful() && disc.getOwner() instanceof ServerPlayer holder && holder.isAlive()) {
+                boom(level, disc.position());
+                disc.discard();
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.arrive(holder, stack.copy());
+            }
+        }
         // Pearls land on the End's obsidian platform, or by a Cosmic Disc this explosion made (taking their thrower
         // through only if they hit something there)
         Vec3 pearlsTo = pearlTarget != null ? pearlTarget.add(0.0, 1.5, 0.0)

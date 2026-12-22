@@ -139,6 +139,36 @@ public final class CosmicDiscs {
     /// No island within this many chunks of a structure.
     private static final int STRUCTURE_CLEARANCE = 4;
 
+    public static boolean isRevengeful(ItemStack stack) {
+        return stack.has(ModDataComponentTypes.REVENGEFUL);
+    }
+
+    /// Who a Revengeful Disc turns on: the maker it was taken from.
+    public static @Nullable UUID previousOwner(ItemStack stack) {
+        me.gv0id.arbalests.components.type.RevengefulDisc revengeful = stack.get(ModDataComponentTypes.REVENGEFUL);
+        return revengeful == null ? null : revengeful.previousOwner();
+    }
+
+    /// An inactive Cosmic Disc whose owner has claimed another, caught in a cosmic explosion someone else set off,
+    /// wakes as a Revengeful Disc: theirs now, turned on its maker.
+    public static boolean canTurn(MinecraftServer server, ItemStack stack, Player by) {
+        CosmicOwner owner = stack.get(ModDataComponentTypes.COSMIC_OWNER);
+        if (owner == null || owner.owner().equals(by.getUUID())) return false;
+        load(server);
+        UUID claimed = CLAIMED.get(owner.owner());
+        return claimed != null && !claimed.equals(owner.disc());
+    }
+
+    public static ItemStack makeRevengeful(ItemStack stack) {
+        CosmicOwner owner = stack.get(ModDataComponentTypes.COSMIC_OWNER);
+        ItemStack revengeful = stack.copyWithCount(1);
+        revengeful.remove(ModDataComponentTypes.COSMIC_OWNER);
+        if (owner != null) revengeful.set(ModDataComponentTypes.REVENGEFUL, new me.gv0id.arbalests.components.type.RevengefulDisc(owner.owner(), owner.name()));
+        revengeful.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.revengeful_disc"));
+        revengeful.set(DataComponents.RARITY, Rarity.EPIC);
+        return revengeful;
+    }
+
     /// Whether the player has a claimed Cosmic Disc (then they can't make another).
     public static boolean hasClaimed(MinecraftServer server, Player player) {
         load(server);

@@ -17,6 +17,7 @@ public class ModBoolProperties {
         registrar.accept(ResourceLocation.fromNamespaceAndPath("arbalests","deadbeat_crossbow/charging"), DeadbeatCrossbowChargingProperty.CODEC);
         registrar.accept(Arbalests.identifierOf("copper_disc/charged"), CopperDiscChargedProperty.CODEC);
         registrar.accept(Arbalests.identifierOf("copper_disc/cosmic"), CopperDiscCosmicProperty.CODEC);
+        registrar.accept(Arbalests.identifierOf("copper_disc/revengeful"), CopperDiscRevengefulProperty.CODEC);
         registrar.accept(Arbalests.identifierOf("cosmic_baked"), CosmicBakedProperty.CODEC);
     }
 

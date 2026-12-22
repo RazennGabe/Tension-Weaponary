@@ -299,6 +299,7 @@ public final class LegacyItemModels {
                 yield ctx -> property.get(ctx.stack(), ctx.level(), ctx.entity(), ctx.seed(), ctx.display());
             }
             case "arbalests:cosmic_baked" -> ctx -> CosmicBakedProperty.baked();
+            case "arbalests:copper_disc/revengeful" -> ctx -> me.gv0id.arbalests.entity.projectile.CosmicDiscs.isRevengeful(ctx.stack());
             case "arbalests:copper_disc/charged" -> {
                 CopperDiscChargedProperty property = new CopperDiscChargedProperty();
                 yield ctx -> property.get(ctx.stack(), ctx.level(), ctx.entity(), ctx.seed(), ctx.display());

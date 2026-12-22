@@ -41,6 +41,13 @@ public class ModDataComponentTypes {
                     .networkSynchronized(me.gv0id.arbalests.components.type.CosmicOwner.PACKET_CODEC).cacheEncoding()
     );
 
+    /// A Revengeful Disc's previous owner (the Cosmic Disc's maker), who it turns on.
+    public static final DataComponentType<me.gv0id.arbalests.components.type.RevengefulDisc> REVENGEFUL = register(
+            "arbalests:revengeful",
+            builder -> builder.persistent(me.gv0id.arbalests.components.type.RevengefulDisc.CODEC)
+                    .networkSynchronized(me.gv0id.arbalests.components.type.RevengefulDisc.PACKET_CODEC).cacheEncoding()
+    );
+
     private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> builderOperator) {
         return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id, (builderOperator.apply(DataComponentType.builder())).build());
     }

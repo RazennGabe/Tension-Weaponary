@@ -219,7 +219,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         ItemStack itemStack = musicDiscEntity.getStack();
         // A cosmic disc draws as the cosmic disc item model
         boolean cosmic = musicDiscEntity.isCosmic() || musicDiscEntity.isCosmicDisc();
-        musicDiscEntityState.cosmicDisc = musicDiscEntity.isCosmicDisc();
+        musicDiscEntityState.cosmicDisc = musicDiscEntity.isCosmicDisc() || musicDiscEntity.isRevengeful();
         if (cosmic) itemStack = cosmicStack(musicDiscEntity, itemStack);
         musicDiscEntityState.cosmicShader = cosmic && !me.gv0id.arbalests.client.property.bool.CosmicBakedProperty.baked();
         this.itemModelManager.updateForNonLiving(musicDiscEntityState.itemRenderState, itemStack, ItemDisplayContext.FIXED, musicDiscEntity);
