@@ -70,9 +70,25 @@ public final class ClientCompat {
         *///?} else if >=1.21.2 {
         return RenderType.translucentParticle(texture);
         //?} else {
-        /*return RenderType.entityTranslucentEmissive(texture);
+        /*return TRANSLUCENT_CULL.apply(texture);
         *///?}
     }
+
+    // 1.21.1: like vanilla's entityTranslucentEmissive, but one sided as translucentParticle is from 1.21.2 on: the
+    // highlights are flat boxes, and drawing their back face too shows a second, offset ring.
+    //? if <1.21.2 {
+    /*private static final java.util.function.Function<ResourceLocation, RenderType> TRANSLUCENT_CULL = net.minecraft.Util.memoize(
+            texture -> RenderType.create("arbalests_translucent_cull", com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY,
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 1536, true, true,
+                    RenderType.CompositeState.builder()
+                            .setShaderState(net.minecraft.client.renderer.RenderStateShard.RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                            .setTextureState(new net.minecraft.client.renderer.RenderStateShard.TextureStateShard(texture, false, false))
+                            .setTransparencyState(net.minecraft.client.renderer.RenderStateShard.TRANSLUCENT_TRANSPARENCY)
+                            .setCullState(net.minecraft.client.renderer.RenderStateShard.CULL)
+                            .setWriteMaskState(net.minecraft.client.renderer.RenderStateShard.COLOR_WRITE)
+                            .setOverlayState(net.minecraft.client.renderer.RenderStateShard.OVERLAY)
+                            .createCompositeState(true)));
+    *///?}
 
     public static RenderType entityCutoutNoCull(ResourceLocation texture) {
         // 26.1 made plain entity cutout double sided (the culled one is entityCutoutCull)
@@ -87,7 +103,7 @@ public final class ClientCompat {
 
     //? if >=1.21.11 {
     /*public static void part(SubmitNodeCollector out, ModelPart part, PoseStack poseStack, RenderType renderType, int light, int color) {
-        //? if >=26.1 {
+        //? if >=26.2 {
         /^out.submitModelPart(part, poseStack, renderType, light, OverlayTexture.NO_OVERLAY, null, color, null, 0);
         ^///?} else {
         out.submitModelPart(part, poseStack, renderType, light, OverlayTexture.NO_OVERLAY, null, false, false, color, null, 0);

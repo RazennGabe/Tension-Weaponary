@@ -45,6 +45,24 @@ stonecutter parameters {
             replace("this.shouldBounceOnWorldBorder() && hitResult instanceof BlockHitResult blockHitResult && blockHitResult.isWorldBorderHit()", "me.gv0id.arbalests.util.Compat.WORLD_BORDER_BOUNCE_UNSUPPORTED")
         }
         // 26.x: Fabric API took Mojang's names, and vanilla moved a few things
+        string(current.parsed >= "26.2") {
+            replace("method = \"renderArmWithItem\"", "method = \"submitArmWithItem\"")
+            replace("new ParticleRenderType(\"ARBALESTS\")", "new ParticleRenderType(\"ARBALESTS\", \"ARB\")")
+            replace(".getMainCamera()", ".mainCamera()")
+            replace("applyInstantenousEffect", "applyInstantaneousEffect")
+            replace("isInstantenous", "isInstantaneous")
+            for (sep in listOf(".", "/")) {
+                replace("net.minecraft.advancements.CriteriaTriggers".replace(".", sep), "net.minecraft.advancements.triggers.CriteriaTriggers".replace(".", sep))
+            }
+            // Vanilla entity types moved to EntityTypes
+            for (type in listOf("BREEZE_WIND_CHARGE", "CHICKEN", "ENDERMAN", "ENDERMITE", "END_CRYSTAL", "GLOW_ITEM_FRAME", "SNOWBALL", "WIND_CHARGE")) {
+                for (before in listOf("(", "== ")) {
+                    for (after in listOf(")", ",", ";", " ")) {
+                        replace("${before}EntityType.$type$after", "${before}net.minecraft.world.entity.EntityTypes.$type$after")
+                    }
+                }
+            }
+        }
         string(current.parsed >= "26.1") {
             replace("FabricDataOutput", "FabricPackOutput")
             replace("import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagProvider;", "import net.fabricmc.fabric.api.datagen.v1.provider.FabricTagsProvider;")
@@ -58,29 +76,15 @@ stonecutter parameters {
             replace("ItemGroupEvents.modifyEntriesEvent(", "CreativeModeTabEvents.modifyOutputEvent(")
             replace("entries.addAfter(anchor, stack)", "entries.insertAfter(anchor, stack)")
             replace("getLightColor(", "getLightCoords(")
-            replace("method = \"renderArmWithItem\"", "method = \"submitArmWithItem\"")
-            replace("new ParticleRenderType(\"ARBALESTS\")", "new ParticleRenderType(\"ARBALESTS\", \"ARB\")")
-            replace(".getMainCamera()", ".mainCamera()")
-            replace("applyInstantenousEffect", "applyInstantaneousEffect")
-            replace("isInstantenous", "isInstantaneous")
             replace("textureMap.put(textureKeys[i], layers[i])", "textureMap.put(textureKeys[i], new net.minecraft.client.resources.model.sprite.Material(layers[i]))")
             for (sep in listOf(".", "/")) {
                 fun move(from: String, to: String) = replace(from.replace(".", sep), to.replace(".", sep))
-                move("net.minecraft.advancements.CriteriaTriggers", "net.minecraft.advancements.triggers.CriteriaTriggers")
                 for (state in listOf("CameraRenderState", "ParticlesRenderState", "ParticleGroupRenderState", "QuadParticleRenderState")) {
                     move("net.minecraft.client.renderer.state.$state", "net.minecraft.client.renderer.state.level.$state")
                 }
             }
             // Charged projectiles are stored as ItemStackTemplate; itemCopies() gives the same list of copies
             replace(".getItems()", ".itemCopies()")
-            // Vanilla entity types moved to EntityTypes
-            for (type in listOf("BREEZE_WIND_CHARGE", "CHICKEN", "ENDERMAN", "ENDERMITE", "END_CRYSTAL", "GLOW_ITEM_FRAME", "SNOWBALL", "WIND_CHARGE")) {
-                for (before in listOf("(", "== ")) {
-                    for (after in listOf(")", ",", ";", " ")) {
-                        replace("${before}EntityType.$type$after", "${before}net.minecraft.world.entity.EntityTypes.$type$after")
-                    }
-                }
-            }
         }
         string(current.parsed >= "1.21.11") {
             replace("ResourceLocation", "Identifier")

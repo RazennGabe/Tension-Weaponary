@@ -18,7 +18,7 @@ import java.util.concurrent.CompletableFuture;
     }
 
     private
-    //? if >=26.1 {
+    //? if >=26.2 {
     /^net.minecraft.data.tags.TagAppender<net.minecraft.world.item.enchantment.Enchantment>
     ^///?} else {
     net.minecraft.data.tags.TagAppender<net.minecraft.resources.ResourceKey<net.minecraft.world.item.enchantment.Enchantment>, net.minecraft.world.item.enchantment.Enchantment>
