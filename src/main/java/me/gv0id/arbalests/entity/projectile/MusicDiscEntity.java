@@ -633,10 +633,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!fluid.is(net.minecraft.tags.FluidTags.WATER) || !this.level().getFluidState(pos.above()).isEmpty()) return;
         double surface = pos.getY() + fluid.getHeight(this.level(), pos);
         this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()),
-                impactSize(Math.abs(this.getDeltaMovement().y), WATER_REFERENCE_SPEED));
+                waterImpactSize(Math.abs(this.getDeltaMovement().y)));
     }
 
     /// A ring's size for an impact: 1 at the reference speed, in proportion to it, within 0.4 and 3.
+    /// Water rings grow gently with speed: 0.75 times base, plus 0.35 for every WATER_REFERENCE_SPEED down, between
+    /// 0.6 and 1.6 times base.
+    private static float waterImpactSize(double speed) {
+        return (float) Math.max(0.6, Math.min(1.6, 0.75 + 0.35 * speed / WATER_REFERENCE_SPEED));
+    }
+
     private static float impactSize(double speed, double reference) {
         return (float) Math.max(0.4, Math.min(3.0, speed / reference));
     }
@@ -739,7 +745,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
         // A ring lying flat on the water where it skipped, just above the surface
         this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()),
-                impactSize(-velocity.y, WATER_REFERENCE_SPEED));
+                waterImpactSize(-velocity.y));
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
