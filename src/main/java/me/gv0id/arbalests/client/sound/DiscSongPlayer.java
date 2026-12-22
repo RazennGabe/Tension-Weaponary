@@ -36,6 +36,11 @@ import java.util.WeakHashMap;
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
     private static final int MAX_VOICES = 3;
+    /// How long a note block sound is counted as playing, and how many disc notes may play at once: the song in flight
+    /// up to FLIGHT_SHARE, hits, turn-backs and deflections up to HIT_SHARE (well under the game's ~247 channels).
+    private static final int NOTE_SECONDS = 3;
+    private static final int FLIGHT_SHARE = 40;
+    private static final int HIT_SHARE = 64;
     /// Between a song's last note and its first one again, in seconds.
     private static final double LOOP_GAP = 0.5;
     /// Soft: it plays the whole time the disc is out.
@@ -219,8 +224,16 @@ public final class DiscSongPlayer {
         /// only with `withBass`).
         private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume, Vec3 pos,
                                  boolean withBass) {
+            // In flight (no bass) only the melody, its top note, and a drum: fewer sounds at once
+            boolean flight = !withBass;
+            boolean melodyPlayed = false;
             for (Note note : chord.notes()) {
                 if (note.bass() && !withBass) continue;
+                if (flight && !note.drum()) {
+                    if (melodyPlayed) continue;
+                    melodyPlayed = true;
+                }
+                if (!Budget.take(flight ? FLIGHT_SHARE : HIT_SHARE)) continue;
                 Voice voice = Voice.of(note, note.bass() ? null : instrument);
                 disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
                         volume * note.volume(), voice.pitch(), false);
@@ -301,6 +314,21 @@ public final class DiscSongPlayer {
         List<Chord> chords = new ArrayList<>();
         for (int i = 0; i < scale.length; i++) chords.add(new Chord(i * 0.25, List.of(new Note(0, scale[i], 100, 73, false))));
         return new Song(null, chords, scale.length * 0.25);
+    }
+
+    /// The game has a fixed pool of sound channels (about 247) and every note holds one until it has rung out, far
+    /// away or not: when the pool is full, every new sound in the game is dropped. Disc notes count against this
+    /// budget, each for NOTE_SECONDS, and the song in flight only gets a smaller share, so hits still play.
+    static final class Budget {
+        private static final java.util.ArrayDeque<Long> PLAYING = new java.util.ArrayDeque<>();
+
+        static boolean take(int limit) {
+            long now = System.currentTimeMillis();
+            while (!PLAYING.isEmpty() && now - PLAYING.peekFirst() > NOTE_SECONDS * 1000L) PLAYING.pollFirst();
+            if (PLAYING.size() >= limit) return false;
+            PLAYING.addLast(now);
+            return true;
+        }
     }
 
     /// A song: its chords in order, how long it lasts (in seconds), and where it is. It moves on one game tick
