@@ -374,8 +374,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
             double vel = this.getDeltaMovement().length();
             this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
-            // Locking onto its first target: the same ring as setting off for the next one
-            this.lockRing();
+            // Locking onto its first target: the small sonic boom ring
+            this.lockRing(ModParticles.DISC_LOCK_RING);
         }
         else {
             this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
@@ -553,9 +553,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The ring for setting off toward a target or turning back: the player-strike sonic boom, right away, a little
     /// behind the disc, facing its new way.
     private void lockRing() {
+        this.lockRing(ModParticles.DISC_STRIKE_RING);
+    }
+
+    private void lockRing(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type) {
         Vec3 d = this.getDeltaMovement();
         Vec3 behind = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(-LOCK_RING_BEHIND);
-        this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind));
+        this.shockwave(type, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind));
     }
 
     /// The strike animation, a little ahead of the disc along the way it now flies.
