@@ -1083,6 +1083,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 if (!this.level().isClientSide()) this.crystalBoom(hit);
                 return;
             }
+            // A broken-halo disc passes arrows by; a cosmic one knocks them away
+            if (hit instanceof AbstractArrow && !(hit instanceof MusicDiscEntity) && !this.isCosmic()) return;
             if (brushedOff(hit)) {
                 // The other projectile meets it as it would anything: arrows glance off, charges and fireballs go
                 // off, snowballs and eggs break (an egg nudging it a little)

@@ -51,6 +51,16 @@ public class ProjectileEntityMixin {
     }
 
 
+    /// Arrows pass through a disc whose halo has broken (a cosmic one still knocks them away).
+    @org.spongepowered.asm.mixin.injection.Inject(method = "canHitEntity", at = @At("HEAD"), cancellable = true)
+    private void arbalests$passBrokenDiscs(Entity entity, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof net.minecraft.world.entity.projectile.AbstractArrow
+                && !((Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)
+                && entity instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc && disc.isUnstable() && !disc.isCosmic()) {
+            cir.setReturnValue(false);
+        }
+    }
+
     /// Bubbles of a disc in water come from the rendered disc, RENDER_HEIGHT above its position.
     @WrapOperation(method = "addBubbleParticles", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
