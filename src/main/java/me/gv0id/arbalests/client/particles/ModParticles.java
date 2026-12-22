@@ -51,7 +51,7 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COLORED_BOOM, ColoredBoomParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.ANGULAR_BOOM, AngularBoomlParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.075F, 6).faded(DISC_RING_ALPHA));
-        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.15F).faded(DISC_RING_ALPHA).waterTinted());
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WATER_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.075F).faded(DISC_RING_ALPHA).waterTinted());
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_HIT_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.05F).faded(DISC_RING_ALPHA));
         registrar.register(me.gv0id.arbalests.particle.ModParticles.DISC_WALL_BOOM, sprites -> new AngularBoomlParticle.Factory(sprites, 0.03F, 5).faded(DISC_RING_ALPHA));
 
