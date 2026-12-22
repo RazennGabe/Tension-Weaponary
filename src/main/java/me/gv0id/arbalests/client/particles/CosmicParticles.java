@@ -59,7 +59,6 @@ public final class CosmicParticles {
 
     /// Whether cosmic particles should draw with the custom end-portal shader right now.
     public static boolean useShader() {
-        //? if <26.3 {
         //? if <1.21.2 {
         /*if (me.gv0id.arbalests.client.render.RenderLayer.endCutoutShader == null) return false;
         *///?}
@@ -80,9 +79,6 @@ public final class CosmicParticles {
             };
         }
         return useShader;
-        //?} else {
-        /*return false;
-        *///?}
     }
 
     /// The sprite a cosmic particle should draw: the original when the custom shader fills its cut-out, otherwise the baked

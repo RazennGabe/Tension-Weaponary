@@ -382,6 +382,66 @@ public class RenderLayer {
                             .sortOnUpload()
                             .createRenderSetup()));
     *///?}
+    //? if >=26.3 && <26.4 {
+    /*public static final net.minecraft.resources.ResourceLocation STARS = me.gv0id.arbalests.Arbalests.identifierOf("textures/particle/white_stars.png");
+
+    // 26.3 on: the uniform blocks and samplers are vanilla's bind group layouts, and the shaders GLSL with #include
+    // and explicit locations (core/end_cutout_26)
+    public static final com.mojang.renderpearl.api.pipeline.RenderPipeline END_CUTOUT_PIPELINE = com.mojang.renderpearl.api.pipeline.RenderPipeline.builder()
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/end_cutout"))
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2)
+            .withVertexShader(me.gv0id.arbalests.Arbalests.identifierOf("core/end_cutout_26"))
+            .withFragmentShader(me.gv0id.arbalests.Arbalests.identifierOf("core/end_cutout_26"))
+            .withShaderDefine("PORTAL_LAYERS", 15)
+            .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT))
+            .withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .withDepthStencilState(com.mojang.renderpearl.api.pipeline.DepthStencilState.DEFAULT)
+            .build();
+
+    /// The particle texture, the end sky and the stars on Sampler0-2 (drawn outside the order independent transparency).
+    public static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.rendertype.RenderType> END_CUTOUT = net.minecraft.util.Util.memoize(
+            texture -> me.gv0id.arbalests.mixin.client.RenderTypeInvoker.arbalests$create("arbalests_end_cutout",
+                    net.minecraft.client.renderer.rendertype.RenderSetup.builder(END_CUTOUT_PIPELINE)
+                            .withTexture("Sampler0", texture)
+                            .withTexture("Sampler1", net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer.END_SKY_LOCATION)
+                            .withTexture("Sampler2", STARS)
+                            .sortOnUpload()
+                            .createRenderSetup()));
+    *///?}
+    //? if >=26.4 {
+    /*public static final net.minecraft.resources.ResourceLocation STARS = me.gv0id.arbalests.Arbalests.identifierOf("textures/particle/white_stars.png");
+
+    // 26.4 on (pipelines back in blaze3d, OIT aware render setups): the uniform blocks and samplers are vanilla's bind group layouts, and the shaders GLSL with #include
+    // and explicit locations (core/end_cutout_26)
+    public static final com.mojang.blaze3d.pipeline.RenderPipeline END_CUTOUT_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/end_cutout"))
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.SAMPLER0_SAMPLER1_SAMPLER2)
+            .withVertexShader(me.gv0id.arbalests.Arbalests.identifierOf("core/end_cutout_26"))
+            .withFragmentShader(me.gv0id.arbalests.Arbalests.identifierOf("core/end_cutout_26"))
+            .withShaderDefine("PORTAL_LAYERS", 15)
+            .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT))
+            .withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .withDepthStencilState(com.mojang.renderpearl.api.pipeline.DepthStencilState.DEFAULT)
+            .build();
+
+    /// The particle texture, the end sky and the stars on Sampler0-2 (drawn outside the order independent transparency).
+    public static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.rendertype.RenderType> END_CUTOUT = net.minecraft.util.Util.memoize(
+            texture -> me.gv0id.arbalests.mixin.client.RenderTypeInvoker.arbalests$create("arbalests_end_cutout",
+                    net.minecraft.client.renderer.rendertype.RenderSetup.nonOitBuilder(END_CUTOUT_PIPELINE)
+                            .withTexture("Sampler0", texture)
+                            .withTexture("Sampler1", net.minecraft.client.renderer.blockentity.AbstractEndPortalRenderer.END_SKY_LOCATION)
+                            .withTexture("Sampler2", STARS)
+                            .sortOnUpload()
+                            .createRenderSetup()));
+    *///?}
     //? if <1.21.2 {
     /*public static final net.minecraft.resources.ResourceLocation STARS = me.gv0id.arbalests.Arbalests.identifierOf("textures/particle/white_stars.png");
     public static final net.minecraft.resources.ResourceLocation END_CUTOUT_SHADER_ID = me.gv0id.arbalests.Arbalests.identifierOf("rendertype_end_cutout_legacy");
