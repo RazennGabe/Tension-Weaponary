@@ -56,28 +56,28 @@ public class ModParticles{
     public static final ModParticleType COSMIC_BOOM_EMITTER = register("cosmic_boom_emitter", true);
 
     // Trails
-    public static final ParticleType<TrailParticleEffect> TRAIL = register("trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> TRAIL = register("trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
     // Double Trail
     public static final ParticleType<TrailParticleEffect> ENDER_TRAIL = register("ender_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
     // Disc Trails
-    public static final ParticleType<TrailParticleEffect> GENERIC_DISC_TRAIL = register("generic_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> COPPER_DISC_TRAIL = register("copper_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> D13_TRAIL = register("d13_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> D5_TRAIL = register("d5_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> CHIRP_TRAIL = register("chirp_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> CREATOR_TRAIL = register("creator_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> CREATOR_MUSIC_BOX_TRAIL = register("creator_music_box_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> FAR_TRAIL = register("far_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> MELLOHI_TRAIL = register("mellohi_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> OTHERSIDE_TRAIL = register("otherside_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> PIGSTEP_TRAIL = register("pigstep_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> PRECIPICE_TRAIL = register("precipice_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> RELIC_TRAIL = register("relic_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
-    public static final ParticleType<TrailParticleEffect> WARD_TRAIL = register("ward_disc_trail", true, TrailParticleEffect::createCodec, TrailParticleEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> GENERIC_DISC_TRAIL = register("generic_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> COPPER_DISC_TRAIL = register("copper_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> D13_TRAIL = register("d13_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> D5_TRAIL = register("d5_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> CHIRP_TRAIL = register("chirp_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> CREATOR_TRAIL = register("creator_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> CREATOR_MUSIC_BOX_TRAIL = register("creator_music_box_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> FAR_TRAIL = register("far_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> MELLOHI_TRAIL = register("mellohi_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> OTHERSIDE_TRAIL = register("otherside_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> PIGSTEP_TRAIL = register("pigstep_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> PRECIPICE_TRAIL = register("precipice_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> RELIC_TRAIL = register("relic_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> WARD_TRAIL = register("ward_disc_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
 
 
     // Experimental Trail
-    public static final ParticleType<RecisableTrailParticleEffect> EXPERIMENTAL_TRAIL = register("experimental_trail", true, RecisableTrailParticleEffect::createCodec, RecisableTrailParticleEffect::createPacketCodec);
+    public static final ParticleType<RibbonTrailEffect> EXPERIMENTAL_TRAIL = register("experimental_trail", true, RibbonTrailEffect::createCodec, RibbonTrailEffect::createPacketCodec);
 
     public static <T extends ParticleType<?>> T register(String name, T type) {
         return Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath(Arbalests.MOD_ID, name), type);

@@ -3,8 +3,7 @@ package me.gv0id.arbalests.entity.projectile;
 import me.gv0id.arbalests.util.Compat;
 import me.gv0id.arbalests.entity.ModEntityType;
 import me.gv0id.arbalests.particle.ModParticles;
-import me.gv0id.arbalests.particle.RecisableTrailParticleEffect;
-import me.gv0id.arbalests.particle.TrailParticleEffect;
+import me.gv0id.arbalests.particle.RibbonTrailEffect;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.ARGB;
@@ -54,26 +53,7 @@ public class CustomEggProjectileEntity extends ThrowableItemProjectile {
     public void tick() {
         super.tick();
 
-        if (this.previousEyePos == null){
-            previousEyePos = this.getEyePosition().subtract(this.getDeltaMovement().normalize());
-        }
-        if (this.previousPreviousEyePos == null){
-            previousPreviousEyePos = this.previousEyePos.subtract(this.getDeltaMovement().normalize());
-        }
-
-        if (this.tickCount > 1){
-            this.level().addParticle(
-                    RecisableTrailParticleEffect.create(
-                            ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(1F,0.874F,0.807F,0.607F),
-                            10,1F,
-                            this.previousEyePos, this.previousPreviousEyePos,
-                            trailIndex++
-                    ), this.getEyePosition().x, this.getEyePosition().y,this.getEyePosition().z,0,0,0
-            );
-        }
-
-        this.previousPreviousEyePos = this.previousEyePos;
-        this.previousEyePos = this.getEyePosition();
+        RibbonTrailEffect.attach(ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(1F,0.874F,0.807F,0.607F), this, 0.2F, 10);
     }
 
     @Override

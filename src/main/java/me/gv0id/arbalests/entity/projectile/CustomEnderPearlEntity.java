@@ -6,8 +6,7 @@ import me.gv0id.arbalests.effect.ModEffects;
 import me.gv0id.arbalests.entity.ModEntityType;
 import me.gv0id.arbalests.item.custom.CopperDiscItem;
 import me.gv0id.arbalests.particle.ModParticles;
-import me.gv0id.arbalests.particle.RecisableTrailParticleEffect;
-import me.gv0id.arbalests.particle.TrailParticleEffect;
+import me.gv0id.arbalests.particle.RibbonTrailEffect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -87,26 +86,7 @@ public class CustomEnderPearlEntity extends ThrownEnderpearl{
             this.level().addParticle(ModParticles.COSMIC_SPARK, p.x + (r.x * 0.5) + velocity.x  , p.y + (r.y * 0.5) + velocity.y, p.z + (r.z * 0.5) + velocity.z,r.x,r.y,r.z);
         }
 
-        if (this.previousEyePos == null){
-            previousEyePos = this.getEyePosition().subtract(this.getDeltaMovement().normalize());
-        }
-        if (this.previousPreviousEyePos == null){
-            previousPreviousEyePos = this.previousEyePos.subtract(this.getDeltaMovement().normalize());
-        }
-
-        if (this.tickCount > 1){
-            this.level().addParticle(
-                    RecisableTrailParticleEffect.create(
-                            ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(1F,0.203F,0.6F,0.533F),
-                            10, 1,
-                            this.previousEyePos, this.previousPreviousEyePos,
-                            trailIndex++
-                    ), this.getEyePosition().x, this.getEyePosition().y,this.getEyePosition().z,0,0,0
-            );
-        }
-
-        this.previousPreviousEyePos = this.previousEyePos;
-        this.previousEyePos = this.getEyePosition();
+        RibbonTrailEffect.attach(ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(1F,0.203F,0.6F,0.533F), this, 0.2F, 10);
     }
 
     @Override

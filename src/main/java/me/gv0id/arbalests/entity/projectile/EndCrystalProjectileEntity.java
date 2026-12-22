@@ -7,7 +7,7 @@ import me.gv0id.arbalests.entity.ModEntityType;
 import me.gv0id.arbalests.particle.ColoredParticleEffect;
 import me.gv0id.arbalests.particle.ModParticles;
 import me.gv0id.arbalests.particle.AngularColoredParticleEffect;
-import me.gv0id.arbalests.particle.RecisableTrailParticleEffect;
+import me.gv0id.arbalests.particle.RibbonTrailEffect;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -46,7 +46,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Optional;
 import java.util.function.Function;
 
-public class EndCrystalProjectileEntity extends AbstractHurtingProjectile {
+public class EndCrystalProjectileEntity extends AbstractHurtingProjectile implements RibbonTrailEffect.Source {
     public double BOUNCE_STRENGTH = 0.6D;
     public float DRAG = 0.98F;
     public float WATER_DRAG = 0.8F;
@@ -194,34 +194,15 @@ public class EndCrystalProjectileEntity extends AbstractHurtingProjectile {
             super.tick();
         }
 
-        if (this.previousEyePos == null){
-            previousEyePos = this.getEyePosition().subtract(this.getDeltaMovement().normalize());
-        }
-        if (this.previousPreviousEyePos == null){
-            previousPreviousEyePos = this.previousEyePos.subtract(this.getDeltaMovement().normalize());
-        }
+        RibbonTrailEffect.attach(ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(0.8F,1F,0.5F,0.9F), this, 1.0F, 10);
+    }
 
+    /// The trail only shows once the crystal flies fast, and widens with its speed.
+    @Override
+    public float trailWidth() {
         float speed = (float) this.getDeltaMovement().length();
-        float size = 5F;
-        if (this.getDeltaMovement().length() > 0.3){
-            if (speed < 1){
-                size = Mth.lerp(speed - 0.3F, 0.1F, 7F);
-            }
-            this.level().addParticle(
-                    RecisableTrailParticleEffect.create(
-                            ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(0.8F,1F,0.5F,0.9F),
-                            10, size,
-                            this.previousEyePos, this.previousPreviousEyePos,
-                            trailIndex++
-                    ), this.getEyePosition().x, this.getEyePosition().y,this.getEyePosition().z,0,0,0
-            );
-        }
-        else{
-            trailIndex = 0;
-        }
-
-        this.previousPreviousEyePos = this.previousEyePos;
-        this.previousEyePos = this.getEyePosition();
+        if (speed <= 0.3F) return 0.0F;
+        return speed < 1.0F ? Mth.lerp(speed - 0.3F, 0.1F, 7.0F) / 5.0F : 1.0F;
     }
 
     private void addParticle() {

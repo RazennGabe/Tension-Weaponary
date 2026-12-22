@@ -36,7 +36,7 @@ import com.google.common.collect.Lists;
 import me.gv0id.arbalests.entity.projectile.MusicDiscEntity;
 import me.gv0id.arbalests.item.ModItems;
 import me.gv0id.arbalests.particle.ModParticles;
-import me.gv0id.arbalests.particle.TrailParticleEffect;
+import me.gv0id.arbalests.particle.RibbonTrailEffect;
 import me.gv0id.arbalests.registry.tag.ModItemTypeTags;
 import java.util.ArrayList;
 import java.util.List;
@@ -265,7 +265,7 @@ public class CopperDiscItem extends Item {
         public static final EnumCodec<Music> CODEC = StringRepresentable.fromEnum(Music::values);
 
         final Item item;
-        ParticleType<me.gv0id.arbalests.particle.TrailParticleEffect> particleType = ModParticles.GENERIC_DISC_TRAIL;
+        ParticleType<me.gv0id.arbalests.particle.RibbonTrailEffect> particleType = ModParticles.GENERIC_DISC_TRAIL;
         int color = ARGB.colorFromFloat(1F,1F, 1F, 1F);
 
         Music(Item item){
@@ -277,12 +277,12 @@ public class CopperDiscItem extends Item {
             this.color = color;
         }
 
-        Music(Item item, ParticleType<me.gv0id.arbalests.particle.TrailParticleEffect> particleType) {
+        Music(Item item, ParticleType<me.gv0id.arbalests.particle.RibbonTrailEffect> particleType) {
             this.item = item;
             this.particleType = particleType;
         }
 
-        Music(Item item, ParticleType<me.gv0id.arbalests.particle.TrailParticleEffect> particleType, int color){
+        Music(Item item, ParticleType<me.gv0id.arbalests.particle.RibbonTrailEffect> particleType, int color){
             this.item = item;
             this.particleType = particleType;
             this.color = color;
@@ -291,7 +291,7 @@ public class CopperDiscItem extends Item {
         public Item getItem() {
             return item;
         }
-        public ParticleType<TrailParticleEffect> getParticleType() { return particleType; }
+        public ParticleType<RibbonTrailEffect> getParticleType() { return particleType; }
         public int getColor() { return color; }
 
         @Override

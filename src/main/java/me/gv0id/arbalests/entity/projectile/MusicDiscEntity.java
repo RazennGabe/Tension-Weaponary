@@ -8,7 +8,7 @@ import me.gv0id.arbalests.item.ModItems;
 import me.gv0id.arbalests.item.custom.CopperDiscItem;
 import me.gv0id.arbalests.particle.ModParticles;
 import me.gv0id.arbalests.particle.AngularColoredParticleEffect;
-import me.gv0id.arbalests.particle.TrailParticleEffect;
+import me.gv0id.arbalests.particle.RibbonTrailEffect;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.component.DataComponents;
@@ -47,7 +47,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-public class MusicDiscEntity extends AbstractArrow {
+public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.Source {
     private int dealtDamage = 3;
     private int returnSpeed = 3;
     private Entity lastAffected = null;
@@ -72,7 +72,7 @@ public class MusicDiscEntity extends AbstractArrow {
 
     public int particleIndex = 0;
 
-    public ParticleType<TrailParticleEffect> particleType = ModParticles.TRAIL;
+    public ParticleType<RibbonTrailEffect> particleType = ModParticles.TRAIL;
 
     private static final EntityDataAccessor<ItemStack> ITEM_STACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Float> ROTATION = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
@@ -541,43 +541,17 @@ public class MusicDiscEntity extends AbstractArrow {
         return 15170646;
     }
 
+    /// The trail only grows while the disc flies: not once it is stuck in the ground or in water.
+    @Override
+    public float trailWidth() {
+        return this.inGroundTime < 1 && !this.isInWater() ? 1.0F : 0.0F;
+    }
+
     private void spawnParticles(int amount) {
-        if (previousEyePos == null){
-            this.previousEyePos = this.getEyePosition();
-            this.previousRYP = new Vec3(0, this.getYRot(), this.getXRot());
-        }
-
+        if (amount <= 0) return;
         ArrayList<ItemStack> list = new ArrayList<>(Objects.requireNonNull(getStack().get(DataComponents.CHARGED_PROJECTILES)).getItems());
-
         CopperDiscItem.Music music = CopperDiscItem.getMusic(list.isEmpty()? null : list.getFirst());
-
-        int i = this.getColor();
-        if (i != -1 && amount > 0) {
-            for (int j = 0; j < amount; j++) {
-                /*
-                this.getWorld()
-                        .addParticle(
-                                TrailParticleEffect.create(ModParticles.TRAIL, 0.905F,0.486F,0.337F,0,this.getYaw(),this.getPitch(), 0,(float) this.previousRYP.y, (float) this.previousRYP.z, this.getEyePos(), this.previousEyePos), this.getEyePos().x, this.getEyeY(), this.getEyePos().z, 0.0, 0.0, 0.0
-                        );
-                 */
-
-
-                this.level()
-                        .addParticle(
-                                TrailParticleEffect.create(
-                                        music.getParticleType(),
-                                        music.getColor(),
-                                        new Vec3(0,this.getYRot(),this.getXRot()),
-                                        new Vec3(0,(float) this.previousRYP.y, (float) this.previousRYP.z),
-                                        this.getEyePosition(),
-                                        this.previousEyePos,
-                                        this.particleIndex++
-                                ), this.getEyePosition().x, this.getEyeY(), this.getEyePosition().z, 0.0, 0.0, 0.0
-                        );
-            }
-        }
-        this.previousEyePos = this.getEyePosition();
-        this.previousRYP = new Vec3(0, this.getYRot(), this.getXRot());
+        RibbonTrailEffect.attach(music.getParticleType(), music.getColor(), this, 0.5F, 8);
     }
 
     @Override

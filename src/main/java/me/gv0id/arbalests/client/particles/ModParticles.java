@@ -1,7 +1,6 @@
 package me.gv0id.arbalests.client.particles;
 
 import me.gv0id.arbalests.client.particles.cosmic.*;
-import me.gv0id.arbalests.client.particles.experimental.ExperimentalProjectileTrailParticle;
 import me.gv0id.arbalests.client.particles.experimental.LazerBeamParticle;
 import me.gv0id.arbalests.client.particles.fireball.*;
 import me.gv0id.arbalests.client.particles.snow.SnowFlakeParticle;
@@ -15,8 +14,9 @@ import net.minecraft.core.particles.ParticleType;
 
 public class ModParticles {
 
-    static ProjectileTrailParticle.Factory defaultDiscFactory(SpriteSet spriteProvider){
-        return new ProjectileTrailParticle.Factory(spriteProvider, 0.5f, 0.0F, 1.0F, 0.0F , 8);
+    /// Disc trails narrow to a point and fade out completely.
+    static RibbonTrailParticle.Factory defaultDiscFactory(SpriteSet spriteProvider){
+        return new RibbonTrailParticle.Factory(spriteProvider, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.0F));
     }
 
 
@@ -103,7 +103,7 @@ public class ModParticles {
 
         // Experimental
         registrar.register(me.gv0id.arbalests.particle.ModParticles.EXPERIMENTAL_TRAIL,
-                (spriteProvider) -> new ExperimentalProjectileTrailParticle.Factory(spriteProvider, 0.2f, 0F, 1.0F, 0.1F , 10));
+                (spriteProvider) -> new RibbonTrailParticle.Factory(spriteProvider, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.1F)));
 
     }
 
