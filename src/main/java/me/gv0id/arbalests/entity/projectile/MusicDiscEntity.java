@@ -55,7 +55,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public boolean interactedWithJukebox = false;
     public boolean BOOMERANG = false;
     public boolean wasInWater = false;
-    public double BOUNCE_STRENGHT = 0.5;
+    public double BOUNCE_STRENGHT = 1.0;
     public float LIFE_CYCLE = 10;
     public float countDown = LIFE_CYCLE;
     public float MAX_DAMAGE = 6;
@@ -365,7 +365,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Bounces off the face it hit. Vanilla's arrow hit isn't run (it moves the disc back, stops it and sticks it in
     /// the block): the block still gets its hit, the disc is put just off the face, out of the block, and leaves
-    /// with the part of its speed along the face slowed a little and the part into the face reversed and halved.
+    /// with the part of its speed along the face kept (BOUNCE_FRICTION) and the part into the face reversed (scaled by `strength`).
     private void bounceOff(BlockHitResult hit, Vec3 velocity, double strength) {
         net.minecraft.world.level.block.state.BlockState state = this.level().getBlockState(hit.getBlockPos());
         state.onProjectileHit(this.level(), state, hit, this);
@@ -503,7 +503,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// How far off a surface a bounce puts the disc.
     private static final double SURFACE_GAP = 0.05;
     /// Speed kept along a block's face when bouncing off it.
-    private static final double BOUNCE_FRICTION = 0.8;
+    private static final double BOUNCE_FRICTION = 1.0;
     /// Steepest dive (down per horizontal) that still skips off water.
     private static final double SKIP_MAX_SLOPE = 0.6;
     /// Horizontal speed kept by each skip off water.
