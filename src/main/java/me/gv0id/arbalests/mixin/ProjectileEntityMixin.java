@@ -7,9 +7,20 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Projectile.class)
 public class ProjectileEntityMixin {
+
+    /// A disc with its halo broken (a cosmic one too), spent, or heading home can't be hit at all: a player's attack
+    /// calls deflect directly (not through hurt), so it is refused here.
+    @org.spongepowered.asm.mixin.injection.Inject(method = "deflect", at = @At("HEAD"), cancellable = true)
+    private void arbalests$unhittableDisc(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc
+                && (disc.isUnstable() || disc.isSpent() || disc.isGhost())) {
+            cir.setReturnValue(false);
+        }
+    }
 
     @WrapOperation(
             method  = "onHit",
