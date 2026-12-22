@@ -1076,7 +1076,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// that was hit (at speed 1, whatever it had) and treat it as a mob hit for the other (which nearly stops it).
     @Override
     protected void onHit(HitResult hitResult) {
-        if (this.isCosmic() && hitResult instanceof EntityHitResult cosmicHit) {
+        // A cosmic disc, or any whose halo has broken, sets off end crystals and brushes other projectiles off
+        if (this.isUnstable() && !this.ghost && hitResult instanceof EntityHitResult cosmicHit) {
             Entity hit = cosmicHit.getEntity();
             if (isCrystal(hit)) {
                 if (!this.level().isClientSide()) this.crystalBoom(hit);

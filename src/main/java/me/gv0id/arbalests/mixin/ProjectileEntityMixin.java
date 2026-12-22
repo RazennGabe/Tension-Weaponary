@@ -29,7 +29,8 @@ public class ProjectileEntityMixin {
     //?}
         // A cosmic disc pays other projectiles no mind (they go on to meet it as anything else); an egg turns it a
         // little, and an end crystal goes off in a cosmic boom
-        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity cosmic && cosmic.isCosmic()) {
+        // (the same for any disc whose halo has broken)
+        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity cosmic && cosmic.isUnstable() && !cosmic.isGhost()) {
             if (!cosmic.level().isClientSide()) {
                 if ((Object) this instanceof me.gv0id.arbalests.entity.projectile.EndCrystalProjectileEntity crystal) cosmic.crystalBoom(crystal);
                 else if ((Object) this instanceof net.minecraft.world.entity.projectile.ThrownEgg egg) cosmic.eggNudge(egg.getDeltaMovement());
