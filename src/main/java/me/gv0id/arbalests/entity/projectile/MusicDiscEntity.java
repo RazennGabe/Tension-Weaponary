@@ -432,14 +432,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A cosmic disc meeting an end crystal: a cosmic boom that takes both.
     public void crystalBoom(Entity crystal) {
-        // (made first, so the explosion's ender pearls can follow it through)
-        Vec3 made = this.level() instanceof ServerLevel madeIn && !this.isCosmicDisc() && this.isCosmic() ? this.becomeCosmicDisc(madeIn) : null;
-        me.gv0id.arbalests.util.CosmicPortal.pearlTarget = made;
+        // The cosmic disc it becomes (if it does) is made first
+        if (this.level() instanceof ServerLevel madeIn && !this.isCosmicDisc() && this.isCosmic()) this.becomeCosmicDisc(madeIn);
         me.gv0id.arbalests.util.CosmicPortal.causer = this.flicker != null ? this.flicker : this.getOwner() instanceof Player thrower ? thrower : null;
         try {
             this.crystalExplosion(crystal);
         } finally {
-            me.gv0id.arbalests.util.CosmicPortal.pearlTarget = null;
             me.gv0id.arbalests.util.CosmicPortal.causer = null;
         }
         if (this.level() instanceof ServerLevel server && this.isCosmicDisc()) {

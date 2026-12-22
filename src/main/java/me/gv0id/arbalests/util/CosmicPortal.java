@@ -23,8 +23,6 @@ public final class CosmicPortal {
     private static final double PEARL_RANGE = 12.0;
 
     private static boolean endSeen;
-    /// Where this explosion's ender pearls go instead of the End's platform: a Cosmic Disc it just made.
-    public static @Nullable Vec3 pearlTarget;
     /// Who set this explosion off (the player behind the cosmic disc), if anyone.
     public static @Nullable net.minecraft.world.entity.player.Player causer;
 
@@ -56,16 +54,17 @@ public final class CosmicPortal {
                 me.gv0id.arbalests.entity.projectile.CosmicDiscs.arrive(holder, stack.copy());
             }
         }
-        // Pearls land on the End's obsidian platform, or by a Cosmic Disc this explosion made (taking their thrower
-        // through only if they hit something there)
-        Vec3 pearlsTo = pearlTarget != null ? pearlTarget.add(0.0, 1.5, 0.0)
-                : Vec3.atBottomCenterOf(ServerLevel.END_SPAWN_POINT).add(0.0, 1.5, 0.0);
+        // Pearls go to the End's obsidian platform once the dragon has been killed; until then they are lost
+        ServerLevel pearlEnd = level.dimension() == Level.END ? level : end;
+        var fight = pearlEnd == null ? null : pearlEnd.getDragonFight();
+        boolean platform = fight != null && fight.hasPreviouslyKilledDragon();
+        Vec3 pearlsTo = Vec3.atBottomCenterOf(ServerLevel.END_SPAWN_POINT).add(0.0, 1.5, 0.0);
         for (Entity pearl : level.getEntities((Entity) null, new AABB(pos, pos).inflate(PEARL_RANGE),
                 e -> e.isAlive() && e.position().distanceTo(pos) <= PEARL_RANGE && isPearl(e))) {
-            if (end != null) {
+            if (platform) {
                 pearl.setDeltaMovement(Vec3.ZERO);
-                teleport(pearl, end, pearlsTo);
-            } else if (level.dimension() != Level.END) {
+                teleport(pearl, pearlEnd, pearlsTo);
+            } else {
                 pearl.discard();
             }
         }
