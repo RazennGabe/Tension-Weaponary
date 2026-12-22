@@ -529,8 +529,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void wakeRings() {
         double speed = this.getDeltaMovement().length();
         if (speed < WAKE_MIN_SPEED || this.tickCount % WAKE_INTERVAL != 0) return;
-        this.shockwave(ModParticles.DISC_WAKE_BOOM, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0),
-                (float) (speed / WAKE_MIN_SPEED));
+        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        float size = (float) (speed / WAKE_MIN_SPEED);
+        // Only fully underwater: the whole ring (its quad reaches 6 x 0.03 x size from the middle) below the surface
+        if (this.waterDepth(at) < 6.0 * 0.03 * size) return;
+        this.shockwave(ModParticles.DISC_WAKE_BOOM, this.getDeltaMovement(), at, size);
+    }
+
+    /// How deep a point is under the water's surface above it (0 if it isn't in water).
+    private double waterDepth(Vec3 at) {
+        BlockPos pos = BlockPos.containing(at);
+        if (!this.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER)) return 0.0;
+        BlockPos top = pos;
+        for (int i = 0; i < 8 && this.level().getFluidState(top.above()).is(net.minecraft.tags.FluidTags.WATER); i++) top = top.above();
+        double surface = top.getY() + this.level().getFluidState(top).getHeight(this.level(), top);
+        return surface - at.y;
     }
 
     /// A shockwave ring at a point, its face toward the given direction.
