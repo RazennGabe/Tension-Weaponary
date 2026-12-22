@@ -34,6 +34,8 @@ public final class CosmicDiscs {
     private static final String FILE = "arbalests_cosmic_discs.dat";
     /// Discs waiting for their owner, by owner, for the server they belong to.
     private static final Map<UUID, List<ItemStack>> WAITING = new HashMap<>();
+    /// Each player's claimed Cosmic Disc (the one they last picked up): the only one of theirs that works.
+    private static final Map<UUID, UUID> CLAIMED = new HashMap<>();
     private static @Nullable MinecraftServer loadedFor;
 
     private CosmicDiscs() {
@@ -56,7 +58,7 @@ public final class CosmicDiscs {
     /// The disc made Cosmic, for good, bound to its maker.
     public static ItemStack make(ItemStack stack, Player maker) {
         ItemStack cosmic = stack.copyWithCount(1);
-        cosmic.set(ModDataComponentTypes.COSMIC_OWNER, new CosmicOwner(maker.getUUID(), maker.getName().getString()));
+        cosmic.set(ModDataComponentTypes.COSMIC_OWNER, new CosmicOwner(maker.getUUID(), maker.getName().getString(), UUID.randomUUID()));
         cosmic.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_disc"));
         cosmic.set(DataComponents.RARITY, Rarity.EPIC);
         return cosmic;
@@ -137,6 +139,30 @@ public final class CosmicDiscs {
     /// No island within this many chunks of a structure.
     private static final int STRUCTURE_CLEARANCE = 4;
 
+    /// Whether the player has a claimed Cosmic Disc (then they can't make another).
+    public static boolean hasClaimed(MinecraftServer server, Player player) {
+        load(server);
+        return CLAIMED.containsKey(player.getUUID());
+    }
+
+    /// Whether this is its owner's claimed disc (any other of theirs lies inactive).
+    public static boolean claimed(MinecraftServer server, ItemStack stack) {
+        CosmicOwner owner = stack.get(ModDataComponentTypes.COSMIC_OWNER);
+        if (owner == null) return false;
+        load(server);
+        return owner.disc().equals(CLAIMED.get(owner.owner()));
+    }
+
+    /// Its owner picked it up: it is their claimed disc now, and any other of theirs goes inactive.
+    public static void claim(MinecraftServer server, ItemStack stack) {
+        CosmicOwner owner = stack.get(ModDataComponentTypes.COSMIC_OWNER);
+        if (owner == null) return;
+        load(server);
+        if (owner.disc().equals(CLAIMED.get(owner.owner()))) return;
+        CLAIMED.put(owner.owner(), owner.disc());
+        save(server);
+    }
+
     public static @Nullable ServerPlayer onlineOwner(MinecraftServer server, ItemStack stack) {
         UUID owner = owner(stack);
         return owner == null ? null : server.getPlayerList().getPlayer(owner);
@@ -200,6 +226,7 @@ public final class CosmicDiscs {
         if (loadedFor == server) return;
         loadedFor = server;
         WAITING.clear();
+        CLAIMED.clear();
         Path file = file(server);
         if (!Files.isRegularFile(file)) return;
         try {
@@ -210,9 +237,19 @@ public final class CosmicDiscs {
             *///?} else {
             for (String key : tag.getAllKeys()) {
             //?}
+                if (key.equals("claimed")) continue;
                 Tag list = tag.get(key);
                 if (list == null) continue;
                 STACKS.parse(ops, list).result().ifPresent(stacks -> WAITING.put(UUID.fromString(key), new ArrayList<>(stacks)));
+            }
+            if (tag.get("claimed") instanceof CompoundTag claimed) {
+                //? if >=1.21.5 {
+                /*for (String key : claimed.keySet()) {
+                    claimed.getString(key).ifPresent(disc -> CLAIMED.put(UUID.fromString(key), UUID.fromString(disc)));
+                }
+                *///?} else {
+                for (String key : claimed.getAllKeys()) CLAIMED.put(UUID.fromString(key), UUID.fromString(claimed.getString(key)));
+                //?}
             }
         } catch (Exception e) {
             me.gv0id.arbalests.Arbalests.LOGGER.warn("Couldn't read the waiting Cosmic Discs", e);
@@ -225,6 +262,9 @@ public final class CosmicDiscs {
         WAITING.forEach((owner, stacks) -> {
             if (!stacks.isEmpty()) STACKS.encodeStart(ops, stacks).result().ifPresent(list -> tag.put(owner.toString(), list));
         });
+        CompoundTag claimed = new CompoundTag();
+        CLAIMED.forEach((owner, disc) -> claimed.putString(owner.toString(), disc.toString()));
+        tag.put("claimed", claimed);
         try {
             NbtIo.writeCompressed(tag, file(server));
         } catch (Exception e) {

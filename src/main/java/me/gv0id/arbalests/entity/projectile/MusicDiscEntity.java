@@ -464,7 +464,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// it lands, or null when there is none.
     private @Nullable Vec3 becomeCosmicDisc(ServerLevel level) {
         Player maker = this.flicker != null ? this.flicker : this.getOwner() instanceof Player player ? player : null;
-        if (maker == null) return null;
+        // (one at a time: someone with a claimed Cosmic Disc can't make another, and the disc is lost as before)
+        if (maker == null || CosmicDiscs.hasClaimed(level.getServer(), maker)) return null;
         ItemStack stack = CosmicDiscs.make(this.getStack(), maker);
         ServerLevel to;
         Vec3 at;
@@ -495,6 +496,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// goes to its owner (settled: it has come to rest).
     private boolean grounded;
     private boolean groundedSettled;
+    /// Dropped out of its owner's inventory (inactive, as they claimed another): not picked up until they step off.
+    public boolean untilOwnerLeaves;
 
     public boolean isCosmicDisc() {
         return CosmicDiscs.is(this.getStack());
@@ -504,7 +507,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return this.getEntityData().get(INERT);
     }
 
-    private void becomeInert() {
+    public void becomeInert() {
         this.getEntityData().set(INERT, true);
         this.BOOMERANG = false;
         this.dealtDamage = 0;
@@ -547,7 +550,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.discard();
             return true;
         }
+        if (this.untilOwnerLeaves) {
+            ServerPlayer near = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
+            if (near == null || near.level() != level || !near.getBoundingBox().inflate(1.5).intersects(this.getBoundingBox())) {
+                this.untilOwnerLeaves = false;
+            }
+        }
         if (this.isInert()) return false;
+        if (!CosmicDiscs.claimed(level.getServer(), this.getStack())) {
+            // Its owner claimed another: this one lies inactive again
+            this.becomeInert();
+            return false;
+        }
         ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
         if (owner == null) {
             // Its owner left: it goes with them, to come back when they do
@@ -2344,8 +2358,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.isCosmicDisc()) {
             // Only its owner takes a Cosmic Disc, whenever it reaches them; back with no room for it, it drops
             if (this.level().isClientSide() || !CosmicDiscs.ownedBy(this.getStack(), player)) return;
+            // (one that just dropped out of its owner's inventory waits until they step off it)
+            if (this.untilOwnerLeaves) return;
             if (!this.returning() && !this.isInert() && !this.grounded && this.inGroundTime < 1) return;
-            if (player.getInventory().add(this.getPickupItem())) {
+            ItemStack taken = this.getPickupItem();
+            if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
+            if (player.getInventory().add(taken)) {
                 player.take(this, 1);
                 this.discard();
             } else if (this.returning()) {

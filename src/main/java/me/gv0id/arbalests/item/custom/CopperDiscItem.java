@@ -164,9 +164,19 @@ public class CopperDiscItem extends Item {
 
     private void cosmicHeld(ItemStack stack, Level world, net.minecraft.world.entity.Entity entity) {
         if (!(world instanceof ServerLevel serverWorld) || !(entity instanceof Player player)) return;
-        if (!me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack) || me.gv0id.arbalests.entity.projectile.CosmicDiscs.ownedBy(stack, player)) return;
-        me.gv0id.arbalests.entity.projectile.CosmicDiscs.portalAway(serverWorld, player.getEyePosition(), stack.copy());
-        stack.setCount(0);
+        if (!me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack)) return;
+        if (!me.gv0id.arbalests.entity.projectile.CosmicDiscs.ownedBy(stack, player)) {
+            me.gv0id.arbalests.entity.projectile.CosmicDiscs.portalAway(serverWorld, player.getEyePosition(), stack.copy());
+            stack.setCount(0);
+        } else if (!me.gv0id.arbalests.entity.projectile.CosmicDiscs.claimed(serverWorld.getServer(), stack)) {
+            // Its owner claimed another: this one drops out, inactive
+            MusicDiscEntity disc = new MusicDiscEntity(serverWorld, player, stack.copy(), 0, false, true);
+            disc.setPos(player.getX(), player.getY() + 0.5, player.getZ());
+            disc.becomeInert();
+            disc.untilOwnerLeaves = true;
+            serverWorld.addFreshEntity(disc);
+            stack.setCount(0);
+        }
     }
 
     @Override
