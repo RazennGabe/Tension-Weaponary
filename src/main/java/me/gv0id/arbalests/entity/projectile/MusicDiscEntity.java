@@ -524,7 +524,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.level().getFluidState(pos.above()).isEmpty()) return false;
         double surface = pos.getY() + fluid.getHeight(this.level(), pos);
         this.setPos(this.getX(), surface + SURFACE_GAP, this.getZ());
-        this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT, velocity.z * SKIP_FRICTION);
+        // The flatter it comes in, the flatter it leaves: a shallow skim bounces up only a little, a steep one almost
+        // as steeply as it came
+        double steepness = Math.min(1.0, -velocity.y / (horizontal * SKIP_MAX_SLOPE));
+        double rebound = SKIP_FLAT_REBOUND + (1.0 - SKIP_FLAT_REBOUND) * steepness;
+        this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT * rebound, velocity.z * SKIP_FRICTION);
         this.markMoved();
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
@@ -673,6 +677,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double BOUNCE_FRICTION = 1.0;
     /// Steepest dive (down per horizontal) that still skips off water.
     private static final double SKIP_MAX_SLOPE = 1.2;
+    /// Share of its vertical speed a skip off water gives back at the flattest angle (all of it at the steepest).
+    private static final double SKIP_FLAT_REBOUND = 0.3;
     /// Horizontal speed kept by each skip off water.
     private static final double SKIP_FRICTION = 0.95;
 
