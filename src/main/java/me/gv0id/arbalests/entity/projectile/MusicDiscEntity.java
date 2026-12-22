@@ -632,8 +632,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
         if (!fluid.is(net.minecraft.tags.FluidTags.WATER) || !this.level().getFluidState(pos.above()).isEmpty()) return;
         double surface = pos.getY() + fluid.getHeight(this.level(), pos);
-        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()),
-                waterImpactSize(Math.abs(this.getDeltaMovement().y)));
+        this.waterRing(surface, waterImpactSize(Math.abs(this.getDeltaMovement().y)));
+    }
+
+    /// A ring lying flat on the water: one just above the surface, seen from above, and one just under it, seen from
+    /// underwater (the water surface hides each from the other side).
+    private void waterRing(double surface, float size) {
+        Vec3 up = new Vec3(0.0, 1.0, 0.0);
+        this.shockwave(ModParticles.DISC_WATER_BOOM, up, new Vec3(this.getX(), surface + 0.01, this.getZ()), size);
+        this.shockwave(ModParticles.DISC_WATER_BOOM, up, new Vec3(this.getX(), surface - 0.01, this.getZ()), size);
     }
 
     /// A ring's size for an impact: 1 at the reference speed, in proportion to it, within 0.4 and 3.
@@ -743,9 +750,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.markMoved();
         this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
-        // A ring lying flat on the water where it skipped, just above the surface
-        this.shockwave(ModParticles.DISC_WATER_BOOM, new Vec3(0.0, 1.0, 0.0), new Vec3(this.getX(), surface + 0.01, this.getZ()),
-                waterImpactSize(-velocity.y));
+        // A ring lying flat on the water where it skipped
+        this.waterRing(surface, waterImpactSize(-velocity.y));
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
