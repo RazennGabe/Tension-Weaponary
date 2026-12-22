@@ -763,8 +763,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.hitToDisc.dot(endLook) < FLICK_SIDE_COS) this.sideSeen = true;
         // A Cosmic Disc only answers its maker's full tech; anything else deflects it home
         boolean flick = this.flickReady() && (!this.isCosmicDisc() || CosmicDiscs.ownedBy(this.getStack(), player)) && !this.isRevengeful();
-        // (a Revengeful Disc can't take the tech at all: every hit deflects it home)
-        if (!flick && this.isBound()) {
+        // (a Revengeful Disc can't take the tech at all: every hit deflects it home; its owner's plain hit on a Cosmic
+        // Disc is a plain deflect, the special one only with the full tech)
+        if (!flick && (this.isRevengeful() || this.isCosmicDisc() && !CosmicDiscs.ownedBy(this.getStack(), player))) {
             this.returnAsGhost(null);
             return;
         }
@@ -1179,6 +1180,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float COSMIC_DAMAGE = 2.0F;
     /// A Cosmic Disc's damage (times), always, on top of the rest.
     private static final float COSMIC_DISC_DAMAGE = 1.5F;
+    /// A Cosmic Disc's hit (before enchantments and its cosmic run's bonus).
+    private static final float COSMIC_DISC_HIT_DAMAGE = 6.0F;
     /// A Revengeful Disc thrown by the one it was taken from: its damage (times), weight (times) and spin (times).
     private static final float REVENGE_WEAK_DAMAGE = 0.5F;
     private static final double REVENGE_WEAK_GRAVITY = 2.0;
@@ -1351,7 +1354,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickSpin();
             // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
-            if (this.isCosmic() || this.isCosmicDisc() && this.inGroundTime < 1) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
+            if ((this.isCosmic() || this.isCosmicDisc()) && this.inGroundTime < 1 && !this.isInert()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
             if (this.isCosmic() && !this.cosmicAmbient) COSMIC_AMBIENT.accept(this);
             this.cosmicAmbient = this.isCosmic();
@@ -1562,6 +1565,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack) {
+        if (!this.deflectableBy(deflector)) return false;
         this.lastDeflector = deflector;
         return super.deflect(deflection, deflector, owner, fromAttack);
     }
@@ -1571,6 +1575,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.onDeflection(this.lastDeflector, fromAttack);
     }
     *///?}
+
+    //? if <1.21.9 {
+    @Override
+    public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable Entity owner, boolean fromAttack) {
+        if (!this.deflectableBy(deflector)) return false;
+        return super.deflect(deflection, deflector, owner, fromAttack);
+    }
+    //?}
+
+    /// Only its owner can hit a Cosmic Disc: anything else (other players, projectiles) doesn't move it.
+    private boolean deflectableBy(@Nullable Entity deflector) {
+        if (!this.isCosmicDisc()) return true;
+        return deflector instanceof Player player && CosmicDiscs.ownedBy(this.getStack(), player);
+    }
 
     //? if <1.21.9
     @Override
@@ -2345,14 +2363,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         countDown = LIFE_CYCLE;
         Entity lastTarget = lastAffected;
         lastAffected = entity;
-        float f = pDmg;
+        float f = this.isCosmicDisc() ? COSMIC_DISC_HIT_DAMAGE : pDmg;
         Entity owner = this.getOwner();
         DamageSource damageSource = this.damageSources().trident(entity, (owner == null ? this : owner));
         if (this.level() instanceof ServerLevel serverWorld) {
             f = EnchantmentHelper.modifyDamage(serverWorld, Objects.requireNonNull(this.getWeaponItem()), entity, damageSource, f);
         }
 
-        if (this.isCosmicDisc()) f *= COSMIC_DISC_DAMAGE;
         if (this.isRevengeful()) f *= this.revengeWeak() ? REVENGE_WEAK_DAMAGE : COSMIC_DISC_DAMAGE;
         if (cosmic) {
             this.cueShake();
@@ -2747,13 +2764,17 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return this.inGroundTime < 1 && !this.isCosmic() && !this.isSpent() && !this.beenCosmic && !this.isCosmicDisc() ? 1.0F : 0.0F;
     }
 
+    /// Slower than this (blocks per tick) a Cosmic Disc draws no trail: lying about, it would trail on the spot.
+    private static final double TRAIL_MIN_SPEED = 0.05;
+
     /// Whether it has been cosmic on this flight (client side, for its trail).
     private boolean beenCosmic;
 
     @Override
     public float trailWidth(ParticleType<RibbonTrailEffect> type) {
         // The cosmic trail shows underwater too
-        if (type == ModParticles.COSMIC_DISC_TRAIL) return this.inGroundTime < 1 && (this.isCosmic() || this.isCosmicDisc()) ? 1.0F : 0.0F;
+        if (type == ModParticles.COSMIC_DISC_TRAIL) return this.inGroundTime < 1 && !this.isInert()
+                && this.getDeltaMovement().lengthSqr() > TRAIL_MIN_SPEED * TRAIL_MIN_SPEED && (this.isCosmic() || this.isCosmicDisc()) ? 1.0F : 0.0F;
         return this.trailWidth();
     }
 

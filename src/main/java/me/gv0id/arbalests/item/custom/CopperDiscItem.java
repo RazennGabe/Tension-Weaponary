@@ -126,7 +126,9 @@ public class CopperDiscItem extends Item {
             itemStack.setCount(0);
             return InteractionResult.CONSUME;
         }
-        if (user.isCreative()){
+        // (a Cosmic Disc is one of a kind: even in creative it leaves the hand, so it can't be copied)
+        boolean cosmic = me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(itemStack);
+        if (user.isCreative() && !cosmic){
             itemStack.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
         }
         world.playSound(
@@ -137,7 +139,7 @@ public class CopperDiscItem extends Item {
                 null, user.getX(), user.getY(), user.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_THROW, SoundSource.PLAYERS, 0.25F, 1.0F / (world.getRandom().nextFloat() * 0.2F + 0.9F)
         );
         if (world instanceof ServerLevel serverWorld) {
-            ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();
+            ItemStack thrown = user.isCreative() && !cosmic ? itemStack : itemStack.copyWithCount(1);
             // (a Revengeful Disc thrown by the one it was taken from doesn't come back: it stops where it lands)
             boolean comesBack = !user.getUUID().equals(me.gv0id.arbalests.entity.projectile.CosmicDiscs.previousOwner(thrown));
             Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, comesBack, true), serverWorld, thrown,
@@ -145,7 +147,8 @@ public class CopperDiscItem extends Item {
         }
 
         user.awardStat(Stats.ITEM_USED.get(this));
-        itemStack.consume(1, user);
+        if (cosmic) itemStack.shrink(1);
+        else itemStack.consume(1, user);
         return InteractionResult.CONSUME;
     }
 
