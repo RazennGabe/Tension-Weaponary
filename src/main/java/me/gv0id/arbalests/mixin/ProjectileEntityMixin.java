@@ -17,7 +17,7 @@ public class ProjectileEntityMixin {
     @org.spongepowered.asm.mixin.injection.Inject(method = "deflect", at = @At("HEAD"), cancellable = true)
     private void arbalests$unhittableDisc(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc
-                && (disc.isUnstable() || disc.isSpent() || disc.isGhost())) {
+                && (disc.isUnstable() || disc.isSpent() || disc.isGhost() || disc.isInert())) {
             cir.setReturnValue(false);
         }
     }

@@ -98,6 +98,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> SPENT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Whether it is curving (so clients don't start it home mid-curve either).
     private static final EntityDataAccessor<Boolean> CURVING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// A Cosmic Disc just made: it only falls, and nothing but its owner picking it up does anything to it.
+    private static final EntityDataAccessor<Boolean> INERT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.ObjDoubleConsumer<MusicDiscEntity> SHAKE = (disc, degrees) -> {};
     private int heardFlicks = -1;
@@ -279,7 +281,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A player redirected the disc: more unstable, faster and spinning faster; at the limit, it breaks.
     private void redirectedByPlayer() {
-        if (this.isUnstable()) return;
+        // (a Cosmic Disc has no halo to wear down)
+        if (this.isUnstable() || this.isCosmicDisc()) return;
         float step = this.fromCrossbow ? MAX_INSTABILITY / MAX_CROSSBOW_REDIRECTS : 1.0F;
         float instability = Math.min(MAX_INSTABILITY, this.getInstability() + step);
         this.getEntityData().set(INSTABILITY, instability);
@@ -291,6 +294,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The halo breaks: one big rainbow sonic boom, running through the colours. From then on it is a rainbow disc, the
     /// same as a flicked one but with its halo broken instead of empowered.
     private void breakHalo() {
+        if (this.isCosmicDisc()) return;
         this.cueBreakShake();
         this.setTheme(THEME_RAINBOW);
         this.chain.clear();
@@ -435,7 +439,121 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                     net.minecraft.sounds.SoundSource.PLAYERS, 5.5F, 1.0F);
             if (this.level() instanceof ServerLevel server) me.gv0id.arbalests.util.CosmicPortal.cosmicExplosion(server, crystal.position());
         }
+        if (this.level() instanceof ServerLevel server) {
+            if (this.isCosmicDisc()) {
+                // A Cosmic Disc goes back to its owner through a small cosmic explosion
+                CosmicDiscs.portalAway(server, this.position(), this.getStack());
+            } else if (this.isCosmic()) {
+                this.becomeCosmicDisc(server);
+            }
+        }
         this.discard();
+    }
+
+    /// The cosmic disc that blew up an end crystal is drawn through to the End, at the matching spot, and is a
+    /// Cosmic Disc from then on, its maker's alone. Just made, it only falls (and with no End yet, it is lost).
+    private void becomeCosmicDisc(ServerLevel level) {
+        Player maker = this.flicker != null ? this.flicker : this.getOwner() instanceof Player player ? player : null;
+        if (maker == null) return;
+        ItemStack stack = CosmicDiscs.make(this.getStack(), maker);
+        ServerLevel to;
+        Vec3 at;
+        if (level.dimension() == Level.END) {
+            to = level;
+            at = this.position();
+        } else {
+            to = me.gv0id.arbalests.util.CosmicPortal.end(level);
+            at = me.gv0id.arbalests.util.CosmicPortal.endPos(level, this.position());
+            if (to == null || at == null) return;
+        }
+        MusicDiscEntity disc = new MusicDiscEntity(to, maker, stack, 0, false, true);
+        disc.setPos(at.x, at.y, at.z);
+        disc.becomeInert();
+        to.addFreshEntity(disc);
+    }
+
+    // - - - Cosmic Discs - - -
+
+    /// Set once a Cosmic Disc came back to an owner with no room for it: it lies where it lands; moved by anyone, it
+    /// goes to its owner (settled: it has come to rest).
+    private boolean grounded;
+    private boolean groundedSettled;
+
+    public boolean isCosmicDisc() {
+        return CosmicDiscs.is(this.getStack());
+    }
+
+    public boolean isInert() {
+        return this.getEntityData().get(INERT);
+    }
+
+    private void becomeInert() {
+        this.getEntityData().set(INERT, true);
+        this.BOOMERANG = false;
+        this.dealtDamage = 0;
+        this.ghost = false;
+        this.setNoGravity(false);
+        this.setDeltaMovement(0.0, -0.1, 0.0);
+    }
+
+    /// Out of a cosmic portal by its owner: straight back to them, through everything.
+    public void portalArrived() {
+        this.ghost = true;
+        this.BOOMERANG = true;
+        this.dealtDamage = 0;
+        this.countDown = 0;
+    }
+
+    /// Back at its owner with no room for it (or dropped as an item): it drops and lies where it lands.
+    public void ground() {
+        this.grounded = true;
+        this.groundedSettled = false;
+        this.BOOMERANG = false;
+        this.ghost = false;
+        this.passing = false;
+        this.clipTicks = 0;
+        this.returnTimer = 0;
+        this.dealtDamage = 0;
+        this.setNoPhysics(false);
+        this.setNoGravity(false);
+        this.setDeltaMovement(0.0, -0.2, 0.0);
+    }
+
+    /// A Cosmic Disc's tick, on the server, before the rest: keeps its chunks loaded, and goes through a portal when
+    /// it can't stay (true: it is gone).
+    private boolean tickCosmicDisc() {
+        ServerLevel level = (ServerLevel) this.level();
+        Compat.loadChunksAround(level, this);
+        if (this.getY() < level.getMinY() - 8.0) {
+            // Into the void: a new one is lost there; any other is sent through to its owner until they are safe
+            if (!this.isInert()) CosmicDiscs.portalAway(level, this.position(), this.getStack());
+            this.discard();
+            return true;
+        }
+        if (this.isInert()) return false;
+        ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
+        if (owner == null) {
+            // Its owner left: it goes with them, to come back when they do
+            CosmicDiscs.portalAway(level, this.position(), this.getStack());
+            this.discard();
+            return true;
+        }
+        if (this.getOwner() != owner) this.setOwner(owner);
+        if (this.returning() && owner.level() != level) {
+            // Its owner is in another dimension: through a portal to them
+            CosmicDiscs.portalAway(level, this.position(), this.getStack());
+            this.discard();
+            return true;
+        }
+        if (this.grounded) {
+            if (this.inGroundTime > 0) this.groundedSettled = true;
+            else if (this.groundedSettled) {
+                CosmicDiscs.portalAway(level, this.position(), this.getStack());
+                this.discard();
+                return true;
+            }
+        }
+        return false;
     }
 
     /// A snowball hitting a disc: it spins a lot slower, and a curving (rainbow or cosmic) one runs out sooner.
@@ -527,7 +645,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.hitEye = player.getEyePosition();
         if (this.hitLook.dot(endLook) <= FLICK_COS) this.turnSeen = true;
         if (this.hitToDisc.dot(endLook) < FLICK_SIDE_COS) this.sideSeen = true;
-        boolean flick = this.flickReady();
+        // A Cosmic Disc only answers its maker's full tech; anything else deflects it home
+        boolean flick = this.flickReady() && (!this.isCosmicDisc() || CosmicDiscs.ownedBy(this.getStack(), player));
+        if (!flick && this.isCosmicDisc()) {
+            this.returnAsGhost(null);
+            return;
+        }
         if (flick) {
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
             this.setTheme(this.hitCanReflect ? THEME_COSMIC : THEME_RAINBOW);
@@ -538,10 +661,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.hitCanReflect) {
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
                 // ends up facing them
-                this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
                 this.cueBreakShake();
-                this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
-                this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
+                if (!this.isCosmicDisc()) {
+                    this.getEntityData().set(INSTABILITY, MAX_INSTABILITY);
+                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
+                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.8F);
+                }
                 Entity back = this.hitPreviousOwner;
                 boolean facingOwner = back != null && back.isAlive() && back != player && !(back instanceof Player)
                         && back.getBoundingBox().getCenter().subtract(player.getEyePosition()).normalize().dot(endLook) >= OWNER_FAVOUR_COS;
@@ -915,6 +1040,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// a shield.
     private static final float SPECIAL_DAMAGE = 1.5F;
     private static final float COSMIC_DAMAGE = 2.0F;
+    /// A Cosmic Disc's damage (times), always, on top of the rest.
+    private static final float COSMIC_DISC_DAMAGE = 1.5F;
     private static final float COSMIC_SHIELD_DAMAGE = 0.2F;
 
     /// Ticks the game waits to see where a player ends up looking after hitting the disc.
@@ -1018,6 +1145,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public void tick() {
         this.movedAt = this.level().getGameTime();
+        if (!this.level().isClientSide() && this.isCosmicDisc() && this.tickCosmicDisc()) return;
         if (!this.level().isClientSide()) {
             this.tickEcho();
             this.tickPowderSnow();
@@ -1036,7 +1164,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level().isClientSide()) {
             this.tickSpin();
             // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
-            if (this.isCosmic()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
+            if (this.isCosmic() || this.isCosmicDisc() && this.inGroundTime < 1) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
             if (this.isCosmic() && !this.cosmicAmbient) COSMIC_AMBIENT.accept(this);
             this.cosmicAmbient = this.isCosmic();
@@ -1074,7 +1202,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if ( BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner != null
                 && !(this.level().isClientSide() && this.getEntityData().get(CURVING))){
             if (!this.isOwnerAlive()) {
-                if (this.level() instanceof ServerLevel serverWorld && this.pickup == Pickup.ALLOWED) {
+                if (this.level() instanceof ServerLevel serverWorld && this.isCosmicDisc()) {
+                    // (a Cosmic Disc waits through a portal for its owner to be back)
+                    CosmicDiscs.portalAway(serverWorld, this.position(), this.getStack());
+                } else if (this.level() instanceof ServerLevel serverWorld && this.pickup == Pickup.ALLOWED) {
                     this.spawnAtLocation(serverWorld, this.getPickupItem(), 0.1F);
                 }
 
@@ -1216,7 +1347,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     *///?}
         if (source.getEntity() != null && source.getDirectEntity() != source.getEntity()) return false;
         // Halo broken (a cosmic disc's too), spent, or heading home through everything: nothing can hit it
-        if (this.isUnstable() || this.isSpent() || this.ghost) return false;
+        if (this.isUnstable() || this.isSpent() || this.ghost || this.isInert() || this.grounded) return false;
         //? if >=1.21.2 {
         return super.hurtServer(world, source, amount);
         //?} else {
@@ -1227,6 +1358,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// A player's attack passes it by entirely while nothing can hit it (on the client too, so it isn't predicted).
     @Override
     public boolean skipAttackInteraction(Entity attacker) {
+        if (this.isCosmicDisc() && (this.isInert() || this.grounded)) {
+            // Lying where it came to rest: someone else moving it sends it to its owner
+            if (this.grounded && !this.isInert() && this.level() instanceof ServerLevel server && attacker instanceof Player player
+                    && !CosmicDiscs.ownedBy(this.getStack(), player)) {
+                CosmicDiscs.portalAway(server, this.position(), this.getStack());
+                this.discard();
+            }
+            return true;
+        }
         return this.isUnstable() || this.isSpent() || this.ghost || super.skipAttackInteraction(attacker);
     }
 
@@ -1266,8 +1406,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.stopTracking();
         this.pendingHitTicks = 0;
 
-        if(deflector instanceof Projectile projectile) this.setOwner(projectile.getOwner());
-        if(deflector instanceof Player playerEntity) this.setOwner(playerEntity);
+        // (a Cosmic Disc only ever belongs to its maker)
+        if(deflector instanceof Projectile projectile && !this.isCosmicDisc()) this.setOwner(projectile.getOwner());
+        if(deflector instanceof Player playerEntity && !this.isCosmicDisc()) this.setOwner(playerEntity);
 
         if (pDmg < MAX_DAMAGE){
             pDmg++;
@@ -1319,9 +1460,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.hitToDisc = toDisc.lengthSqr() > 1.0E-6 ? toDisc.normalize() : this.hitLook;
                 this.hitPreviousOwner = previousOwner;
                 this.hitWasTracking = wasTracking;
-                this.hitCanReflect = wasTracking && !this.isUnstable();
+                // (a Cosmic Disc takes the full tech every time)
+                this.hitCanReflect = wasTracking && !this.isUnstable() || this.isCosmicDisc();
             }
-            else if (wasTracking && deflector instanceof Projectile) {
+            else if ((wasTracking || this.isCosmicDisc()) && deflector instanceof Projectile) {
                 // Knocked by a projectile while tracking a flick target: back to its owner, passing through everything
                 this.returnAsGhost(previousOwner);
             }
@@ -1364,7 +1506,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected boolean canHitEntity(Entity entity) {
         if (entity == this.clashedWith && this.level().getGameTime() <= this.clashedUntil) return false;
-        if (this.ghost) return false;
+        if (this.ghost || this.isInert()) return false;
         // A chaining disc passes what it already hit
         if (this.isTracking() && this.chain.contains(entity.getId())) return false;
         // A disc tracking a flick target is safe from other discs (and leaves them be)
@@ -2022,6 +2164,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             f = EnchantmentHelper.modifyDamage(serverWorld, Objects.requireNonNull(this.getWeaponItem()), entity, damageSource, f);
         }
 
+        if (this.isCosmicDisc()) f *= COSMIC_DISC_DAMAGE;
         if (cosmic) {
             this.cueShake();
             // Cosmic: hits harder, and through a raised shield, knocking it down (at a fifth of the damage)
@@ -2181,6 +2324,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public void playerTouch(Player player) {
+        if (this.isCosmicDisc()) {
+            // Only its owner takes a Cosmic Disc, whenever it reaches them; back with no room for it, it drops
+            if (this.level().isClientSide() || !CosmicDiscs.ownedBy(this.getStack(), player)) return;
+            if (!this.returning() && !this.isInert() && !this.grounded && this.inGroundTime < 1) return;
+            if (player.getInventory().add(this.getPickupItem())) {
+                player.take(this, 1);
+                this.discard();
+            } else if (this.returning()) {
+                this.ground();
+            }
+            return;
+        }
         if (this.ownedBy(player) && this.returning()) {
             // Vanilla only picks up arrows stuck in a block or passing through blocks; a returning disc is caught
             // whenever it reaches its owner, solid or not
@@ -2322,6 +2477,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         data.putFloat("Spin", this.spinAmount);
         data.putFloat("Instability", this.getInstability());
         data.putBoolean("FromCrossbow", this.fromCrossbow);
+        data.putBoolean("Inert", this.isInert());
+        data.putBoolean("Grounded", this.grounded);
+        data.putBoolean("GroundedSettled", this.groundedSettled);
         data.putStack("Item", this.getStack());
         if (!this.getStack().isEmpty()) {
             data.putFloat("ItemRotation", this.getRotation());
@@ -2330,6 +2488,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private void loadExtra(SaveData data) {
         this.BOOMERANG = data.getBoolean("Boomerang", this.BOOMERANG);
+        this.getEntityData().set(INERT, data.getBoolean("Inert", false));
+        this.grounded = data.getBoolean("Grounded", false);
+        this.groundedSettled = data.getBoolean("GroundedSettled", false);
         this.dealtDamage = data.getInt("HitsLeft", this.dealtDamage);
         this.countDown = data.getFloat("CountDown", this.countDown);
         this.returnTimer = data.getInt("ReturnTimer", this.returnTimer);
@@ -2368,7 +2529,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Once a disc has been cosmic it has no normal trail for the rest of its flight
         if (this.isCosmic()) this.beenCosmic = true;
         else if (this.inGroundTime > 4) this.beenCosmic = false;
-        return this.inGroundTime < 1 && !this.isCosmic() && !this.isSpent() && !this.beenCosmic ? 1.0F : 0.0F;
+        return this.inGroundTime < 1 && !this.isCosmic() && !this.isSpent() && !this.beenCosmic && !this.isCosmicDisc() ? 1.0F : 0.0F;
     }
 
     /// Whether it has been cosmic on this flight (client side, for its trail).
@@ -2377,7 +2538,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public float trailWidth(ParticleType<RibbonTrailEffect> type) {
         // The cosmic trail shows underwater too
-        if (type == ModParticles.COSMIC_DISC_TRAIL) return this.inGroundTime < 1 && this.isCosmic() ? 1.0F : 0.0F;
+        if (type == ModParticles.COSMIC_DISC_TRAIL) return this.inGroundTime < 1 && (this.isCosmic() || this.isCosmicDisc()) ? 1.0F : 0.0F;
         return this.trailWidth();
     }
 
@@ -2410,6 +2571,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(SPECIAL, false);
         builder.define(SPENT, false);
         builder.define(CURVING, false);
+        builder.define(INERT, false);
     }
 
     private void setAsStackHolder(ItemStack stack) {

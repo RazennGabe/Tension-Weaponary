@@ -24,4 +24,6 @@ public class MusicDiscEntityState extends EntityRenderState {
     public float partialTick;
     /// Drawn as the cosmic disc through the cosmic shader.
     public boolean cosmicShader;
+    /// A Cosmic Disc: a plain green shadow in place of the halo.
+    public boolean cosmicDisc;
 }

@@ -36,6 +36,12 @@ public abstract class ServerPlayerEntityMixin extends Player {
     }
     //?}
 
+    /// Cosmic Discs waiting for this player come back once they are somewhere safe.
+    @Inject(method = "tick", at = @At("TAIL"))
+    void arbalests$cosmicDiscs(CallbackInfo ci) {
+        me.gv0id.arbalests.entity.projectile.CosmicDiscs.tickPlayer((ServerPlayer) (Object) this);
+    }
+
     @Inject(method = "onExplosionHit", at = @At("TAIL"))
     void onExplodeResetFall(Entity entity, CallbackInfo ci){
         //? if >=26.1 {

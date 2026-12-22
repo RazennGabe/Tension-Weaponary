@@ -117,6 +117,15 @@ public class CopperDiscItem extends Item {
 
     private InteractionResult throwDisc(Level world, Player user, InteractionHand hand) {
         ItemStack itemStack = user.getItemInHand(hand);
+        if (me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(itemStack)
+                && !me.gv0id.arbalests.entity.projectile.CosmicDiscs.ownedBy(itemStack, user)) {
+            // Someone else's Cosmic Disc won't be thrown: it goes through a portal to its owner
+            if (world instanceof ServerLevel serverWorld) {
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.portalAway(serverWorld, user.getEyePosition(), itemStack.copy());
+            }
+            itemStack.setCount(0);
+            return InteractionResult.CONSUME;
+        }
         if (user.isCreative()){
             itemStack.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
         }
@@ -136,6 +145,28 @@ public class CopperDiscItem extends Item {
         user.awardStat(Stats.ITEM_USED.get(this));
         itemStack.consume(1, user);
         return InteractionResult.CONSUME;
+    }
+
+    /// Anyone but its owner holding a Cosmic Disc loses it through a portal to its owner.
+    //? if >=1.21.5 {
+    /*@Override
+    public void inventoryTick(ItemStack stack, ServerLevel world, net.minecraft.world.entity.Entity entity, @org.jetbrains.annotations.Nullable net.minecraft.world.entity.EquipmentSlot slot) {
+        super.inventoryTick(stack, world, entity, slot);
+        this.cosmicHeld(stack, world, entity);
+    }
+    *///?} else {
+    @Override
+    public void inventoryTick(ItemStack stack, Level world, net.minecraft.world.entity.Entity entity, int slot, boolean selected) {
+        super.inventoryTick(stack, world, entity, slot, selected);
+        this.cosmicHeld(stack, world, entity);
+    }
+    //?}
+
+    private void cosmicHeld(ItemStack stack, Level world, net.minecraft.world.entity.Entity entity) {
+        if (!(world instanceof ServerLevel serverWorld) || !(entity instanceof Player player)) return;
+        if (!me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack) || me.gv0id.arbalests.entity.projectile.CosmicDiscs.ownedBy(stack, player)) return;
+        me.gv0id.arbalests.entity.projectile.CosmicDiscs.portalAway(serverWorld, player.getEyePosition(), stack.copy());
+        stack.setCount(0);
     }
 
     @Override

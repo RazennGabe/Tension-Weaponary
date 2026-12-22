@@ -34,7 +34,8 @@ public class CopperDiscCosmicProperty implements ConditionalItemModelProperty {
     }
 
     public boolean get(ItemStack stack, @Nullable ClientLevel world, @Nullable LivingEntity user, int seed, ItemDisplayContext modelTransformationMode) {
-        return COSMIC.contains(stack);
+        // (a Cosmic Disc always is)
+        return COSMIC.contains(stack) || me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack);
     }
 
     //? if >=1.21.4 {

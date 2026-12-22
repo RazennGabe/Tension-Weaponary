@@ -107,7 +107,12 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             int tint = MusicDiscEntity.instabilityColour(f);
             float tr = ((tint >> 16) & 0xFF) / 255F, tg = ((tint >> 8) & 0xFF) / 255F, tb = (tint & 0xFF) / 255F;
             int col;
-            if (musicDiscEntityState.special) {
+            if (musicDiscEntityState.cosmicDisc) {
+                // A Cosmic Disc: no halo to wear down, just a soft green shadow
+                col = ARGB.colorFromFloat(0.45F, 0.12F, 0.55F, 0.36F);
+                f = 0.0F;
+            }
+            else if (musicDiscEntityState.special) {
                 // A special disc: a rainbow halo, running round the colours
                 int rgb = java.awt.Color.HSBtoRGB(musicDiscEntityState.ageInTicks * 0.05F, 0.7F, 1.0F);
                 col = ARGB.colorFromFloat(0.6F, ((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F);
@@ -213,7 +218,8 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.direction = musicDiscEntity.getDeltaMovement().normalize();
         ItemStack itemStack = musicDiscEntity.getStack();
         // A cosmic disc draws as the cosmic disc item model
-        boolean cosmic = musicDiscEntity.isCosmic();
+        boolean cosmic = musicDiscEntity.isCosmic() || musicDiscEntity.isCosmicDisc();
+        musicDiscEntityState.cosmicDisc = musicDiscEntity.isCosmicDisc();
         if (cosmic) itemStack = cosmicStack(musicDiscEntity, itemStack);
         musicDiscEntityState.cosmicShader = cosmic && !me.gv0id.arbalests.client.property.bool.CosmicBakedProperty.baked();
         this.itemModelManager.updateForNonLiving(musicDiscEntityState.itemRenderState, itemStack, ItemDisplayContext.FIXED, musicDiscEntity);

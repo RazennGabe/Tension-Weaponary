@@ -5,6 +5,7 @@
   "mixins": [
     "EntityMixin",
     "ExplosionImplMixin",
+    "ItemEntityMixin",
     "LivingEntityMixin",
     "PersistentProjectileEntityMixin",
     "PlayerEntityMixin",

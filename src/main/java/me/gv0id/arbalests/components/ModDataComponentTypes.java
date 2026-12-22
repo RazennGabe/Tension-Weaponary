@@ -34,6 +34,13 @@ public class ModDataComponentTypes {
             builder -> builder.persistent(DeadbeatCrossbowCharging.CODEC).networkSynchronized(DeadbeatCrossbowCharging.PACKET_CODEC).cacheEncoding()
     );
 
+    /// A Cosmic Disc's maker: it answers to them alone.
+    public static final DataComponentType<me.gv0id.arbalests.components.type.CosmicOwner> COSMIC_OWNER = register(
+            "arbalests:cosmic_owner",
+            builder -> builder.persistent(me.gv0id.arbalests.components.type.CosmicOwner.CODEC)
+                    .networkSynchronized(me.gv0id.arbalests.components.type.CosmicOwner.PACKET_CODEC).cacheEncoding()
+    );
+
     private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> builderOperator) {
         return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id, (builderOperator.apply(DataComponentType.builder())).build());
     }
