@@ -94,6 +94,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> COSMIC = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Special: flicked once, and tracking (its halo runs through the rainbow).
     private static final EntityDataAccessor<Boolean> SPECIAL = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// Spent: a cosmic disc whose run is over, heading home with no trail.
+    private static final EntityDataAccessor<Boolean> SPENT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.ObjDoubleConsumer<MusicDiscEntity> SHAKE = (disc, degrees) -> {};
     private int heardFlicks = -1;
@@ -239,7 +241,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// No song: a cosmic disc, or one whose halo has broken.
     public boolean songMuted() {
-        return this.isCosmic() || this.isUnstable();
+        return this.isCosmic() || this.isUnstable() || this.isSpent();
     }
 
     /// Set for a disc shot from the crossbow: it breaks after MAX_CROSSBOW_REDIRECTS redirects.
@@ -319,9 +321,31 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private @Nullable Vec3 trackHeading;
 
     private void stopTracking() {
+        this.endTracking(true);
+    }
+
+    /// Stops curving. A cosmic disc's run is over then too (unless spend is false, for a hit that may go on to the
+    /// next): it is spent.
+    private void endTracking(boolean spend) {
+        boolean wasCosmic = this.isCosmic();
         this.trackTarget = null;
         this.trackHeading = null;
-        if (!this.level().isClientSide()) this.getEntityData().set(COSMIC, false);
+        if (this.level().isClientSide()) return;
+        this.getEntityData().set(COSMIC, false);
+        if (wasCosmic && spend) this.spend();
+    }
+
+    /// A spent cosmic disc: no trail, nothing redirects it, and it heads home to its owner through everything.
+    private void spend() {
+        this.getEntityData().set(SPENT, true);
+        this.ghost = true;
+        this.BOOMERANG = true;
+        this.dealtDamage = 0;
+        this.countDown = 0;
+    }
+
+    public boolean isSpent() {
+        return this.getEntityData().get(SPENT);
     }
 
     /// The style of its effects: plain, the rainbow (flicked, special) or cosmic (a special disc reflected). It lasts
@@ -1671,7 +1695,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Entity entity = entityHitResult.getEntity();
         boolean cosmic = this.isCosmic();
         boolean special = this.isTracking();
-        this.stopTracking();
+        this.endTracking(false);
         if (this.returning()) {
             this.returnHit(entity);
             return;
@@ -1741,6 +1765,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.trackClosest = Double.MAX_VALUE;
                 if (cosmic) this.getEntityData().set(COSMIC, true);
                 this.dealtDamage = Math.max(this.dealtDamage, 1);
+                this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
+                return;
+            }
+            if (cosmic) {
+                // Nothing left to hit: its run is over
+                this.spend();
                 this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
                 return;
             }
@@ -2019,7 +2049,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The trail only grows while the disc flies: not once it is stuck in the ground or in water.
     @Override
     public float trailWidth() {
-        return this.inGroundTime < 1 && !this.isInWater() && !this.isCosmic() ? 1.0F : 0.0F;
+        return this.inGroundTime < 1 && !this.isInWater() && !this.isCosmic() && !this.isSpent() ? 1.0F : 0.0F;
     }
 
     @Override
@@ -2056,6 +2086,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(SHAKE_CUES, 0);
         builder.define(COSMIC, false);
         builder.define(SPECIAL, false);
+        builder.define(SPENT, false);
     }
 
     private void setAsStackHolder(ItemStack stack) {
