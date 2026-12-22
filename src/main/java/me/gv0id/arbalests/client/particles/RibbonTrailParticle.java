@@ -37,6 +37,8 @@ public class RibbonTrailParticle extends ArbParticle {
 
     /// How far each of a flat trail's two arcs curves out of its plane, relative to its half width (0 is flat).
     private static final double BOW = 0.3;
+    /// Bow of the round trails: a flattened round tube (1.0 would be a full circle).
+    private static final double ROUND_BOW = 0.6;
     /// Rows across a flat trail's arc (one more than the strips it is made of).
     private static final int ARC_ROWS = 7;
 
@@ -78,7 +80,7 @@ public class RibbonTrailParticle extends ArbParticle {
         this.endAlpha = style.endAlpha * effect.alpha();
         this.flat = style.flat || style.round;
         this.round = style.round;
-        this.bow = style.round ? 1.0 : BOW;
+        this.bow = style.round ? ROUND_BOW : BOW;
         this.textureBorder = style.round ? 0.0F : TEXTURE_BORDER;
         this.setColor(effect.red(), effect.green(), effect.blue());
         this.gravity = 0.0F;

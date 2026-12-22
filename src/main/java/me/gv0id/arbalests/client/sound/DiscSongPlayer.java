@@ -31,17 +31,28 @@ import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
 
-/// Plays the song of the music disc a thrown disc carries, a short piece at a time: each bounce or hit plays the
-/// next piece, in order, starting from a random point of the song for each throw.
+/// Plays the song of the music disc a thrown disc carries, one note at a time: each bounce or hit plays the next
+/// note, in order, starting from a random point of the song for each throw.
 ///
 /// Minecraft can't start a sound partway or cut it short, so each disc reads the song itself: it decodes the song's
-/// file from the random point on, a piece ahead, and each piece is played as a sound of its own whose stream is
-/// that piece (the loaders let a sound give its own stream).
+/// file from the random point on, finds where notes start (sudden rises in loudness, mostly of the high, attack part
+/// of the sound), and plays the stretch from one note's start to the next as a sound of its own whose stream is that
+/// stretch (the loaders let a sound give its own stream). The next note is read while the current one plays.
 public final class DiscSongPlayer {
-    /// Length of each piece.
-    private static final float PIECE_SECONDS = 0.6F;
-    /// Fade at both ends of a piece, so it doesn't click.
-    private static final float FADE_SECONDS = 0.04F;
+    /// Shortest and longest note played; a note held longer is cut, with a fade.
+    private static final float MIN_NOTE = 0.09F;
+    private static final float MAX_NOTE = 0.7F;
+    /// How much before the found start a note begins, so its attack isn't cut.
+    private static final float LEAD = 0.012F;
+    private static final float FADE_IN = 0.004F;
+    private static final float FADE_OUT = 0.04F;
+    /// Step of the loudness analysis, and how much song around a note it compares against.
+    private static final float HOP = 0.01F;
+    private static final float CONTEXT = 0.5F;
+    /// How far a frame's loudness (log of energy) must rise over the recent frames, and over the local average rise,
+    /// to count as a note start.
+    private static final float MIN_RISE = 0.9F;
+    private static final float RISE_OVER_AVERAGE = 0.6F;
     private static final float VOLUME = 1.0F;
 
     private static final Map<MusicDiscEntity, Tape> TAPES = new WeakHashMap<>();
@@ -75,19 +86,27 @@ public final class DiscSongPlayer {
         private final ItemStack record;
         private final SoundEvent event;
         private final ResourceLocation file;
-        private final float length;
         private JOrbisAudioStream stream;
-        /// The next piece, being read or ready.
+        private boolean streamEnded;
+        private float rate;
+        private int hop;
+        /// Decoded song, mono: `buffer[i]` is frame `base + i` of the song. `base` stays a multiple of `hop`, so the
+        /// analysis frames always fall on the same places and a note start is found at the same spot every time.
+        private float[] buffer = new float[0];
+        private int buffered;
+        private long base;
+        /// Where the next note is looked for.
+        private long cursor;
+        /// The next note, being read or ready.
         private CompletableFuture<Piece> next;
 
         private Tape(ItemStack record, SoundEvent event, ResourceLocation file, float length) {
             this.record = record;
             this.event = event;
             this.file = file;
-            this.length = length;
             if (event != null) {
-                float start = length > PIECE_SECONDS ? RandomSource.create().nextFloat() * (length - PIECE_SECONDS) : 0.0F;
-                this.next = CompletableFuture.supplyAsync(() -> this.read(start), background());
+                float start = length > 2.0F ? RandomSource.create().nextFloat() * (length - 2.0F) : 0.0F;
+                this.next = CompletableFuture.supplyAsync(() -> this.start(start), background());
             }
         }
 
@@ -119,8 +138,8 @@ public final class DiscSongPlayer {
         void play(Vec3 at) {
             if (this.next == null) return;
             CompletableFuture<Piece> piece = this.next;
-            // Read the piece after this one while this one plays
-            this.next = piece.thenApplyAsync(played -> this.read(-1.0F), background());
+            // Read the note after this one while this one plays
+            this.next = piece.thenApplyAsync(played -> this.read(), background());
             piece.thenAcceptAsync(ready -> {
                 if (ready != null) {
                     Minecraft.getInstance().getSoundManager().play(new PieceSound(this.event, ready, at));
@@ -148,67 +167,233 @@ public final class DiscSongPlayer {
             }
         }
 
-        /// Reads the next piece; with a start time, first reopens the song and skips to it. At the song's end it
-        /// starts over from the beginning.
-        private synchronized Piece read(float start) {
+        /// Opens the song at `seconds` (with a little song before it, to compare the first note against) and reads
+        /// the first note from there.
+        private synchronized Piece start(float seconds) {
             try {
-                if (start >= 0.0F || this.stream == null) {
-                    this.closeStream();
-                    this.stream = this.openStream();
-                    if (start > 0.0F) this.collect(Math.round(start * this.stream.getFormat().getSampleRate()), null);
-                }
-                AudioFormat format = this.stream.getFormat();
-                int frames = Math.round(PIECE_SECONDS * format.getSampleRate());
-                float[] samples = new float[frames];
-                int got = this.collect(frames, samples);
-                if (got < frames / 4) {
-                    // The song ended: carry on from its beginning
-                    this.closeStream();
-                    this.stream = this.openStream();
-                    got = this.collect(frames, samples);
-                }
-                return got <= 0 ? null : new Piece(format.getSampleRate(), toPcm(samples, got, format.getSampleRate()));
+                this.rewind();
+                long at = Math.round(seconds * this.rate);
+                long from = Math.max(0L, at - Math.round(CONTEXT * this.rate));
+                from -= from % this.hop;
+                this.skip(from);
+                this.cursor = at;
+                return this.note();
             } catch (IOException | RuntimeException e) {
-                Arbalests.LOGGER.warn("Could not read the song of a thrown disc ({})", this.file, e);
-                this.closeStream();
-                return null;
+                return this.failed(e);
             }
         }
 
-        private JOrbisAudioStream openStream() throws IOException {
-            InputStream in = Minecraft.getInstance().getResourceManager().open(this.file);
-            return new JOrbisAudioStream(in);
+        private synchronized Piece read() {
+            try {
+                if (this.stream == null) return null;
+                return this.note();
+            } catch (IOException | RuntimeException e) {
+                return this.failed(e);
+            }
         }
 
-        /// Reads `frames` frames, mixed down to one channel so the piece is heard from where the disc is; with no
-        /// array, just skips them. Returns how many it got before the song ended.
-        private int collect(int frames, float[] into) throws IOException {
+        private Piece failed(Exception e) {
+            Arbalests.LOGGER.warn("Could not read the song of a thrown disc ({})", this.file, e);
+            this.closeStream();
+            return null;
+        }
+
+        /// Reopens the song at its beginning.
+        private void rewind() throws IOException {
+            this.closeStream();
+            InputStream in = Minecraft.getInstance().getResourceManager().open(this.file);
+            this.stream = new JOrbisAudioStream(in);
+            this.streamEnded = false;
+            this.rate = this.stream.getFormat().getSampleRate();
+            this.hop = Math.max(1, Math.round(HOP * this.rate));
+            this.buffered = 0;
+            this.base = 0L;
+            this.cursor = 0L;
+        }
+
+        /// The next note from the cursor on; at the song's end, the song starts over.
+        private Piece note() throws IOException {
+            Piece piece = this.findNote();
+            if (piece == null && this.streamEnded) {
+                this.rewind();
+                piece = this.findNote();
+            }
+            return piece;
+        }
+
+        private Piece findNote() throws IOException {
+            int minNote = Math.round(MIN_NOTE * this.rate);
+            int maxNote = Math.round(MAX_NOTE * this.rate);
+            int lead = Math.round(LEAD * this.rate);
+            int context = Math.round(CONTEXT * this.rate);
+            // Decoded far enough to see this note, the next one's start and the song around it
+            this.fill(this.cursor + lead + maxNote + context);
+            this.drop(this.cursor - context);
+            long end = this.base + this.buffered;
+            if (end - this.cursor < minNote) return null;
+
+            long[] starts = this.noteStarts();
+            long first = -1L;
+            for (long s : starts) {
+                if (s - lead >= this.cursor) {
+                    first = s;
+                    break;
+                }
+            }
+            if (first < 0L || first - lead > this.cursor + maxNote) {
+                // No note start ahead (a held sound or quiet part): play the stretch as it is
+                first = this.cursor + lead;
+            }
+            long noteStart = first - lead;
+            long noteEnd = Math.min(end, noteStart + maxNote);
+            for (long s : starts) {
+                if (s > first + minNote - lead) {
+                    noteEnd = Math.min(noteEnd, s - lead);
+                    break;
+                }
+            }
+            if (noteEnd - noteStart < minNote) noteEnd = Math.min(end, noteStart + minNote);
+            this.cursor = noteEnd;
+            int from = (int) (noteStart - this.base);
+            int count = (int) (noteEnd - noteStart);
+            if (count <= 0) return null;
+            return new Piece(this.rate, toPcm(this.buffer, from, count, this.rate));
+        }
+
+        /// Song frames (counted from the song's start) where a note starts, in order, within what is decoded.
+        private long[] noteStarts() {
+            int frames = this.buffered / this.hop;
+            if (frames < 4) return new long[0];
+            // Loudness of the attack part: energy of the sample to sample change, which weighs high sounds most
+            float[] loud = new float[frames];
+            for (int f = 0; f < frames; f++) {
+                double energy = 0.0;
+                int at = f * this.hop;
+                for (int i = Math.max(1, at); i < at + this.hop; i++) {
+                    float change = this.buffer[i] - this.buffer[i - 1];
+                    energy += change * change;
+                }
+                loud[f] = (float) Math.log(1.0E-9 + energy / this.hop);
+            }
+            // Rise of each frame over the last few
+            float[] rise = new float[frames];
+            for (int f = 3; f < frames; f++) {
+                float before = (loud[f - 1] + loud[f - 2] + loud[f - 3]) / 3.0F;
+                rise[f] = Math.max(0.0F, loud[f] - before);
+            }
+            int window = Math.max(1, Math.round(CONTEXT / HOP));
+            long[] found = new long[frames];
+            int count = 0;
+            int last = -1000;
+            int minGap = Math.round(MIN_NOTE / HOP);
+            for (int f = 3; f < frames; f++) {
+                if (rise[f] < MIN_RISE) continue;
+                // The highest rise close by
+                boolean peak = true;
+                for (int g = Math.max(3, f - 2); g <= Math.min(frames - 1, f + 2) && peak; g++) {
+                    if (rise[g] > rise[f] || (rise[g] == rise[f] && g < f)) peak = false;
+                }
+                if (!peak) continue;
+                float sum = 0.0F;
+                int n = 0;
+                for (int g = Math.max(3, f - window); g < Math.min(frames, f + window); g++) {
+                    sum += rise[g];
+                    n++;
+                }
+                if (rise[f] < sum / n + RISE_OVER_AVERAGE) continue;
+                if (f - last < minGap) continue;
+                found[count++] = this.base + (long) f * this.hop;
+                last = f;
+            }
+            return java.util.Arrays.copyOf(found, count);
+        }
+
+        /// Decodes until frame `until` of the song is in the buffer, or the song ends.
+        private void fill(long until) throws IOException {
+            int need = (int) Math.max(0L, until - this.base);
+            if (need > this.buffer.length) {
+                this.buffer = java.util.Arrays.copyOf(this.buffer, Math.max(need, this.buffer.length * 2));
+            }
+            while (!this.streamEnded && this.buffered < need) {
+                int got = this.collect(need - this.buffered, this.buffer, this.buffered);
+                if (got <= 0) this.streamEnded = true;
+                this.buffered += got;
+            }
+        }
+
+        /// Forgets the decoded song before frame `before` (rounded down to a whole analysis step).
+        private void drop(long before) {
+            long cut = before - this.base;
+            cut -= cut % this.hop;
+            if (cut <= 0L) return;
+            int n = (int) Math.min(cut, this.buffered);
+            System.arraycopy(this.buffer, n, this.buffer, 0, this.buffered - n);
+            this.buffered -= n;
+            this.base += n;
+        }
+
+        /// Skips to frame `to` of the song, keeping nothing before it.
+        private void skip(long to) throws IOException {
+            long left = to - this.base;
+            float[] scratch = new float[Math.max(1, Math.round(this.rate))];
+            while (left > 0L) {
+                int got = this.collect((int) Math.min(left, scratch.length), scratch, 0);
+                if (got <= 0) {
+                    this.streamEnded = true;
+                    break;
+                }
+                left -= got;
+                this.base += got;
+            }
+        }
+
+        /// Reads up to `frames` frames into `into` from `offset`, mixed down to one channel so the note is heard from
+        /// where the disc is. Returns how many it got before the song ended.
+        private int collect(int frames, float[] into, int offset) throws IOException {
             int channels = Math.max(1, this.stream.getFormat().getChannels());
             int[] count = {0};
             float[] sum = {0.0F};
             int[] channel = {0};
+            // Decoding gives whole chunks; whatever is past `frames` is kept for the next call
             while (count[0] < frames) {
+                if (this.carried != null) {
+                    while (this.carriedAt < this.carried.length && count[0] < frames) {
+                        into[offset + count[0]++] = this.carried[this.carriedAt++];
+                    }
+                    if (this.carriedAt >= this.carried.length) this.carried = null;
+                    continue;
+                }
+                float[][] chunk = {new float[4096]};
+                int[] made = {0};
                 boolean more = this.stream.readChunk(value -> {
-                    if (count[0] >= frames) return;
                     sum[0] += value;
                     if (++channel[0] == channels) {
-                        if (into != null) into[count[0]] = sum[0] / channels;
-                        count[0]++;
+                        if (made[0] == chunk[0].length) chunk[0] = java.util.Arrays.copyOf(chunk[0], made[0] * 2);
+                        chunk[0][made[0]++] = sum[0] / channels;
                         sum[0] = 0.0F;
                         channel[0] = 0;
                     }
                 });
-                if (!more) break;
+                this.carried = java.util.Arrays.copyOf(chunk[0], made[0]);
+                this.carriedAt = 0;
+                if (!more && made[0] == 0) {
+                    this.carried = null;
+                    break;
+                }
             }
             return count[0];
         }
 
-        private static ByteBuffer toPcm(float[] samples, int count, float rate) {
-            int fade = Math.max(1, Math.round(FADE_SECONDS * rate));
+        private float[] carried;
+        private int carriedAt;
+
+        private static ByteBuffer toPcm(float[] samples, int from, int count, float rate) {
+            int fadeIn = Math.max(1, Math.round(FADE_IN * rate));
+            int fadeOut = Math.max(1, Math.min(count / 3, Math.round(FADE_OUT * rate)));
             ByteBuffer pcm = ByteBuffer.allocateDirect(count * 2).order(ByteOrder.LITTLE_ENDIAN);
             for (int i = 0; i < count; i++) {
-                float gain = Math.min(1.0F, Math.min((float) i / fade, (float) (count - 1 - i) / fade));
-                float value = Math.max(-1.0F, Math.min(1.0F, samples[i] * gain));
+                float gain = Math.min(1.0F, Math.min((float) i / fadeIn, (float) (count - 1 - i) / fadeOut));
+                float value = Math.max(-1.0F, Math.min(1.0F, samples[from + i] * gain));
                 pcm.putShort((short) Math.round(value * 32767.0F));
             }
             pcm.flip();

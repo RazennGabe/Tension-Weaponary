@@ -126,7 +126,7 @@ public class CopperDiscItem extends Item {
         );
         if (world instanceof ServerLevel serverWorld) {
             ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();
-            Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, true, false), serverWorld, thrown,
+            Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, true, true), serverWorld, thrown,
                     disc -> disc.shootFromRotation(user, user.getXRot(), user.getYRot(), 0.0F, POWER, 2.0F));
         }
 

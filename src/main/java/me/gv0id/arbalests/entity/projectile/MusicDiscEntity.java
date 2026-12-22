@@ -88,6 +88,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private Direction facing = Direction.SOUTH;
     public float ROTATION_SPEED = 105;
     private int returnTimer;
+    /// Set when the disc got stuck in a block on its way back: it then passes through blocks for the rest of it.
+    private boolean passing;
 
     public MusicDiscEntity(EntityType<? extends MusicDiscEntity> entityType, Level world) {
         super(entityType, world);
@@ -115,8 +117,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     protected double getDefaultGravity() {
+        // A thrown disc glides: lighter than an arrow on the way out, and none while it homes back to its owner
+        if (this.BOOMERANG && this.getOwner() != null) return this.returning() ? 0.0 : DISC_GRAVITY;
         return super.getDefaultGravity();
     }
+
+    private static final double DISC_GRAVITY = 0.03;
 
     public MusicDiscEntity(Level world, double x, double y, double z, ItemStack stack) {
         super(ModEntityType.MUSIC_DISC, x, y, z, world, stack, stack);
@@ -151,6 +157,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             //this.setVelocity(this.getVelocity().add(0,Math.min( (float)(ROTATION_SPEED * (this.getVelocity().lengthSquared()) / 1000), 0.04),0));
         }
         Entity owner = this.getOwner();
+        if (BOOMERANG && owner != null && this.inGroundTime > 0 && !this.returning()) {
+            // Stuck in a block on the way out (a corner, a thin block): head back right away
+            this.countDown = 0;
+        }
         if (BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner == null && !this.level().isClientSide()) {
             // Nobody to return to (the owner left, or was never loaded back): stop flying and drop like an item
             this.BOOMERANG = false;
@@ -177,7 +187,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 }
 
                 // Solid for a while on the way back (it bounces off blocks), then it passes through them
-                boolean passThrough = this.returnTimer >= RETURN_SOLID_TICKS;
+                if (this.inGroundTime > 0) this.passing = true;
+                boolean passThrough = this.passing || this.returnTimer >= RETURN_SOLID_TICKS;
                 if (passThrough && !this.isNoPhysics()) this.setInGround(false);
                 this.setNoPhysics(passThrough);
                 if (passThrough && !this.level().isClientSide()) {
@@ -272,6 +283,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         countDown = LIFE_CYCLE * 2;
         lastAffected = null;
         returnTimer = 0;
+        passing = false;
         flightTicks = 0;
         interactedWithJukebox = false;
         returnHits.clear();
@@ -316,12 +328,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.returning()) {
             // On the way back it only glances off blocks, until it starts passing through them
             this.bounceOff(blockHitResult, vel, RETURN_BOUNCE);
+        } else if (BOOMERANG && this.getOwner() != null) {
+            // A thrown disc always bounces; with no bounces left it heads back after this one
+            this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
+            if (dealtDamage > 0) {
+                this.addFlightTime();
+                dealtDamage--;
+            } else {
+                countDown = 0;
+            }
         } else if (vel.lengthSqr() > 0.5 && dealtDamage > 0) {
             this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
             this.addFlightTime();
             dealtDamage--;
         } else {
-            // Too slow, or out of bounces: stick like an arrow
+            // A dropped disc that is too slow, or out of bounces: comes to rest like an arrow
             dealtDamage = 0;
             super.onHitBlock(blockHitResult);
         }
@@ -597,7 +618,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected boolean tryPickup(Player player) {
         if (parryCountDown <= 0 || !BOOMERANG){
-            return super.tryPickup(player) || this.isNoPhysics() && this.ownedBy(player) && player.getInventory().add(this.getPickupItem());
+            return super.tryPickup(player) || (this.isNoPhysics() || this.returning()) && this.ownedBy(player) && player.getInventory().add(this.getPickupItem());
         }
         AABB temp = this.defaultBoundingBox.inflate(2,2,2);
         this.setBoundingBox(temp);
@@ -617,7 +638,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public void playerTouch(Player player) {
-        if (this.ownedBy(player) || this.getOwner() == null) {
+        if (this.ownedBy(player) && this.returning()) {
+            // Vanilla only picks up arrows stuck in a block or passing through blocks; a returning disc is caught
+            // whenever it reaches its owner, solid or not
+            if (!this.level().isClientSide() && this.shakeTime <= 0 && this.tryPickup(player)) {
+                player.take(this, 1);
+                this.discard();
+            }
+        } else if (this.ownedBy(player) || this.getOwner() == null) {
             super.playerTouch(player);
         }
     }
