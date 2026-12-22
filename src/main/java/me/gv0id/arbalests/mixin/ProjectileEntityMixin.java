@@ -61,6 +61,28 @@ public class ProjectileEntityMixin {
         }
     }
 
+    /// An arrow meeting a disc whose halo has broken (a cosmic one too) glances off it: it bounces off the disc's
+    /// surface, losing some speed, and the disc goes on untouched.
+    @org.spongepowered.asm.mixin.injection.Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
+    private void arbalests$glanceOffBrokenDiscs(net.minecraft.world.phys.HitResult hitResult, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (!((Object) this instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow)
+                || (Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity) return;
+        if (!(hitResult instanceof net.minecraft.world.phys.EntityHitResult entityHit)
+                || !(entityHit.getEntity() instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc)
+                || !disc.isUnstable() || disc.isGhost()) return;
+        net.minecraft.world.phys.Vec3 v = arrow.getDeltaMovement();
+        net.minecraft.world.phys.Vec3 n = arrow.position().subtract(disc.getBoundingBox().getCenter());
+        n = n.lengthSqr() < 1.0E-6 ? v.reverse().normalize() : n.normalize();
+        double into = v.dot(n);
+        net.minecraft.world.phys.Vec3 bounced = into < 0.0 ? v.subtract(n.scale(2.0 * into)) : v.reverse();
+        arrow.setDeltaMovement(bounced.scale(GLANCE_KEEP));
+        if (!arrow.level().isClientSide()) disc.deflectSound();
+        ci.cancel();
+    }
+
+    /// Share of its speed an arrow keeps glancing off a disc.
+    private static final double GLANCE_KEEP = 0.5;
+
     /// Bubbles of a disc in water come from the rendered disc, RENDER_HEIGHT above its position.
     @WrapOperation(method = "addBubbleParticles", require = 0, at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;addParticle(Lnet/minecraft/core/particles/ParticleOptions;DDDDDD)V"))
