@@ -247,12 +247,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public void tick() {
         this.movedAt = this.level().getGameTime();
-        if (this.launchBoom && !this.level().isClientSide() && this.getDeltaMovement().lengthSqr() > 1.0E-6) {
-            this.launchBoom = false;
-            Vec3 d = this.getDeltaMovement();
-            // Where the disc will be a tick after leaving the crossbow
-            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(d), 0.0F);
-        }
         if (this.getStack() == null || this.getStack().getItem() == Items.AIR) {
             this.discard();
         }
@@ -355,6 +349,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         super.tick();
         if (this.level().isClientSide()) {
             this.tickDiscNormal();
+        }
+        // A tick after leaving the crossbow: the sonic boom where the disc actually is, facing the way it flies
+        if (this.launchBoom && !this.level().isClientSide()) {
+            this.launchBoom = false;
+            this.shockwave(ModParticles.DISC_STRIKE_RING, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0), 0.0F);
         }
         // The game only notices water at the start of a tick, so a disc that just dived in would sit a whole tick under
         // the surface before skipping (dipping its trail into the water): check where it is now
