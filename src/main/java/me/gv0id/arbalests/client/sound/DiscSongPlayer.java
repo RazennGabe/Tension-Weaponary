@@ -37,8 +37,8 @@ public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
     private static final int MAX_VOICES = 3;
     /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17; this is far higher, so the shift
-    /// is only a hint (about a tenth of a semitone at a disc's usual 1 to 2) and the song stays in tune.
-    private static final double SPEED_OF_SOUND = 200.0;
+    /// is only a hint (under a tenth of a semitone at a disc's usual 1 to 2) and the song stays in tune.
+    private static final double SPEED_OF_SOUND = 280.0;
     /// Share of the Doppler shift the disc's owner hears.
     private static final double OWNER_DOPPLER = 0.6;
     /// Between a song's last note and its first one again, in seconds.
