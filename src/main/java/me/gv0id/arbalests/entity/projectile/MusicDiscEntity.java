@@ -96,6 +96,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> SPECIAL = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Spent: a cosmic disc whose run is over, heading home with no trail.
     private static final EntityDataAccessor<Boolean> SPENT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// Whether it is curving (so clients don't start it home mid-curve either).
+    private static final EntityDataAccessor<Boolean> CURVING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.ObjDoubleConsumer<MusicDiscEntity> SHAKE = (disc, degrees) -> {};
     private int heardFlicks = -1;
@@ -645,6 +647,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Curving onto the flick target, faster every tick, until it hits or misses (starts getting further away).
     private void tickTracking() {
+        if (this.isTracking() && this.BOOMERANG && (this.dealtDamage < 1 || this.countDown < 1)) {
+            // Heading home already: a curve would fight the way back
+            this.stopTracking();
+            return;
+        }
         Entity target = this.trackTarget;
         if (target == null) {
             if (this.trackHeading != null) this.tickHeading(this.trackHeading);
@@ -888,6 +895,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.tickPowderSnow();
             if (this.pendingHitTicks > 0) this.watchHit();
             this.tickTracking();
+            this.getEntityData().set(CURVING, this.isTracking());
         }
         if (this.getStack() == null || this.getStack().getItem() == Items.AIR) {
             this.discard();
@@ -932,7 +940,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.setNoGravity(false);
             this.setInGround(false);
         }
-        if ( BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner != null){
+        if ( BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner != null
+                && !(this.level().isClientSide() && this.getEntityData().get(CURVING))){
             if (!this.isOwnerAlive()) {
                 if (this.level() instanceof ServerLevel serverWorld && this.pickup == Pickup.ALLOWED) {
                     this.spawnAtLocation(serverWorld, this.getPickupItem(), 0.1F);
@@ -987,10 +996,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
         }
 
-        if (dealtDamage > 0 && countDown > 0){
+        // (its flight time doesn't run out while it curves: it would start heading home mid-curve, and the pull home
+        // against the curve's pull ahead left it circling a point out in front)
+        boolean curving = this.level().isClientSide() ? this.getEntityData().get(CURVING) : this.isTracking();
+        if (dealtDamage > 0 && countDown > 0 && !curving){
             countDown--;
         }
-        if (BOOMERANG && !this.returning() && ++this.flightTicks >= MAX_FLIGHT_TICKS) {
+        if (BOOMERANG && !this.returning() && !curving && ++this.flightTicks >= MAX_FLIGHT_TICKS) {
             countDown = 0;
         }
         super.tick();
@@ -2216,6 +2228,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(COSMIC, false);
         builder.define(SPECIAL, false);
         builder.define(SPENT, false);
+        builder.define(CURVING, false);
     }
 
     private void setAsStackHolder(ItemStack stack) {
