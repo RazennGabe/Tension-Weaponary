@@ -1074,6 +1074,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         *///?}
     }
 
+    /// A player's attack passes it by entirely while nothing can hit it (on the client too, so it isn't predicted).
+    @Override
+    public boolean skipAttackInteraction(Entity attacker) {
+        return this.isUnstable() || this.isSpent() || this.ghost || super.skipAttackInteraction(attacker);
+    }
+
     //? if >=1.21.9 {
     /*private @Nullable Entity lastDeflector;
 
