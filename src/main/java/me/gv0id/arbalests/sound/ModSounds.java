@@ -18,6 +18,8 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_HIT = register("entity.copper_disc.hit");
     /// Being deflected, or deflecting another projectile: a light glass tap.
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
+    /// A pick-like strike, under the turn-back sound and a deflection by a player.
+    public static final SoundEvent COPPER_DISC_STRIKE = register("entity.copper_disc.strike");
     /// Turning back to its owner: a glass strike.
     public static final SoundEvent COPPER_DISC_RETURN = register("entity.copper_disc.return");
 

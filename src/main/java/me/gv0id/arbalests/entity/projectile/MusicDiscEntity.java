@@ -250,6 +250,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
                     this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_RETURN, 4.0F, 1.0F + this.random.nextFloat() * 0.2F);
+                    // Quietly, under the glass
+                    this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
@@ -358,6 +360,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
             this.deflectSound();
+            if (deflector instanceof Player) {
+                this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
+            }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
@@ -483,6 +488,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void deflectSound() {
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_DEFLECT, 1.5F, 0.9F + this.random.nextFloat() * 0.2F);
     }
+
+    /// The mining strike under the turn-back sound and a player's deflection: kept low.
+    private static final float STRIKE_VOLUME = 0.3F;
 
     /// How many times further than others the disc's owner hears its sounds.
     public static final double OWNER_HEARING = 3.0;

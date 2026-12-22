@@ -51,5 +51,15 @@
       "arbalests:copper_disc/return_glass_medium_3",
       "arbalests:copper_disc/return_glass_medium_4"
     ]
+  },
+  "entity.copper_disc.strike": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.strike",
+    "sounds": [
+      "arbalests:copper_disc/strike_mining_0",
+      "arbalests:copper_disc/strike_mining_1",
+      "arbalests:copper_disc/strike_mining_2",
+      "arbalests:copper_disc/strike_mining_3",
+      "arbalests:copper_disc/strike_mining_4"
+    ]
   }
 }
