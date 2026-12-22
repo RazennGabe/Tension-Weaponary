@@ -37,9 +37,12 @@ public class AngularBoomlParticle extends ArbParticle {
         this.setSize(1.0F, 1.0F);
     }
 
+    /// Lit by the world where it is, like the water it lies on (otherwise always fully bright).
+    boolean worldLit;
+
     @Override
     public int getLightColor(float tint) {
-        return 15728880;
+        return this.worldLit ? super.getLightColor(tint) : 15728880;
     }
 
 
@@ -156,6 +159,7 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.quadSize *= this.scale;
             streakParticle.lifetime = this.lifetime;
             if (this.water) {
+                streakParticle.worldLit = true;
                 int colour = net.minecraft.client.renderer.BiomeColors.getAverageWaterColor(clientWorld,
                         net.minecraft.core.BlockPos.containing(d, e - 0.1, f));
                 streakParticle.setColor(((colour >> 16) & 0xFF) / 255.0F, ((colour >> 8) & 0xFF) / 255.0F, (colour & 0xFF) / 255.0F);
