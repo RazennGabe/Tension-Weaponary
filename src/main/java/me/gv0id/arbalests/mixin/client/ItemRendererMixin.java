@@ -30,6 +30,13 @@ public class ItemRendererMixin {
             at = @At("HEAD"), cancellable = true)
     private void arbalests$renderDefinition(ItemStack stack, ItemDisplayContext context, boolean leftHand, PoseStack poseStack,
                                             MultiBufferSource buffers, int light, int overlay, BakedModel model, CallbackInfo ci) {
+        // A Cosmic Disc is drawn through the cosmic shader everywhere (in hand, in the inventory)
+        if (me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack) && me.gv0id.arbalests.client.particles.CosmicParticles.useShader()) {
+            MultiBufferSource base = buffers;
+            net.minecraft.client.renderer.RenderType cosmic = me.gv0id.arbalests.client.render.ClientCompat.endCutout(
+                    net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+            buffers = type -> base.getBuffer(cosmic);
+        }
         if (!stack.isEmpty() && LegacyItemModels.render(stack, context, leftHand, poseStack, buffers, light, overlay)) {
             ci.cancel();
         }
