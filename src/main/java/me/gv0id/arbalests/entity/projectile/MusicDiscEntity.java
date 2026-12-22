@@ -237,6 +237,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return this.getInstability() >= MAX_INSTABILITY;
     }
 
+    /// No song: a cosmic disc, or one whose halo has broken.
+    public boolean songMuted() {
+        return this.isCosmic() || this.isUnstable();
+    }
+
     /// Set for a disc shot from the crossbow: it breaks after MAX_CROSSBOW_REDIRECTS redirects.
     private boolean fromCrossbow;
 

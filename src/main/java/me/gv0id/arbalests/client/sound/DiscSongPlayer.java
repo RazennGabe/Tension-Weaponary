@@ -80,16 +80,16 @@ public final class DiscSongPlayer {
     /// When no note starts on this tick, nothing plays: the song isn't forced (the disc's usual hit sound still
     /// plays, from the server).
     public static void hit(MusicDiscEntity disc) {
-        // A cosmic disc is silent
-        if (disc.isCosmic()) return;
+        // A cosmic disc, or one with a broken halo, is silent
+        if (disc.songMuted()) return;
         player(disc).strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME, disc.position());
     }
 
     /// Called on the client when the disc turns back: the song's current note, on chime and bell (over the usual
     /// turn-back sound, from the server).
     public static void turnBack(MusicDiscEntity disc) {
-        // A cosmic disc is silent
-        if (disc.isCosmic()) return;
+        // A cosmic disc, or one with a broken halo, is silent
+        if (disc.songMuted()) return;
         Player player = player(disc);
         Vec3 at = disc.position();
         if (player.strike(disc, NoteBlockInstrument.CHIME, RETURN_VOLUME, at)) {
@@ -100,8 +100,8 @@ public final class DiscSongPlayer {
     /// Called on the client when the disc is deflected: the song's current note, bright and ringing, on bell over
     /// iron xylophone, over the usual deflect sounds (from the server).
     public static void deflect(MusicDiscEntity disc) {
-        // A cosmic disc is silent
-        if (disc.isCosmic()) return;
+        // A cosmic disc, or one with a broken halo, is silent
+        if (disc.songMuted()) return;
         Player player = player(disc);
         if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME, disc.position())) {
             player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F, disc.position());
@@ -185,7 +185,7 @@ public final class DiscSongPlayer {
 
         /// Whether the disc is in flight: moving, and not lying on or stuck in a block.
         private static boolean flying(MusicDiscEntity disc) {
-            return disc.getDeltaMovement().lengthSqr() > 0.01 && !disc.atRest() && !disc.isCosmic();
+            return disc.getDeltaMovement().lengthSqr() > 0.01 && !disc.atRest() && !disc.songMuted();
         }
 
         /// A note particle at a random point around the rim, in the plane of the disc's face, coloured like the note
