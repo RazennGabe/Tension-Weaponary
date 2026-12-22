@@ -336,6 +336,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private @Nullable Entity trackTarget;
     private double trackClosest;
     private int trackTicks;
+    /// Ticks since a plain disc went cosmic; COSMIC_RUN_LIMIT at most (15 seconds), extensions or not.
+    private int cosmicRunTicks;
+    private static final int COSMIC_RUN_LIMIT = 300;
     /// Heading home with no hitbox (knocked out of a flick track): passes through everything, can't be redirected.
     private boolean ghost;
 
@@ -769,6 +772,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.trackHeading = target == null ? endLook.normalize() : null;
             this.trackClosest = Double.MAX_VALUE;
             this.trackTicks = 0;
+            this.cosmicRunTicks = 0;
             return;
         }
         if (this.hitWasTracking) {
@@ -923,6 +927,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Curving onto the flick target, faster every tick, until it hits or misses (starts getting further away).
     private void tickTracking() {
         if (this.sharpTurnCooldown > 0) this.sharpTurnCooldown--;
+        // A plain disc's cosmic run is over after COSMIC_RUN_LIMIT, however much its hits and bounces add to it
+        if (this.isCosmic() && this.isTracking() && !this.isCosmicDisc() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
+            this.stopTracking();
+            return;
+        }
         if (this.isTracking() && this.BOOMERANG && (this.dealtDamage < 1 || this.countDown < 1)) {
             // Heading home already: a curve would fight the way back
             this.stopTracking();
