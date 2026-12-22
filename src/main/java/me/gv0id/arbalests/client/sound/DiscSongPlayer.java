@@ -35,7 +35,7 @@ import java.util.WeakHashMap;
 /// So any disc, from any mod, can get its tune from a resource pack. A disc with no file plays a simple scale.
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
-    private static final int MAX_VOICES = 3;
+    private static final int MAX_VOICES = 7;
     /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17; this is far higher, so the shift
     /// is only a hint (under a tenth of a semitone at a disc's usual 1 to 2) and the song stays in tune.
     private static final double SPEED_OF_SOUND = 280.0;
