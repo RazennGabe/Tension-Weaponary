@@ -387,6 +387,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 || entity instanceof net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge
                 || entity instanceof net.minecraft.world.entity.projectile.Fireball
                 || entity instanceof net.minecraft.world.entity.projectile.Snowball
+                || entity instanceof SnowProjectileEntity
                 || entity instanceof net.minecraft.world.entity.projectile.ThrownEgg;
     }
 
@@ -406,6 +407,35 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         this.discard();
     }
+
+    /// A snowball hitting a disc: it spins a lot slower, and a curving (rainbow or cosmic) one runs out sooner.
+    public void snowballed() {
+        this.setSpinAmount(this.spinAmount * SNOWBALL_SPIN_KEEP);
+        if (this.isTracking()) this.trackTicks += SNOWBALL_TRACK_COST;
+    }
+
+    public boolean isRainbow() {
+        return this.isTracking() || this.theme == THEME_RAINBOW;
+    }
+
+    /// Powder snow: going into it is like a snowball hit, and it keeps slowing the disc while it's inside.
+    private void tickPowderSnow() {
+        boolean inSnow = this.level().getBlockState(this.blockPosition()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW);
+        if (inSnow && !this.wasInPowderSnow) this.snowballed();
+        else if (inSnow) {
+            this.setSpinAmount(this.spinAmount * POWDER_SNOW_SPIN_KEEP);
+            if (this.isTracking()) this.trackTicks += POWDER_SNOW_TRACK_COST;
+        }
+        this.wasInPowderSnow = inSnow;
+    }
+
+    private boolean wasInPowderSnow;
+    private static final float POWDER_SNOW_SPIN_KEEP = 0.9F;
+    private static final int POWDER_SNOW_TRACK_COST = 3;
+
+    private static final float SNOWBALL_SPIN_KEEP = 0.6F;
+    /// Ticks of its curve a snowball takes off a rainbow or cosmic disc (of TRACK_MAX_TICKS).
+    private static final int SNOWBALL_TRACK_COST = 25;
 
     /// An egg breaking on a cosmic disc turns it a little its way.
     public void eggNudge(Vec3 eggMotion) {
@@ -788,6 +818,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.movedAt = this.level().getGameTime();
         if (!this.level().isClientSide()) {
             this.tickEcho();
+            this.tickPowderSnow();
             if (this.pendingHitTicks > 0) this.watchHit();
             this.tickTracking();
         }
@@ -1076,7 +1107,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// that was hit (at speed 1, whatever it had) and treat it as a mob hit for the other (which nearly stops it).
     @Override
     protected void onHit(HitResult hitResult) {
-        if (this.isCosmic() && hitResult instanceof EntityHitResult cosmicHit) {
+        // A cosmic disc, or any whose halo has broken, sets off end crystals and brushes other projectiles off
+        if (this.isUnstable() && !this.ghost && hitResult instanceof EntityHitResult cosmicHit) {
             Entity hit = cosmicHit.getEntity();
             if (isCrystal(hit)) {
                 if (!this.level().isClientSide()) this.crystalBoom(hit);
@@ -1658,6 +1690,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
+    /// A cosmic disc's margin for projectiles, every way.
+    public static final double COSMIC_PROJECTILE_HIT_MARGIN = 2.0;
     /// How much bigger (blocks, each side) a disc and another projectile count as when one hits the other: across, and
     /// (more) up and down.
     public static final double PROJECTILE_HIT_MARGIN = 0.6;

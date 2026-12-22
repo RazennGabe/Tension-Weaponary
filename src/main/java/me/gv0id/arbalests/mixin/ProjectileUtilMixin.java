@@ -26,6 +26,18 @@ public class ProjectileUtilMixin {
         AABB box = original.call(candidate);
         boolean discAndProjectile = candidate instanceof MusicDiscEntity && mover instanceof Projectile
                 || mover instanceof MusicDiscEntity && candidate instanceof Projectile;
-        return discAndProjectile ? box.inflate(MusicDiscEntity.PROJECTILE_HIT_MARGIN, MusicDiscEntity.PROJECTILE_HIT_MARGIN_TALL, MusicDiscEntity.PROJECTILE_HIT_MARGIN) : box;
+        if (!discAndProjectile) return box;
+        // A cosmic disc is far bigger to other projectiles
+        boolean cosmic = candidate instanceof MusicDiscEntity disc && disc.isCosmic() || mover instanceof MusicDiscEntity disc2 && disc2.isCosmic();
+        return cosmic ? box.inflate(MusicDiscEntity.COSMIC_PROJECTILE_HIT_MARGIN)
+                : box.inflate(MusicDiscEntity.PROJECTILE_HIT_MARGIN, MusicDiscEntity.PROJECTILE_HIT_MARGIN_TALL, MusicDiscEntity.PROJECTILE_HIT_MARGIN);
+    }
+
+    /// A projectile looks a cosmic disc's margin further out for what it hits, so a cosmic disc's big box is found.
+    @org.spongepowered.asm.mixin.injection.ModifyVariable(
+            method = "getEntityHitResult(Lnet/minecraft/world/level/Level;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/phys/AABB;Ljava/util/function/Predicate;F)Lnet/minecraft/world/phys/EntityHitResult;",
+            at = @At("HEAD"), argsOnly = true)
+    private static AABB arbalests$searchForCosmicDiscs(AABB area, net.minecraft.world.level.Level level, Entity mover) {
+        return mover instanceof Projectile ? area.inflate(MusicDiscEntity.COSMIC_PROJECTILE_HIT_MARGIN) : area;
     }
 }

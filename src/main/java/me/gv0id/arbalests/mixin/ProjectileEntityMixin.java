@@ -27,9 +27,18 @@ public class ProjectileEntityMixin {
     *///?} else {
     boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){
     //?}
+        // A snowball slows any disc's spin (and shortens a rainbow or cosmic one's run); it doesn't knock those off
+        // their course
+        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity snowed
+                && ((Object) this instanceof net.minecraft.world.entity.projectile.Snowball
+                    || (Object) this instanceof me.gv0id.arbalests.entity.projectile.SnowProjectileEntity)) {
+            if (!snowed.level().isClientSide()) snowed.snowballed();
+            if (snowed.isRainbow() || snowed.isCosmic() || snowed.isUnstable()) return false;
+        }
         // A cosmic disc pays other projectiles no mind (they go on to meet it as anything else); an egg turns it a
         // little, and an end crystal goes off in a cosmic boom
-        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity cosmic && cosmic.isCosmic()) {
+        // (the same for any disc whose halo has broken)
+        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity cosmic && cosmic.isUnstable() && !cosmic.isGhost()) {
             if (!cosmic.level().isClientSide()) {
                 if ((Object) this instanceof me.gv0id.arbalests.entity.projectile.EndCrystalProjectileEntity crystal) cosmic.crystalBoom(crystal);
                 else if ((Object) this instanceof net.minecraft.world.entity.projectile.ThrownEgg egg) cosmic.eggNudge(egg.getDeltaMovement());
@@ -49,6 +58,28 @@ public class ProjectileEntityMixin {
         return deflected;
     }
 
+
+    /// An arrow meeting a disc whose halo has broken (a cosmic one too) glances off it: it bounces off the disc's
+    /// surface, losing some speed, and the disc goes on untouched.
+    @org.spongepowered.asm.mixin.injection.Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
+    private void arbalests$glanceOffBrokenDiscs(net.minecraft.world.phys.HitResult hitResult, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (!((Object) this instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow)
+                || (Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity) return;
+        if (!(hitResult instanceof net.minecraft.world.phys.EntityHitResult entityHit)
+                || !(entityHit.getEntity() instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc)
+                || !disc.isUnstable() || disc.isGhost()) return;
+        net.minecraft.world.phys.Vec3 v = arrow.getDeltaMovement();
+        net.minecraft.world.phys.Vec3 n = arrow.position().subtract(disc.getBoundingBox().getCenter());
+        n = n.lengthSqr() < 1.0E-6 ? v.reverse().normalize() : n.normalize();
+        double into = v.dot(n);
+        net.minecraft.world.phys.Vec3 bounced = into < 0.0 ? v.subtract(n.scale(2.0 * into)) : v.reverse();
+        arrow.setDeltaMovement(bounced.scale(GLANCE_KEEP));
+        if (!arrow.level().isClientSide()) disc.deflectSound();
+        ci.cancel();
+    }
+
+    /// Share of its speed an arrow keeps glancing off a disc.
+    private static final double GLANCE_KEEP = 0.5;
 
     /// Bubbles of a disc in water come from the rendered disc, RENDER_HEIGHT above its position.
     @WrapOperation(method = "addBubbleParticles", require = 0, at = @At(value = "INVOKE",

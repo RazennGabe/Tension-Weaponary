@@ -132,6 +132,13 @@ public class SnowProjectileEntity extends ThrowableItemProjectile {
                         ModParticles.SNOW_GUST_EMITTER,
                         SoundEvents.WIND_CHARGE_BURST
                 );
+        // The burst of snow slows the spin of discs caught in it (as a snowball does)
+        if (!this.level().isClientSide()) {
+            double reach = ICE_EXPLOSION_POWER * 2.0;
+            for (MusicDiscEntity disc : this.level().getEntitiesOfClass(MusicDiscEntity.class, new net.minecraft.world.phys.AABB(pos, pos).inflate(reach))) {
+                if (disc.position().distanceTo(pos) <= reach) disc.snowballed();
+            }
+        }
         entity.discard();
     }
 
