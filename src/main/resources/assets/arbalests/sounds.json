@@ -12,8 +12,11 @@
   "entity.copper_disc.bounce": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.bounce",
     "sounds": [
-      "arbalests:copper_disc/surface_thud2",
-      "arbalests:copper_disc/surface_clink1"
+      "arbalests:copper_disc/surface_glass_heavy_0",
+      "arbalests:copper_disc/surface_glass_heavy_1",
+      "arbalests:copper_disc/surface_glass_heavy_2",
+      "arbalests:copper_disc/surface_glass_heavy_3",
+      "arbalests:copper_disc/surface_glass_heavy_4"
     ]
   },
   "entity.copper_disc.water_bounce": {
