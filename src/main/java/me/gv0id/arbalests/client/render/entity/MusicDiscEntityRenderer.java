@@ -114,7 +114,12 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             int tint = MusicDiscEntity.instabilityColour(f);
             float tr = ((tint >> 16) & 0xFF) / 255F, tg = ((tint >> 8) & 0xFF) / 255F, tb = (tint & 0xFF) / 255F;
             int col;
-            if (musicDiscEntityState.owner instanceof LocalPlayer){
+            if (musicDiscEntityState.special) {
+                // A special disc: a rainbow halo, running round the colours
+                int rgb = java.awt.Color.HSBtoRGB(musicDiscEntityState.ageInTicks * 0.05F, 0.7F, 1.0F);
+                col = ARGB.colorFromFloat(0.6F, ((rgb >> 16) & 0xFF) / 255F, ((rgb >> 8) & 0xFF) / 255F, (rgb & 0xFF) / 255F);
+            }
+            else if (musicDiscEntityState.owner instanceof LocalPlayer){
                 col = ARGB.colorFromFloat(0.2f + 0.3f * f, tr, tg, tb);
             }
             else {
@@ -199,6 +204,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.onGround = musicDiscEntity.ground;
         musicDiscEntityState.instability = musicDiscEntity.instabilityFraction();
         musicDiscEntityState.broken = musicDiscEntity.isUnstable();
+        musicDiscEntityState.special = musicDiscEntity.isSpecial();
         java.util.Collection<Vec3> trail = musicDiscEntity.getCosmicTrail();
         if (trail.isEmpty()) {
             musicDiscEntityState.cosmicTrail = java.util.List.of();

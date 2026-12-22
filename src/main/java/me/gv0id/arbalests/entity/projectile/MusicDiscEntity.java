@@ -92,6 +92,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// end's starfield instead of its colour, hits twice as hard, breaks through shields, sets off end crystals in a
     /// cosmic boom, and brushes other projectiles off.
     private static final EntityDataAccessor<Boolean> COSMIC = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// Special: flicked once, and tracking (its halo runs through the rainbow).
+    private static final EntityDataAccessor<Boolean> SPECIAL = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.Consumer<MusicDiscEntity> FLICK_SHAKE = disc -> {};
     private int heardFlicks = -1;
@@ -321,7 +323,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void stopTracking() {
         this.trackTarget = null;
         this.trackHeading = null;
-        if (!this.level().isClientSide()) this.getEntityData().set(COSMIC, false);
+        if (!this.level().isClientSide()) {
+            this.getEntityData().set(COSMIC, false);
+            this.getEntityData().set(SPECIAL, false);
+        }
+    }
+
+    public boolean isSpecial() {
+        return this.getEntityData().get(SPECIAL);
     }
 
     public boolean isCosmic() {
@@ -410,6 +419,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // It curves onto its target, or with none onto the way the player ended up looking
             this.trackTarget = target;
             this.trackHeading = target == null ? endLook.normalize() : null;
+            if (!this.hitWasTracking) this.getEntityData().set(SPECIAL, true);
             this.trackClosest = Double.MAX_VALUE;
             this.trackTicks = 0;
             return;
@@ -446,15 +456,30 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void rainbowStrike() {
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
-        this.strike(java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF);
-        for (int i = 1; i <= FLICK_RINGS; i++) {
-            int colour = java.awt.Color.HSBtoRGB(hue + i / (float) (FLICK_RINGS + 1), 0.7F, 1.0F) & 0xFFFFFF;
-            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 1.0F + 0.25F * i, colour);
-        }
+        int colour = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
+        Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.shockwave(ModParticles.DISC_BOOM, d, this.hitPos.add(ahead), 0.0F, colour);
+        this.shockwave(ModParticles.DISC_RAINBOW_RING, d, this.hitPos, RAINBOW_RING_SIZE, colour);
+        // A second, smaller one a tick later, half way round the rainbow
+        this.echoTicks = 1;
+        this.echoAt = this.hitPos;
+        this.echoFacing = d;
+        this.echoHue = hue + 0.5F;
     }
 
-    /// Rings after a flick's strike, running through the rainbow.
-    private static final int FLICK_RINGS = 4;
+    /// A flick's sonic boom (its size against a strike's), and the smaller one after it.
+    private static final float RAINBOW_RING_SIZE = 1.6F;
+    private static final float RAINBOW_ECHO_SIZE = 0.9F;
+    private int echoTicks;
+    private Vec3 echoAt = Vec3.ZERO;
+    private Vec3 echoFacing = Vec3.ZERO;
+    private float echoHue;
+
+    private void tickEcho() {
+        if (this.echoTicks <= 0 || --this.echoTicks > 0) return;
+        this.shockwave(ModParticles.DISC_RAINBOW_RING, this.echoFacing, this.echoAt, RAINBOW_ECHO_SIZE,
+                java.awt.Color.HSBtoRGB(this.echoHue, 0.7F, 1.0F) & 0xFFFFFF);
+    }
 
     /// Deflecting a special disc (it turns cosmic): the cosmic strike animation, the shaded cosmic shockwave in a
     /// random pale hue, and a small cosmic boom.
@@ -631,6 +656,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void tick() {
         this.movedAt = this.level().getGameTime();
         if (!this.level().isClientSide()) {
+            this.tickEcho();
             if (this.pendingHitTicks > 0 && --this.pendingHitTicks == 0) this.settleHit();
             this.tickTracking();
         }
@@ -1835,6 +1861,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(FLICKER, -1);
         builder.define(FLICK_CUES, 0);
         builder.define(COSMIC, false);
+        builder.define(SPECIAL, false);
     }
 
     private void setAsStackHolder(ItemStack stack) {

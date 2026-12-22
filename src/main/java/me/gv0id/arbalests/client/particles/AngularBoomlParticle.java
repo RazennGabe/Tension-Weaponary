@@ -35,6 +35,8 @@ public class AngularBoomlParticle extends ArbParticle {
     float growth = 1.04F;
     /// Drawn like the cosmic particles: its black shows the end's starfield.
     boolean cosmic;
+    /// Runs through the rainbow over its life, from this hue (or not, if negative).
+    float rainbowFrom = -1.0F;
 
     @Override
     public boolean isCosmic() {
@@ -68,6 +70,10 @@ public class AngularBoomlParticle extends ArbParticle {
 
     @Override
     public void tick() {
+        if (this.rainbowFrom >= 0.0F) {
+            int rgb = java.awt.Color.HSBtoRGB(this.rainbowFrom + this.age / (float) this.lifetime, 0.7F, 1.0F);
+            this.setColor(((rgb >> 16) & 0xFF) / 255.0F, ((rgb >> 8) & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F);
+        }
         if (this.fixedSize) {
             // The texture grows by itself: only a little more on top
             this.quadSize *= this.growth;
@@ -214,6 +220,13 @@ public class AngularBoomlParticle extends ArbParticle {
         }
 
         private boolean cosmic;
+        private boolean rainbow;
+
+        /// Runs through the rainbow over its life, starting from the colour it is given.
+        public Factory rainbow() {
+            this.rainbow = true;
+            return this;
+        }
 
         /// A cosmic texture: its black shows the end's starfield (see CosmicParticles).
         public Factory cosmic() {
@@ -273,6 +286,10 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.pitch = parameters.getLerpedPitch(1);
             streakParticle.scale = this.scale;
             streakParticle.cosmic = this.cosmic;
+            if (this.rainbow) {
+                float[] hsb = java.awt.Color.RGBtoHSB((int) (parameters.getRed() * 255), (int) (parameters.getGreen() * 255), (int) (parameters.getBlue() * 255), null);
+                streakParticle.rainbowFrom = hsb[0];
+            }
             streakParticle.quadSize *= this.scale;
             streakParticle.lifetime = this.lifetime;
             if (this.sized && parameters.getPrevRoll() > 0.0F) {
