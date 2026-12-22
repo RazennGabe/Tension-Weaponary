@@ -38,6 +38,9 @@ fabricApi {
 loom {
     runConfigs.all {
         runDirectory = rootProject.file("run")
+        // Loom only adds IDE run configurations for the root project by default; every Fabric build here is a subproject
+        ideConfigGenerated(true)
+        configName = "${sc.current.version}-fabric - ${name.replaceFirstChar { it.uppercase() }}"
     }
     runConfigs.named("server") {
         programArgs("--nogui")
