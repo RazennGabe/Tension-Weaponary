@@ -33,6 +33,13 @@ public class AngularBoomlParticle extends ArbParticle {
     boolean lateFade;
     /// How much a fixed-size one still grows each tick.
     float growth = 1.04F;
+    /// Drawn like the cosmic particles: its black shows the end's starfield.
+    boolean cosmic;
+
+    @Override
+    public boolean isCosmic() {
+        return this.cosmic;
+    }
 
     protected AngularBoomlParticle(ClientLevel clientWorld, double d, double e, double f, SpriteSet spriteProvider) {
         super(clientWorld, d, e, f, spriteProvider);
@@ -206,6 +213,14 @@ public class AngularBoomlParticle extends ArbParticle {
             return this;
         }
 
+        private boolean cosmic;
+
+        /// A cosmic texture: its black shows the end's starfield (see CosmicParticles).
+        public Factory cosmic() {
+            this.cosmic = true;
+            return this;
+        }
+
         /// Fades only over its last third, like the strike animation.
         public Factory lateFade() {
             this.lateFade = true;
@@ -257,6 +272,7 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.yaw = parameters.getLerpedYaw(1);
             streakParticle.pitch = parameters.getLerpedPitch(1);
             streakParticle.scale = this.scale;
+            streakParticle.cosmic = this.cosmic;
             streakParticle.quadSize *= this.scale;
             streakParticle.lifetime = this.lifetime;
             if (this.sized && parameters.getPrevRoll() > 0.0F) {

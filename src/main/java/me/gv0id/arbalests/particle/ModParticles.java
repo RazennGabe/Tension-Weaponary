@@ -28,6 +28,8 @@ public class ModParticles{
     public static final ParticleType<AngularColoredParticleEffect> ANGULAR_BOOM = register("angular_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Shockwave ring of a Copper Disc struck by a player, facing its new direction.
     public static final ParticleType<AngularColoredParticleEffect> DISC_BOOM = register("disc_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    // The strike animation in cosmic colours (its black shows the end's starfield): a flick
+    public static final ParticleType<AngularColoredParticleEffect> COSMIC_STRIKE = register("cosmic_strike", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Hitting another projectile, or being hit by one: the strike animation in the disc's colour.
     public static final ParticleType<AngularColoredParticleEffect> DISC_CLASH_BOOM = register("disc_clash_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// The sonic boom ring with a player's strike: white, like the strike.

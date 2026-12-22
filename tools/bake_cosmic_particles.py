@@ -29,6 +29,7 @@ COSMIC_PARTICLES = [
     "cosmic_boom",
     "cosmic_expanding_boom",
     "cosmic_spark",
+    "cosmic_strike",
     "ender_gust",
     "ender_trail",
     "small_cosmic_boom",

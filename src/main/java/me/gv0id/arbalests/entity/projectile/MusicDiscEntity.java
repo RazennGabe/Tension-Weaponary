@@ -312,11 +312,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     public boolean isTracking() {
-        return this.trackTarget != null;
+        return this.trackTarget != null || this.trackHeading != null;
     }
+
+    /// With no flick target: the way the player ended up looking, which it curves onto instead.
+    private @Nullable Vec3 trackHeading;
 
     private void stopTracking() {
         this.trackTarget = null;
+        this.trackHeading = null;
         if (!this.level().isClientSide()) this.getEntityData().set(COSMIC, false);
     }
 
@@ -393,7 +397,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.redirectedByPlayer();
                 target = this.flickTarget(player, endLook);
             }
-            this.rainbowStrike();
+            if (this.hitWasTracking) this.cosmicStrike();
+            else this.rainbowStrike();
             if (this.hitWasTracking) {
                 // Deflecting a special disc: it turns cosmic, and everyone who sees it gets a little screen shake
                 this.getEntityData().set(COSMIC, true);
@@ -402,11 +407,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK, 1.0F, 0.95F + this.random.nextFloat() * 0.1F);
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK_CHIME, 0.8F, 1.2F + this.random.nextFloat() * 0.2F);
-            if (target != null) {
-                this.trackTarget = target;
-                this.trackClosest = Double.MAX_VALUE;
-                this.trackTicks = 0;
-            }
+            // It curves onto its target, or with none onto the way the player ended up looking
+            this.trackTarget = target;
+            this.trackHeading = target == null ? endLook.normalize() : null;
+            this.trackClosest = Double.MAX_VALUE;
+            this.trackTicks = 0;
             return;
         }
         if (this.hitWasTracking) {
@@ -437,12 +442,28 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 0.0F, colour);
     }
 
-    /// A flick's strike: a small cosmic boom and the shaded cosmic shockwave in a random pale hue.
+    /// A flick's strike: the strike in a random hue, with rings running on through the rainbow from it.
     private void rainbowStrike() {
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
+        this.strike(java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF);
+        for (int i = 1; i <= FLICK_RINGS; i++) {
+            int colour = java.awt.Color.HSBtoRGB(hue + i / (float) (FLICK_RINGS + 1), 0.7F, 1.0F) & 0xFFFFFF;
+            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 1.0F + 0.25F * i, colour);
+        }
+    }
+
+    /// Rings after a flick's strike, running through the rainbow.
+    private static final int FLICK_RINGS = 4;
+
+    /// Deflecting a special disc (it turns cosmic): the cosmic strike animation, the shaded cosmic shockwave in a
+    /// random pale hue, and a small cosmic boom.
+    private void cosmicStrike() {
+        float hue = this.random.nextFloat();
+        Vec3 d = this.getDeltaMovement();
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-        this.shockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, this.hitPos.add(ahead), 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
+        this.shockwave(ModParticles.COSMIC_STRIKE, d, this.hitPos.add(ahead), 0.0F, 0xFFFFFF);
+        this.shockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, this.hitPos, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
         if (this.level() instanceof ServerLevel server) {
             server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, this.hitPos.x, this.hitPos.y, this.hitPos.z, 0, 0.0, 0.0, 0.0, 1.0);
         }
@@ -471,7 +492,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Curving onto the flick target, faster every tick, until it hits or misses (starts getting further away).
     private void tickTracking() {
         Entity target = this.trackTarget;
-        if (target == null) return;
+        if (target == null) {
+            if (this.trackHeading != null) this.tickHeading(this.trackHeading);
+            return;
+        }
         if (!target.isAlive() || target.level() != this.level() || ++this.trackTicks > TRACK_MAX_TICKS) {
             this.stopTracking();
             return;
@@ -488,6 +512,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? to.normalize() : velocity.normalize();
         Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(to.normalize().scale(TRACK_TURN));
         if (turned.lengthSqr() < 1.0E-6) turned = to;
+        this.setDeltaMovement(turned.normalize().scale(speed));
+        this.markMoved();
+    }
+
+    /// Curving onto a way to go (a flick with no target), faster every tick, until it hits something or times out.
+    private void tickHeading(Vec3 way) {
+        if (++this.trackTicks > TRACK_MAX_TICKS) {
+            this.stopTracking();
+            return;
+        }
+        Vec3 velocity = this.getDeltaMovement();
+        double speed = Math.min(TRACK_MAX_SPEED, Math.max(velocity.length(), TRACK_MIN_SPEED) * TRACK_ACCELERATION);
+        Vec3 heading = velocity.lengthSqr() < 1.0E-6 ? way : velocity.normalize();
+        Vec3 turned = heading.scale(1.0 - TRACK_TURN).add(way.scale(TRACK_TURN));
+        if (turned.lengthSqr() < 1.0E-6) turned = way;
         this.setDeltaMovement(turned.normalize().scale(speed));
         this.markMoved();
     }
