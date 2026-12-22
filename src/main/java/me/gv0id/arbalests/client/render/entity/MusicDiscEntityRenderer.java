@@ -83,6 +83,12 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             *///?} else {
             cosmicTrail(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(type), uv);
             cosmicOutline(trail, cameraAt, matrixStack.last(), vertexConsumerProvider.getBuffer(ClientCompat.lightning()));
+            // Drawn now, with the entities: left in the shared buffer it may only be drawn at the end of the frame,
+            // after the water, which then hides it wherever it's underwater
+            if (vertexConsumerProvider instanceof MultiBufferSource.BufferSource batched) {
+                batched.endBatch(type);
+                batched.endBatch(ClientCompat.lightning());
+            }
             //?}
         }
 
