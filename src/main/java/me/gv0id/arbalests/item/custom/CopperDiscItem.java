@@ -122,7 +122,7 @@ public class CopperDiscItem extends Item {
             itemStack.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
         }
         world.playSound(
-                null, user.getX(), user.getY(), user.getZ(), SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.5F, 0.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F)
+                null, user.getX(), user.getY(), user.getZ(), SoundEvents.COPPER_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.6F, 1.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F)
         );
         if (world instanceof ServerLevel serverWorld) {
             ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();

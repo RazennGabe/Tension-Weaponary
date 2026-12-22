@@ -229,8 +229,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
-                    this.discSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
-                    this.discSound(SoundEvents.COPPER_BULB_TURN_ON, 2.0F, 1.1F + this.random.nextFloat() * 0.2F);
+                    this.discSound(SoundEvents.COPPER_BULB_TURN_ON, 4.0F, 1.1F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
@@ -338,8 +337,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setBoundingBox(defaultBoundingBox);
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
-            this.discSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
-            this.discSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
+            this.discSound(SoundEvents.COPPER_DOOR_CLOSE, 2.0F, 1.0F + this.random.nextFloat() * 0.2F);
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
@@ -406,7 +404,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setDeltaMovement(bounced);
         this.setInGround(false);
         this.markMoved();
-        this.impactSound(SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F + this.random.nextFloat() * 0.2F);
+        this.impactSound(SoundEvents.COPPER_TRAPDOOR_OPEN, 0.6F, 1.4F + this.random.nextFloat() * 0.2F);
     }
 
     /// Skips off the water's surface like a flat stone when it comes in shallow and fast: put back on the surface,
@@ -535,7 +533,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.doKnockback(livingEntity, damageSource);
             this.doPostHurtEffects(livingEntity);
         }
-        this.impactSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.2F);
+        this.impactSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.2F);
     }
 
     /// How far off a surface a bounce puts the disc.
@@ -621,7 +619,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
 
             this.setDeltaMovement(vec3d);
-            this.impactSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.0F);
+            this.impactSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.0F);
         }
         else {
             countDown = 0;
