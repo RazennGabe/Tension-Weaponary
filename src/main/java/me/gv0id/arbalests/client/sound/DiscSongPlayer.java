@@ -71,18 +71,21 @@ public final class DiscSongPlayer {
     /// hit on the same tick play the same note.
     /// When no note starts on this tick, a plain hit sound plays instead: the song isn't forced.
     public static void hit(MusicDiscEntity disc) {
-        if (!player(disc).strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME)) {
-            playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F);
+        if (!player(disc).strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME, disc.position())) {
+            playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F);
         }
     }
 
     /// Called on the client when the disc turns back: the song's current note, on chime and bell.
     public static void turnBack(MusicDiscEntity disc) {
         Player player = player(disc);
-        if (player.strike(disc, NoteBlockInstrument.CHIME, RETURN_VOLUME)) {
-            player.strike(disc, NoteBlockInstrument.BELL, RETURN_VOLUME * 0.6F);
+        // Its owner always hears it, however far the disc is: for them it plays where they are
+        net.minecraft.world.entity.player.Player local = Minecraft.getInstance().player;
+        Vec3 at = local != null && disc.getOwner() == local ? local.getEyePosition() : disc.position();
+        if (player.strike(disc, NoteBlockInstrument.CHIME, RETURN_VOLUME, at)) {
+            player.strike(disc, NoteBlockInstrument.BELL, RETURN_VOLUME * 0.6F, at);
         } else {
-            playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 1.0F);
+            playPlain(at, disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 1.0F);
         }
     }
 
@@ -90,16 +93,15 @@ public final class DiscSongPlayer {
     /// iron xylophone, with the metal clang under it.
     public static void deflect(MusicDiscEntity disc) {
         Player player = player(disc);
-        if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME)) {
-            player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F);
+        if (player.strike(disc, NoteBlockInstrument.BELL, DEFLECT_VOLUME, disc.position())) {
+            player.strike(disc, NoteBlockInstrument.IRON_XYLOPHONE, DEFLECT_VOLUME * 0.7F, disc.position());
         } else {
-            playPlain(disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 0.2F);
+            playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.TRIDENT_RETURN, 1.0F, 0.2F);
         }
-        playPlain(disc, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.3F, 1.5F);
+        playPlain(disc.position(), disc, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.3F, 1.5F);
     }
 
-    private static void playPlain(MusicDiscEntity disc, SoundEvent sound, float volume, float pitch) {
-        Vec3 pos = disc.position();
+    private static void playPlain(Vec3 pos, MusicDiscEntity disc, SoundEvent sound, float volume, float pitch) {
         disc.level().playLocalSound(pos.x, pos.y, pos.z, sound, SoundSource.NEUTRAL, volume,
                 pitch + (float) (Math.random() * 0.2), false);
     }
@@ -192,13 +194,13 @@ public final class DiscSongPlayer {
 
         /// The note that starts on this tick of the song, on the given instrument, with note particles. False, and
         /// nothing played, when none starts on it.
-        boolean strike(MusicDiscEntity disc, NoteBlockInstrument instrument, float volume) {
+        boolean strike(MusicDiscEntity disc, NoteBlockInstrument instrument, float volume, Vec3 soundAt) {
             List<Chord> chords = this.song.chords();
             double now = this.song.position(disc.level().getGameTime());
             int at = firstAtOrAfter(chords, now + 1e-9) - 1;
             if (at < 0 || now - chords.get(at).time() >= 0.05) return false;
             Chord chord = chords.get(at);
-            play(disc, chord, instrument, volume);
+            play(disc, chord, instrument, volume, soundAt);
             Vec3 pos = disc.position();
             for (Note note : chord.notes()) {
                 if (note.drum()) continue;
@@ -216,14 +218,13 @@ public final class DiscSongPlayer {
             for (int played = 0; this.next < chords.size() && chords.get(this.next).time() <= time; this.next++) {
                 if (played++ >= 4) continue;
                 Chord chord = chords.get(this.next);
-                play(disc, chord, null, VOLUME);
+                play(disc, chord, null, VOLUME, disc.position());
                 Note top = chord.notes().get(0);
                 if (!top.drum()) this.colour = (Math.floorMod(top.key() - 54, 24)) / 24.0;
             }
         }
 
-        private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume) {
-            Vec3 pos = disc.position();
+        private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume, Vec3 pos) {
             for (Note note : chord.notes()) {
                 Voice voice = Voice.of(note, instrument);
                 disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
