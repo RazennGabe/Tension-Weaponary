@@ -9,7 +9,6 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.JukeboxSong;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -24,8 +23,9 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.WeakHashMap;
 
-/// Plays a simple version of the song of the music disc a thrown disc carries: each bounce or hit plays the next
-/// note (or chord) of the song on note block instruments, in order, starting from a random point for each throw.
+/// Plays a short, simple loop of the song of the music disc a thrown disc carries (its most recognisable phrase):
+/// each bounce or hit plays the next note (or chord) on note block instruments, in order, from the loop's start for
+/// each throw, wrapping around at its end.
 ///
 /// The song is read from a MIDI file named after the disc's jukebox song, from any resource pack:
 /// `assets/<song namespace>/arbalests_songs/<song path>.mid` (for `minecraft:cat`, `assets/minecraft/arbalests_songs/cat.mid`).
@@ -70,7 +70,7 @@ public final class DiscSongPlayer {
         private Player(ItemStack record, List<Chord> song) {
             this.record = record;
             this.song = song;
-            this.next = song.size() > 1 ? RandomSource.create().nextInt(song.size()) : 0;
+            this.next = 0;
         }
 
         static Player open(MusicDiscEntity disc) {
