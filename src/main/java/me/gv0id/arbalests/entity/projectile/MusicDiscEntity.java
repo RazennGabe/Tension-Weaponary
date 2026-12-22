@@ -383,8 +383,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             else if (deflector instanceof Projectile) this.clashRing();
             if (deflector instanceof Player) {
                 this.strikeEffect(ModParticles.DISC_BOOM);
-                // With a small sonic boom ring in the disc's colour
-                this.shockwave(ModParticles.DISC_TARGET_BOOM);
+                // With a small white sonic boom ring
+                this.shockwave(ModParticles.DISC_STRIKE_RING);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
             }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
@@ -544,7 +544,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         float pitch = (float) Math.toDegrees(Math.acos(Math.max(-1.0, Math.min(1.0, d.y))));
         float yaw = (float) Math.toDegrees(Math.atan2(-d.x, -d.z));
         // White for impacts (struck by a player, hitting a block), otherwise the colour of the disc it carries
-        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
+        int colour = type == ModParticles.DISC_BOOM || type == ModParticles.DISC_STRIKE_RING || type == ModParticles.DISC_WALL_BOOM ? 0xFFFFFF : this.music().getAccentColor();
         server.sendParticles(me.gv0id.arbalests.particle.AngularColoredParticleEffect.create(type,
                         ((colour >> 16) & 0xFF) / 255F, ((colour >> 8) & 0xFF) / 255F, (colour & 0xFF) / 255F, 0F, yaw, pitch, size, yaw, pitch),
                 at.x, at.y, at.z, 1, 0, 0, 0, 0);
