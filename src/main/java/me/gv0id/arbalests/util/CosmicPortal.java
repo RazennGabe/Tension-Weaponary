@@ -54,20 +54,30 @@ public final class CosmicPortal {
                 me.gv0id.arbalests.entity.projectile.CosmicDiscs.arrive(holder, stack.copy());
             }
         }
-        // Pearls go to the End's obsidian platform once the dragon has been killed; until then they are lost
+        // Pearls go to the End's obsidian platform once the dragon has been killed, if their thrower has been to the
+        // End; otherwise they are lost
         ServerLevel pearlEnd = level.dimension() == Level.END ? level : end;
         var fight = pearlEnd == null ? null : pearlEnd.getDragonFight();
         boolean platform = fight != null && fight.hasPreviouslyKilledDragon();
         Vec3 pearlsTo = Vec3.atBottomCenterOf(ServerLevel.END_SPAWN_POINT).add(0.0, 1.5, 0.0);
         for (Entity pearl : level.getEntities((Entity) null, new AABB(pos, pos).inflate(PEARL_RANGE),
                 e -> e.isAlive() && e.position().distanceTo(pos) <= PEARL_RANGE && isPearl(e))) {
-            if (platform) {
+            // (and only for someone who has been to the End before)
+            if (platform && pearl instanceof ThrownEnderpearl thrown && thrown.getOwner() instanceof ServerPlayer thrower && visitedEnd(thrower)) {
                 pearl.setDeltaMovement(Vec3.ZERO);
                 teleport(pearl, pearlEnd, pearlsTo);
             } else {
                 pearl.discard();
             }
         }
+    }
+
+    /// Whether the player has been to the End (vanilla's "The End?" advancement).
+    private static boolean visitedEnd(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        if (server == null) return false;
+        var advancement = server.getAdvancements().get(net.minecraft.resources.ResourceLocation.withDefaultNamespace("end/root"));
+        return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
     }
 
     private static boolean isPearl(Entity entity) {

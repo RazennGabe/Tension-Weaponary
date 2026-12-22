@@ -36,6 +36,12 @@ public final class CosmicDiscs {
     private static final Map<UUID, List<ItemStack>> WAITING = new HashMap<>();
     /// Each player's claimed Cosmic Disc (the one they last picked up): the only one of theirs that works.
     private static final Map<UUID, UUID> CLAIMED = new HashMap<>();
+    /// New Cosmic Discs bound for a spot in the End nobody has been to yet: placed (with their island) once someone
+    /// gets there and it has generated, so making one never generates the End on the spot.
+    private static final List<Pending> PENDING = new ArrayList<>();
+
+    private record Pending(net.minecraft.core.BlockPos pos, ItemStack stack) {
+    }
     private static @Nullable MinecraftServer loadedFor;
 
     private CosmicDiscs() {
@@ -233,12 +239,44 @@ public final class CosmicDiscs {
         save(server);
     }
 
-    /// Every second for each player: any disc waiting for them comes back once they are somewhere safe.
+    /// Sends a new Cosmic Disc to the End at pos, to be put down there once that spot is loaded.
+    public static void defer(MinecraftServer server, net.minecraft.core.BlockPos pos, ItemStack stack) {
+        load(server);
+        PENDING.add(new Pending(pos, stack.copy()));
+        save(server);
+    }
+
+    /// Puts down every deferred disc whose spot (and the chunks round it) is loaded now.
+    private static void placePending(ServerLevel end) {
+        if (PENDING.isEmpty()) return;
+        boolean placed = false;
+        for (java.util.Iterator<Pending> it = PENDING.iterator(); it.hasNext(); ) {
+            Pending pending = it.next();
+            int cx = pending.pos().getX() >> 4, cz = pending.pos().getZ() >> 4;
+            boolean loaded = true;
+            for (int dx = -1; dx <= 1 && loaded; dx++) for (int dz = -1; dz <= 1 && loaded; dz++) loaded = end.hasChunk(cx + dx, cz + dz);
+            if (!loaded) continue;
+            it.remove();
+            placed = true;
+            Vec3 at = Vec3.atBottomCenterOf(pending.pos());
+            Vec3 safe = landing(end, at);
+            if (safe != null) at = safe;
+            MusicDiscEntity disc = new MusicDiscEntity(end, at.x, at.y, at.z, pending.stack());
+            disc.setPos(at.x, at.y, at.z);
+            disc.becomeInert();
+            end.addFreshEntity(disc);
+        }
+        if (placed) save(end.getServer());
+    }
+
+    /// Every second for each player: any disc waiting for them comes back once they are somewhere safe, and in the
+    /// End, deferred new discs near them are put down.
     public static void tickPlayer(ServerPlayer player) {
         if (player.tickCount % 20 != 0) return;
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
         load(server);
+        if (player.level() instanceof ServerLevel level && level.dimension() == net.minecraft.world.level.Level.END) placePending(level);
         List<ItemStack> waiting = WAITING.get(player.getUUID());
         if (waiting == null || waiting.isEmpty() || !safe(player)) return;
         WAITING.remove(player.getUUID());
@@ -257,6 +295,7 @@ public final class CosmicDiscs {
         loadedFor = server;
         WAITING.clear();
         CLAIMED.clear();
+        PENDING.clear();
         Path file = file(server);
         if (!Files.isRegularFile(file)) return;
         try {
@@ -267,7 +306,7 @@ public final class CosmicDiscs {
             *///?} else {
             for (String key : tag.getAllKeys()) {
             //?}
-                if (key.equals("claimed")) continue;
+                if (key.equals("claimed") || key.equals("pending")) continue;
                 Tag list = tag.get(key);
                 if (list == null) continue;
                 STACKS.parse(ops, list).result().ifPresent(stacks -> WAITING.put(UUID.fromString(key), new ArrayList<>(stacks)));
@@ -280,6 +319,16 @@ public final class CosmicDiscs {
                 *///?} else {
                 for (String key : claimed.getAllKeys()) CLAIMED.put(UUID.fromString(key), UUID.fromString(claimed.getString(key)));
                 //?}
+            }
+            if (tag.get("pending") instanceof net.minecraft.nbt.ListTag pending) {
+                for (Tag entry : pending) {
+                    if (!(entry instanceof CompoundTag one) || !(one.get("pos") instanceof net.minecraft.nbt.IntArrayTag pos) || pos.size() != 3) continue;
+                    Tag stack = one.get("stack");
+                    if (stack == null) continue;
+                    int[] xyz = pos.getAsIntArray();
+                    ItemStack.CODEC.parse(ops, stack).result().ifPresent(item -> PENDING.add(new Pending(
+                            new net.minecraft.core.BlockPos(xyz[0], xyz[1], xyz[2]), item)));
+                }
             }
         } catch (Exception e) {
             me.gv0id.arbalests.Arbalests.LOGGER.warn("Couldn't read the waiting Cosmic Discs", e);
@@ -295,6 +344,14 @@ public final class CosmicDiscs {
         CompoundTag claimed = new CompoundTag();
         CLAIMED.forEach((owner, disc) -> claimed.putString(owner.toString(), disc.toString()));
         tag.put("claimed", claimed);
+        net.minecraft.nbt.ListTag pending = new net.minecraft.nbt.ListTag();
+        for (Pending one : PENDING) {
+            CompoundTag entry = new CompoundTag();
+            entry.put("pos", new net.minecraft.nbt.IntArrayTag(new int[]{one.pos().getX(), one.pos().getY(), one.pos().getZ()}));
+            ItemStack.CODEC.encodeStart(ops, one.stack()).result().ifPresent(stack -> entry.put("stack", stack));
+            pending.add(entry);
+        }
+        tag.put("pending", pending);
         try {
             NbtIo.writeCompressed(tag, file(server));
         } catch (Exception e) {
