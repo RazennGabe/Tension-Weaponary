@@ -837,6 +837,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_WATER_BOUNCE, 0.8F, 1.0F + this.random.nextFloat() * 0.2F);
         // A ring lying flat on the water where it skipped
         this.waterRing(surface, waterImpactSize(-velocity.y));
+        // Water thrown up from where it skipped, more the harder it hit
+        if (this.level() instanceof ServerLevel serverLevel) {
+            int drops = SKIP_SPLASH_DROPS + (int) (SKIP_SPLASH_DROPS * Math.min(3.0, -velocity.y / WATER_REFERENCE_SPEED + horizontal));
+            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, this.getX(), surface + 0.05, this.getZ(),
+                    drops, 0.25, 0.05, 0.25, 0.1);
+            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.FISHING, this.getX(), surface + 0.05, this.getZ(),
+                    drops / 3, 0.15, 0.0, 0.15, 0.05);
+        }
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
@@ -934,6 +942,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float MAX_COUNTDOWN = 30;
     /// Flight time a skip on water adds; it also pushes back the MAX_FLIGHT_TICKS limit by as much.
     private static final int SKIP_TIME = 15;
+    /// Water drops thrown up by a gentle skip (a hard one throws up to four times as many).
+    private static final int SKIP_SPLASH_DROPS = 6;
     /// Longest the disc flies out before it returns, however much it bounces.
     private static final int MAX_FLIGHT_TICKS = 100;
     /// On the way back it bounces off blocks for this long, then passes through them.
