@@ -9,6 +9,7 @@
     "PersistentProjectileEntityMixin",
     "PlayerEntityMixin",
     "ProjectileEntityMixin",
+    "ProjectileUtilMixin",
     "ServerPlayerEntityMixin",
     "StatusEffectInstanceMixin"
   ],
