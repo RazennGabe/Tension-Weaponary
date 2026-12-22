@@ -30,7 +30,8 @@ public class ProjectileEntityMixin {
         // A snowball slows any disc's spin (and shortens a rainbow or cosmic one's run); it doesn't knock those off
         // their course
         if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity snowed
-                && (Object) this instanceof net.minecraft.world.entity.projectile.Snowball) {
+                && ((Object) this instanceof net.minecraft.world.entity.projectile.Snowball
+                    || (Object) this instanceof me.gv0id.arbalests.entity.projectile.SnowProjectileEntity)) {
             if (!snowed.level().isClientSide()) snowed.snowballed();
             if (snowed.isRainbow() || snowed.isCosmic() || snowed.isUnstable()) return false;
         }

@@ -387,6 +387,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 || entity instanceof net.minecraft.world.entity.projectile.windcharge.AbstractWindCharge
                 || entity instanceof net.minecraft.world.entity.projectile.Fireball
                 || entity instanceof net.minecraft.world.entity.projectile.Snowball
+                || entity instanceof SnowProjectileEntity
                 || entity instanceof net.minecraft.world.entity.projectile.ThrownEgg;
     }
 
@@ -416,6 +417,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public boolean isRainbow() {
         return this.isTracking() || this.theme == THEME_RAINBOW;
     }
+
+    /// Powder snow: going into it is like a snowball hit, and it keeps slowing the disc while it's inside.
+    private void tickPowderSnow() {
+        boolean inSnow = this.level().getBlockState(this.blockPosition()).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW);
+        if (inSnow && !this.wasInPowderSnow) this.snowballed();
+        else if (inSnow) {
+            this.setSpinAmount(this.spinAmount * POWDER_SNOW_SPIN_KEEP);
+            if (this.isTracking()) this.trackTicks += POWDER_SNOW_TRACK_COST;
+        }
+        this.wasInPowderSnow = inSnow;
+    }
+
+    private boolean wasInPowderSnow;
+    private static final float POWDER_SNOW_SPIN_KEEP = 0.9F;
+    private static final int POWDER_SNOW_TRACK_COST = 3;
 
     private static final float SNOWBALL_SPIN_KEEP = 0.6F;
     /// Ticks of its curve a snowball takes off a rainbow or cosmic disc (of TRACK_MAX_TICKS).
@@ -802,6 +818,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.movedAt = this.level().getGameTime();
         if (!this.level().isClientSide()) {
             this.tickEcho();
+            this.tickPowderSnow();
             if (this.pendingHitTicks > 0) this.watchHit();
             this.tickTracking();
         }
