@@ -26,6 +26,9 @@ public class RibbonTrailParticle extends ArbParticle {
     /// Spans are split into pieces of about this length, in blocks, so curves stay smooth.
     private static final double STEP = 0.2;
     private static final int MAX_STEPS = 8;
+    /// Part of the trail's length, from the head, over which it fades in.
+    private static final float FADE_IN = 0.15F;
+
     /// How far each of a flat trail's two arcs curves out of its plane, relative to its half width (0 is flat).
     private static final double BOW = 0.3;
     /// Rows across a flat trail's arc (one more than the strips it is made of).
@@ -199,6 +202,8 @@ public class RibbonTrailParticle extends ArbParticle {
                 }
             }
             alpha[i] = Mth.lerp(life, this.startAlpha, this.endAlpha);
+            // Fades in over the first stretch behind the head, so it doesn't start at full opacity on the projectile
+            alpha[i] *= Mth.clamp(life / FADE_IN, 0.0F, 1.0F);
             v[i] = Mth.lerp(life, this.getV0(), this.getV1());
         }
 
