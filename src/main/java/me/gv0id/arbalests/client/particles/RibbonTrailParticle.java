@@ -26,6 +26,9 @@ public class RibbonTrailParticle extends ArbParticle {
     /// Spans are split into pieces of about this length, in blocks, so curves stay smooth.
     private static final double STEP = 0.2;
     private static final int MAX_STEPS = 8;
+    /// Width of the transparent border on each side of the disc trail textures (2 of 16 pixels).
+    private static final float LENS_TEXTURE_INSET = 2.0F / 16.0F;
+
     /// Part of the trail's length, from the head, over which it fades in.
     private static final float FADE_IN = 0.15F;
 
@@ -212,8 +215,13 @@ public class RibbonTrailParticle extends ArbParticle {
         }
 
         float[] u = new float[across];
+        // The disc trail textures leave a transparent border on each side. The lens's two arcs meet at its edges,
+        // so map only the painted middle across them, or the edges would be clear and the arcs would look apart.
+        float inset = this.flat ? LENS_TEXTURE_INSET : 0.0F;
+        float u0 = Mth.lerp(inset, this.getU0(), this.getU1());
+        float u1 = Mth.lerp(1.0F - inset, this.getU0(), this.getU1());
         for (int r = 0; r < across; r++) {
-            u[r] = Mth.lerp((float) r / (across - 1), this.getU0(), this.getU1());
+            u[r] = Mth.lerp((float) r / (across - 1), u0, u1);
         }
         for (int i = 0; i < count - 1; i++) {
             if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
