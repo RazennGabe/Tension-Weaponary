@@ -198,6 +198,14 @@ public class AngularBoomlParticle extends ArbParticle {
 
         private boolean lateFade;
 
+        private boolean beforeWater;
+
+        /// Drawn with the entities, before the water, so it shows through the water's surface (see WakeRingEntity).
+        public Factory beforeWater() {
+            this.beforeWater = true;
+            return this;
+        }
+
         /// Fades only over its last third, like the strike animation.
         public Factory lateFade() {
             this.lateFade = true;
@@ -276,6 +284,10 @@ public class AngularBoomlParticle extends ArbParticle {
             streakParticle.startAlpha = streakParticle.alpha * this.opacity;
             streakParticle.setAlpha(streakParticle.startAlpha);
             streakParticle.setSpriteFromAge(this.spriteProvider);
+            if (this.beforeWater) {
+                me.gv0id.arbalests.entity.effect.WakeRingEntity.spawn(clientWorld, d, e, f, streakParticle);
+                return null;
+            }
             return streakParticle;
         }
     }

@@ -30,5 +30,11 @@ public final class ModEntityRenderers {
         registrar.register(ModEntityType.CUSTOM_FIREBALL, context -> new ThrownItemRenderer<>(context, 3.0F, true));
         registrar.register(ModEntityType.CUSTOM_EGG, ThrownItemRenderer::new);
         registrar.register(ModEntityType.SONIC_BOOM_PROJECTILE, SonicBoomProjectileRenderer::new);
+        registrar.register(ModEntityType.WAKE_RING, WakeRingRenderer::new);
+        me.gv0id.arbalests.entity.effect.WakeRingEntity.TICK_RING = ring -> {
+            me.gv0id.arbalests.client.particles.AngularBoomlParticle particle = (me.gv0id.arbalests.client.particles.AngularBoomlParticle) ring;
+            particle.tick();
+            return particle.isAlive();
+        };
     }
 }

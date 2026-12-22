@@ -90,6 +90,18 @@ public class ModEntityType {
                     .updateInterval(10)
     );
 
+    /// Client-only: draws a disc's underwater sonic boom so it shows through the water (see WakeRingEntity).
+    public static final EntityType<me.gv0id.arbalests.entity.effect.WakeRingEntity> WAKE_RING = register(
+            "wake_ring",
+            EntityType.Builder.<me.gv0id.arbalests.entity.effect.WakeRingEntity>of(me.gv0id.arbalests.entity.effect.WakeRingEntity::new, MobCategory.MISC)
+                    .sized(2.0F, 2.0F)
+                    .noSave()
+                    .noSummon()
+                    .fireImmune()
+                    .clientTrackingRange(0)
+                    .updateInterval(20)
+    );
+
     private static <T extends Entity> EntityType<T> register(ResourceKey<EntityType<?>> key, EntityType.Builder<T> type) {
         //? if >=1.21.2 {
         return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, type.noLootTable().build(key));
