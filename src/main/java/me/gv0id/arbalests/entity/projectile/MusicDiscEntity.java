@@ -123,6 +123,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private static final double DISC_GRAVITY = 0.01;
+    /// Hitting a block slower than this (blocks per tick) ends the bouncing.
+    private static final double MIN_BOUNCE_SPEED = 0.3;
     /// Ticks a returning disc waits for a missing owner (a relog) before it gives up and falls.
     private static final int OWNER_GRACE_TICKS = 100;
     private int ownerMissingTicks;
@@ -334,14 +336,22 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
 
         Vec3 vel = this.getDeltaMovement();
-        if (this.returning()) {
-            // On the way back it only glances off blocks, until it starts passing through them
+        boolean slow = vel.length() < MIN_BOUNCE_SPEED;
+        if (this.returning() && this.getOwner() != null) {
+            // On the way back it only glances off blocks, until it starts passing through them; too slow to get
+            // clear (stuck in a corner) and it passes through right away
             this.bounceOff(blockHitResult, vel, RETURN_BOUNCE);
+            if (slow) this.passing = true;
         } else if (BOOMERANG && this.getOwner() != null) {
-            // A thrown disc always bounces, with no limit: it heads back when its flight time runs out, and each
-            // bounce adds a little of it (up to the cap)
+            // A thrown disc bounces with no limit on the count: it heads back when its flight time runs out, and each
+            // bounce adds a little of it (up to the cap). One that has slowed down too much (rattling in a corner,
+            // sliding along the ground) heads back now.
             this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
-            this.addFlightTime();
+            if (slow) {
+                this.countDown = 0;
+            } else {
+                this.addFlightTime();
+            }
         } else if (vel.lengthSqr() > 0.5 && dealtDamage > 0) {
             this.bounceOff(blockHitResult, vel, BOUNCE_STRENGHT);
             this.addFlightTime();
