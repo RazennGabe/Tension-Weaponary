@@ -26,6 +26,9 @@ public class RibbonTrailParticle extends ArbParticle {
     /// Spans are split into pieces of about this length, in blocks, so curves stay smooth.
     private static final double STEP = 0.2;
     private static final int MAX_STEPS = 8;
+    /// Width of the transparent border on each side of the disc trail textures (2 of 16 pixels).
+    private static final float TEXTURE_BORDER = 2.0F / 16.0F;
+
     /// Part of the trail's length, at the tail, over which it fades out.
     private static final float FADE_OUT = 0.25F;
 
@@ -251,8 +254,7 @@ public class RibbonTrailParticle extends ArbParticle {
 
     /// Flat trails: the cross-section is one closed loop (the upper arc, then the lower arc back), a lens around the
     /// entity's plane. Only the faces whose outside faces the camera are drawn, so it is a single solid shape and its
-    /// inside never shows. The texture is laid across the lens as it appears on screen, from one side of its outline
-    /// to the other, so every view shows the whole texture once as one band: wide from above, thin edge-on.
+    /// inside never shows.
     private void renderLens(VertexConsumer consumer, Vec3[][][] rows, Vec3[] centers, float[] alpha, float[] v, int across, int count) {
         int loop = 2 * (across - 1);
         Vec3[][] ring = new Vec3[loop][];
@@ -260,24 +262,18 @@ public class RibbonTrailParticle extends ArbParticle {
             // Upper arc from one edge to the other, then the lower arc back; the edges are shared
             ring[k] = k < across ? rows[0][k] : rows[1][loop - k];
         }
-        float[][] u = new float[loop][count];
-        for (int i = 0; i < count; i++) {
-            // Across the trail on screen: perpendicular to the trail and to the line of sight (camera at the origin)
-            Vec3 tangent = tangent(centers[Math.max(i - 1, 0)], centers[i], centers[Math.min(i + 1, count - 1)]);
-            Vec3 axis = tangent.cross(centers[i]);
-            if (axis.lengthSqr() < 1.0E-12) axis = ring[0][i].subtract(centers[i]);
-            double min = Double.MAX_VALUE, max = -Double.MAX_VALUE;
-            double[] at = new double[loop];
-            for (int k = 0; k < loop; k++) {
-                at[k] = ring[k][i].subtract(centers[i]).dot(axis);
-                min = Math.min(min, at[k]);
-                max = Math.max(max, at[k]);
-            }
-            for (int k = 0; k < loop; k++) {
-                float t = max - min > 1.0E-12 ? (float) ((at[k] - min) / (max - min)) : 0.5F;
-                u[k][i] = Mth.lerp(t, this.getU0(), this.getU1());
-            }
+        // The texture is fixed to the lens: each arc runs across it from one rim to the other, so the rim (where the
+        // arcs meet) always shows the texture's edge, and the middle of each arc its middle. The transparent border
+        // columns are left out, so the arcs meet on the painted edge instead of a see-through gap.
+        float u0 = Mth.lerp(TEXTURE_BORDER, this.getU0(), this.getU1());
+        float u1 = Mth.lerp(1.0F - TEXTURE_BORDER, this.getU0(), this.getU1());
+        float[] uAt = new float[loop];
+        for (int k = 0; k < loop; k++) {
+            int row = k < across ? k : loop - k;
+            uAt[k] = Mth.lerp((float) row / (across - 1), u0, u1);
         }
+        float[][] u = new float[loop][count];
+        for (int k = 0; k < loop; k++) java.util.Arrays.fill(u[k], uAt[k]);
         for (int i = 0; i < count - 1; i++) {
             if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
             Vec3 center = centers[i].add(centers[i + 1]).scale(0.5);
