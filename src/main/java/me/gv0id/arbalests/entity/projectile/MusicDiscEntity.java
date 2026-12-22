@@ -336,7 +336,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private @Nullable Entity trackTarget;
     private double trackClosest;
     private int trackTicks;
-    /// Ticks since a plain disc went cosmic; COSMIC_RUN_LIMIT at most (15 seconds), extensions or not.
+    /// Ticks since a disc went cosmic; COSMIC_RUN_LIMIT at most (15 seconds), extensions or not.
     private int cosmicRunTicks;
     private static final int COSMIC_RUN_LIMIT = 300;
     /// Heading home with no hitbox (knocked out of a flick track): passes through everything, can't be redirected.
@@ -586,6 +586,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A Cosmic Disc's tick, on the server, before the rest: keeps its chunks loaded, and goes through a portal when
     /// it can't stay (true: it is gone).
+    /// Ticks a Cosmic Disc has been flying; after COSMIC_FLIGHT_LIMIT (15 seconds) it portals home.
+    private int cosmicFlightTicks;
+    private static final int COSMIC_FLIGHT_LIMIT = 300;
+
     private boolean tickCosmicDisc() {
         ServerLevel level = (ServerLevel) this.level();
         Compat.loadChunksAround(level, this);
@@ -617,6 +621,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.getOwner() != owner) this.setOwner(owner);
         if (this.returning() && owner.level() != level) {
             // Its owner is in another dimension: through a portal to them
+            CosmicDiscs.portalAway(level, this.position(), this.getStack());
+            this.discard();
+            return true;
+        }
+        // In the air too long (out and back): it comes home through a portal instead
+        if (!this.grounded && this.inGroundTime <= 0 && ++this.cosmicFlightTicks > COSMIC_FLIGHT_LIMIT) {
             CosmicDiscs.portalAway(level, this.position(), this.getStack());
             this.discard();
             return true;
@@ -928,7 +938,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void tickTracking() {
         if (this.sharpTurnCooldown > 0) this.sharpTurnCooldown--;
         // A plain disc's cosmic run is over after COSMIC_RUN_LIMIT, however much its hits and bounces add to it
-        if (this.isCosmic() && this.isTracking() && !this.isCosmicDisc() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
+        if (this.isCosmic() && this.isTracking() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
             this.stopTracking();
             return;
         }
