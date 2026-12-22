@@ -39,6 +39,8 @@ public final class DiscSongPlayer {
     /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17; this is far higher, so the shift
     /// is only a hint (about a tenth of a semitone at a disc's usual 1 to 2) and the song stays in tune.
     private static final double SPEED_OF_SOUND = 200.0;
+    /// Share of the Doppler shift the disc's owner hears.
+    private static final double OWNER_DOPPLER = 0.6;
     /// Between a song's last note and its first one again, in seconds.
     private static final double LOOP_GAP = 0.5;
     /// Soft: it plays the whole time the disc is out.
@@ -276,6 +278,8 @@ public final class DiscSongPlayer {
             double source = disc.getDeltaMovement().dot(line);
             double ear = listener.getDeltaMovement().dot(line);
             double shift = (SPEED_OF_SOUND - ear) / (SPEED_OF_SOUND - Math.max(-SPEED_OF_SOUND * 0.5, Math.min(SPEED_OF_SOUND * 0.5, source)));
+            // Its owner hears less of it
+            if (disc.getOwner() != null && disc.getOwner() == Minecraft.getInstance().player) shift = 1.0 + (shift - 1.0) * OWNER_DOPPLER;
             return (float) Math.max(0.5, Math.min(2.0, shift));
         }
 
