@@ -374,7 +374,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.countDown = 0;
         // Already on its way back: the cosmic boom now (otherwise it comes as it turns back)
         if (this.returning() && this.theme == THEME_COSMIC && !this.level().isClientSide()) {
-            this.lockRing(ModParticles.DISC_STRIKE_RING, SPENT_RETURN_RING_SIZE);
+            this.lockRing(ModParticles.DISC_STRIKE_RING, SPENT_RETURN_RING_SIZE); this.endFlashSound(1.0F);
             this.setTheme(THEME_NONE);
         }
     }
@@ -857,10 +857,24 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void cosmicBooms() {
         if (!this.isCosmic() || this.trackTicks % COSMIC_BOOM_EVERY != 0) return;
         this.shockwave(ModParticles.DISC_STRIKE_RING, this.getDeltaMovement(), this.position().add(0.0, RENDER_HEIGHT, 0.0), COSMIC_BOOM_SIZE);
+        this.endFlashSound(COSMIC_BOOM_VOLUME);
+    }
+
+    /// The sound of a cosmic boom: the End's sky flash (before 1.21.9, which has none, an End gateway's).
+    private void endFlashSound(float volume) {
+        if (this.level().isClientSide()) return;
+        //? if >=1.21.9 {
+        /*net.minecraft.sounds.SoundEvent sound = net.minecraft.sounds.SoundEvents.WEATHER_END_FLASH;
+        *///?} else {
+        net.minecraft.sounds.SoundEvent sound = net.minecraft.sounds.SoundEvents.END_GATEWAY_SPAWN;
+        //?}
+        this.level().playSound(null, this.getX(), this.getY(), this.getZ(), sound, net.minecraft.sounds.SoundSource.NEUTRAL,
+                volume, 0.9F + this.random.nextFloat() * 0.3F);
     }
 
     private static final int COSMIC_BOOM_EVERY = 8;
     private static final float COSMIC_BOOM_SIZE = 0.9F;
+    private static final float COSMIC_BOOM_VOLUME = 0.6F;
 
     /// What a flicked disc has hit (or missed) on this run, by entity id, so it goes on to others.
     private final java.util.Set<Integer> chain = new java.util.HashSet<>();
@@ -1108,7 +1122,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                     // (a spent cosmic disc turns back with a cosmic boom, its last cosmic effect: plain from then on,
                     // water booms included)
                     if (this.isSpent() && this.theme == THEME_COSMIC) {
-                        this.lockRing(ModParticles.DISC_STRIKE_RING, SPENT_RETURN_RING_SIZE);
+                        this.lockRing(ModParticles.DISC_STRIKE_RING, SPENT_RETURN_RING_SIZE); this.endFlashSound(1.0F);
                         this.setTheme(THEME_NONE);
                     } else {
                         this.lockRing(ModParticles.DISC_STRIKE_RING, RETURN_RING_SIZE);
