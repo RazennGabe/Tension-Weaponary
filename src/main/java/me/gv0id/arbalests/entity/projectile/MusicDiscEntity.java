@@ -967,8 +967,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /*public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
     *///?}
         if (source.getEntity() != null && source.getDirectEntity() != source.getEntity()) return false;
-        // Cosmic, spent, or heading home through everything: nothing redirects it
-        if (this.isCosmic() || this.isSpent() || this.ghost) return false;
+        // Halo broken (a cosmic disc's too), spent, or heading home through everything: nothing can hit it
+        if (this.isUnstable() || this.isSpent() || this.ghost) return false;
         //? if >=1.21.2 {
         return super.hurtServer(world, source, amount);
         //?} else {
