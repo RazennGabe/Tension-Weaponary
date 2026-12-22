@@ -88,8 +88,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The player who last flicked the disc (entity id), and a count of flicks: their screen shakes a little.
     private static final EntityDataAccessor<Integer> FLICKER = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> FLICK_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
-    /// Shakes the screen of the player with this entity id, if it is this client's (set by the client).
-    public static java.util.function.IntConsumer FLICK_SHAKE = id -> {};
+    /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
+    public static java.util.function.Consumer<MusicDiscEntity> FLICK_SHAKE = disc -> {};
     private int heardFlicks = -1;
     /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
 
@@ -356,11 +356,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 0.0F, colour);
     }
 
-    /// A flick's strike: the strike in a random hue, with rings running on through the rainbow from it.
+    /// A flick's strike: a small cosmic boom and the shaded cosmic shockwave in a random hue, with rings running on
+    /// through the rainbow from it.
     private void rainbowStrike() {
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
-        this.strike(java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF);
+        Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
+        this.shockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, this.hitPos.add(ahead), 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
+        if (this.level() instanceof ServerLevel server) {
+            server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, this.hitPos.x, this.hitPos.y, this.hitPos.z, 0, 0.0, 0.0, 0.0, 1.0);
+        }
         for (int i = 1; i <= FLICK_RINGS; i++) {
             int colour = java.awt.Color.HSBtoRGB(hue + i / (float) (FLICK_RINGS + 1), 0.7F, 1.0F) & 0xFFFFFF;
             this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.hitPos, 1.0F + 0.25F * i, colour);
@@ -1715,7 +1720,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (data.equals(FLICK_CUES) && this.level().isClientSide()) {
             int flicks = this.getEntityData().get(FLICK_CUES);
-            if (this.heardFlicks >= 0 && flicks > this.heardFlicks) FLICK_SHAKE.accept(this.getEntityData().get(FLICKER));
+            if (this.heardFlicks >= 0 && flicks > this.heardFlicks) FLICK_SHAKE.accept(this);
             this.heardFlicks = flicks;
         }
         if (data.equals(DEFLECT_CUES) && this.level().isClientSide()) {
