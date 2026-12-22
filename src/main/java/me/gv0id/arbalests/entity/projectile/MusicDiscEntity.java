@@ -77,6 +77,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private static final EntityDataAccessor<ItemStack> ITEM_STACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Float> ROTATION = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
+    /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
+    private static final EntityDataAccessor<Integer> SONG_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+
+    /// Set by the client: plays the next piece of a disc's song, and lets go of a disc's song.
+    public static java.util.function.Consumer<MusicDiscEntity> SONG_CUE = disc -> {};
+    public static java.util.function.Consumer<MusicDiscEntity> SONG_FORGET = disc -> {};
+    private int heardCues = -1;
 
     private Direction facing = Direction.SOUTH;
     public float ROTATION_SPEED = 105;
@@ -133,6 +140,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.level().isClientSide()) {
             this.tickSpin();
+            // Cues counted before the disc reached this client aren't played
+            if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
         }
         if (this.inGroundTime < 1){
             float rotation = this.getEntityData().get(ROTATION);
@@ -373,7 +382,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setDeltaMovement(bounced);
         this.setInGround(false);
         this.markMoved();
-        this.playSound(SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F + this.random.nextFloat() * 0.2F);
+        this.impactSound(SoundEvents.TRIDENT_HIT_GROUND, 0.6F, 1.4F + this.random.nextFloat() * 0.2F);
     }
 
     /// Skips off the water's surface like a flat stone when it comes in shallow and fast: put back on the surface,
@@ -395,9 +404,35 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setPos(this.getX(), surface + SURFACE_GAP, this.getZ());
         this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT, velocity.z * SKIP_FRICTION);
         this.markMoved();
-        this.playSound(SoundEvents.GENERIC_SPLASH, 0.5F, 1.6F + this.random.nextFloat() * 0.2F);
+        this.playSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
+        this.impactSound(null, 0.0F, 0.0F);
         this.addFlightTime();
         return true;
+    }
+
+    /// The music disc this disc carries (empty if none).
+    public ItemStack getRecord() {
+        ChargedProjectiles records = this.getStack().get(DataComponents.CHARGED_PROJECTILES);
+        if (records == null) return ItemStack.EMPTY;
+        java.util.List<ItemStack> items = records.getItems();
+        return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
+    }
+
+    /// The sound of a bounce or hit: the next piece of the song of the music disc it carries, or with none, the
+    /// given sound (none for null).
+    private void impactSound(net.minecraft.sounds.SoundEvent fallback, float volume, float pitch) {
+        if (this.level().isClientSide()) return;
+        if (!this.getRecord().isEmpty()) {
+            this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
+        } else if (fallback != null) {
+            this.playSound(fallback, volume, pitch);
+        }
+    }
+
+    @Override
+    public void onClientRemoval() {
+        super.onClientRemoval();
+        SONG_FORGET.accept(this);
     }
 
     /// Sends the changed speed to clients right away.
@@ -442,7 +477,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.doKnockback(livingEntity, damageSource);
             this.doPostHurtEffects(livingEntity);
         }
-        this.playSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.2F);
+        this.impactSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.2F);
     }
 
     /// How far off a surface a bounce puts the disc.
@@ -528,7 +563,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
 
             this.setDeltaMovement(vec3d);
-            this.playSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.0F);
+            this.impactSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.0F);
         }
         else {
             countDown = 0;
@@ -774,6 +809,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         super.defineSynchedData(builder);
         builder.define(ITEM_STACK, getDefaultPickupItem());
         builder.define(ROTATION, 0F);
+        builder.define(SONG_CUES, 0);
     }
 
     private void setAsStackHolder(ItemStack stack) {
@@ -790,6 +826,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void onSyncedDataUpdated(EntityDataAccessor<?> data) {
         if (data.equals(ITEM_STACK)) {
             this.setAsStackHolder(this.getStack());
+        }
+        if (data.equals(SONG_CUES) && this.level().isClientSide()) {
+            int cues = this.getEntityData().get(SONG_CUES);
+            if (this.heardCues >= 0 && cues > this.heardCues) SONG_CUE.accept(this);
+            this.heardCues = cues;
         }
     }
 
