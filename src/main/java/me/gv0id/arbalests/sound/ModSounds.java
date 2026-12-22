@@ -16,7 +16,7 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_HIT = register("entity.copper_disc.hit");
     /// Being deflected, or deflecting another projectile: a light glass tap.
     public static final SoundEvent COPPER_DISC_DEFLECT = register("entity.copper_disc.deflect");
-    /// Turning back to its owner: a heavy bell strike.
+    /// Turning back to its owner: a glass strike.
     public static final SoundEvent COPPER_DISC_RETURN = register("entity.copper_disc.return");
 
     private ModSounds() {
