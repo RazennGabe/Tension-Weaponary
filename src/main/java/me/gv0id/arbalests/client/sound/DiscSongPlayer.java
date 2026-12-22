@@ -36,6 +36,8 @@ import java.util.WeakHashMap;
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
     private static final int MAX_VOICES = 3;
+    /// Between a song's last note and its first one again, in seconds.
+    private static final double LOOP_GAP = 0.5;
     /// Soft: it plays the whole time the disc is out.
     private static final float VOLUME = 0.45F;
     /// The note a hit strikes.
@@ -247,15 +249,22 @@ public final class DiscSongPlayer {
             if (resource.isEmpty()) return Song.EMPTY;
             try (InputStream in = resource.get().open()) {
                 Midi midi = Midi.read(in.readAllBytes());
-                List<Chord> chords = simplify(midi.notes, midi.secondsPerTick());
-                double length = Math.max(midi.lastTick * midi.secondsPerTick(),
-                        chords.isEmpty() ? 0.0 : chords.get(chords.size() - 1).time() + 0.25);
-                return new Song(id, chords, length);
+                return trimmed(id, simplify(midi.notes, midi.secondsPerTick()));
             } catch (IOException | RuntimeException e) {
                 Arbalests.LOGGER.warn("Couldn't read disc song {}: {}", id, e.toString());
                 return Song.EMPTY;
             }
         });
+    }
+
+    /// The song without the silence at its start and end: it starts on its first note and loops LOOP_GAP after its
+    /// last one starts.
+    private static Song trimmed(ResourceLocation id, List<Chord> chords) {
+        if (chords.isEmpty()) return new Song(id, chords, 0.0);
+        double start = chords.get(0).time();
+        List<Chord> shifted = new ArrayList<>(chords.size());
+        for (Chord chord : chords) shifted.add(new Chord(chord.time() - start, chord.notes()));
+        return new Song(id, shifted, shifted.get(shifted.size() - 1).time() + LOOP_GAP);
     }
 
     /// Groups the notes starting at the same time into chords, keeping a few voices of each.
