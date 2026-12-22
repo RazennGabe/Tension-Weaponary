@@ -378,23 +378,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.level().isClientSide()) {
             this.deflectSound();
             // Knocked by another disc: the coloured redirect ring; by any other projectile: the coloured strike
-            if (deflector instanceof MusicDiscEntity other) {
-                // Bigger the faster the two were closing on each other
-                double closing = this.getDeltaMovement().subtract(other.getDeltaMovement()).length();
-                float size = impactSize(closing, CLASH_REFERENCE_SPEED);
-                // One ring per disc in its own colour, both at the middle between them along the line joining them,
-                // each nudged toward its own disc (so they don't overlap and fight)
-                Vec3 mine = this.position(), theirs = other.position();
-                Vec3 apart = mine.subtract(theirs);
-                if (apart.lengthSqr() < 1.0E-6) apart = this.getDeltaMovement();
-                if (apart.lengthSqr() > 1.0E-6) {
-                    apart = apart.normalize();
-                    Vec3 middle = mine.add(theirs).scale(0.5).add(0.0, RENDER_HEIGHT, 0.0);
-                    this.shockwave(ModParticles.DISC_TARGET_BOOM, apart, middle.add(apart.scale(CLASH_RING_GAP)), size);
-                    other.shockwave(ModParticles.DISC_TARGET_BOOM, apart.reverse(), middle.subtract(apart.scale(CLASH_RING_GAP)), size);
-                }
-            }
-            else if (deflector instanceof Projectile) this.clashRing();
+            if (deflector instanceof Projectile && !(deflector instanceof MusicDiscEntity)) this.clashRing();
             if (deflector instanceof Player) {
                 this.strikeEffect(ModParticles.DISC_BOOM);
                 // With a small white sonic boom ring
@@ -403,6 +387,46 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
+    }
+
+    /// Two discs meeting bounce off each other like two equal balls: the parts of their velocities along the line
+    /// between them swap, the rest is kept, so neither loses speed overall. Vanilla would instead aim-deflect the one
+    /// that was hit (at speed 1, whatever it had) and treat it as a mob hit for the other (which nearly stops it).
+    @Override
+    protected void onHit(HitResult hitResult) {
+        if (hitResult instanceof EntityHitResult entityHit && entityHit.getEntity() instanceof MusicDiscEntity other) {
+            if (!this.level().isClientSide()) this.collideWith(other);
+            return;
+        }
+        super.onHit(hitResult);
+    }
+
+    private void collideWith(MusicDiscEntity other) {
+        Vec3 normal = this.position().subtract(other.position());
+        if (normal.lengthSqr() < 1.0E-6) normal = this.getDeltaMovement().reverse();
+        if (normal.lengthSqr() < 1.0E-6) return;
+        normal = normal.normalize();
+        Vec3 relative = this.getDeltaMovement().subtract(other.getDeltaMovement());
+        double closing = -relative.dot(normal);
+        // Already moving apart (a graze, or still touching after the last bounce): leave them be
+        if (closing <= 0.0) return;
+        Vec3 exchange = normal.scale(closing);
+        this.setDeltaMovement(this.getDeltaMovement().add(exchange));
+        other.setDeltaMovement(other.getDeltaMovement().subtract(exchange));
+        this.markMoved();
+        other.markMoved();
+        this.addFlightTime();
+        other.addFlightTime();
+
+        this.deflectSound();
+        // One ring per disc in its own colour, both at the middle between them along the line joining them, each
+        // nudged toward its own disc (so they don't overlap and fight), bigger the faster they met
+        float size = impactSize(closing, CLASH_REFERENCE_SPEED);
+        Vec3 middle = this.position().add(other.position()).scale(0.5).add(0.0, RENDER_HEIGHT, 0.0);
+        this.shockwave(ModParticles.DISC_TARGET_BOOM, normal, middle.add(normal.scale(CLASH_RING_GAP)), size);
+        other.shockwave(ModParticles.DISC_TARGET_BOOM, normal.reverse(), middle.subtract(normal.scale(CLASH_RING_GAP)), size);
+        if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
+        if (!other.getRecord().isEmpty()) other.getEntityData().set(DEFLECT_CUES, other.getEntityData().get(DEFLECT_CUES) + 1);
     }
 
     @Override
