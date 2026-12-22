@@ -666,7 +666,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.trackHeading != null) this.tickHeading(this.trackHeading);
             return;
         }
-        if (++this.trackTicks > TRACK_MAX_TICKS) {
+        if (++this.trackTicks > this.trackMaxTicks()) {
             this.stopTracking();
             return;
         }
@@ -709,7 +709,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Curving onto a way to go (a flick with no target), faster every tick, until it hits something or times out.
     private void tickHeading(Vec3 aim) {
         Vec3 way = this.overWater(aim);
-        if (++this.trackTicks > TRACK_MAX_TICKS || way == null) {
+        if (++this.trackTicks > this.trackMaxTicks() || way == null) {
             this.stopTracking();
             return;
         }
@@ -833,6 +833,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double TRACK_MAX_SPEED = 3.5;
     private static final double TRACK_MISS_MARGIN = 1.5;
     private static final int TRACK_MAX_TICKS = 100;
+    /// A cosmic disc's run lasts twice as long.
+    private static final int COSMIC_MAX_TICKS = 200;
+
+    private int trackMaxTicks() {
+        return this.isCosmic() ? COSMIC_MAX_TICKS : TRACK_MAX_TICKS;
+    }
 
     /// Instability at which the halo breaks; redirects a crossbow-shot disc takes to get there.
     public static final float MAX_INSTABILITY = 10.0F;
