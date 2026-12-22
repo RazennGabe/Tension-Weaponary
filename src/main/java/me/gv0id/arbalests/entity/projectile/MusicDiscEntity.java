@@ -378,6 +378,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             else if (deflector instanceof Projectile) this.clashRing();
             if (deflector instanceof Player) {
                 this.shockwave(ModParticles.DISC_BOOM);
+                // With a small sonic boom ring in the disc's colour
+                this.shockwave(ModParticles.DISC_TARGET_BOOM);
                 this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
             }
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
