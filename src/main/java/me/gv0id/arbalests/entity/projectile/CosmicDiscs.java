@@ -70,6 +70,16 @@ public final class CosmicDiscs {
         return cosmic;
     }
 
+    /// Whether the player carries a Cosmic Disc of their own.
+    public static boolean carriesOwn(Player player) {
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            if (is(stack) && ownedBy(stack, player)) return true;
+        }
+        return false;
+    }
+
     /// The inventory slot of a recovery compass the player carries, or -1.
     public static int recoveryCompass(Player player) {
         net.minecraft.world.entity.player.Inventory inventory = player.getInventory();

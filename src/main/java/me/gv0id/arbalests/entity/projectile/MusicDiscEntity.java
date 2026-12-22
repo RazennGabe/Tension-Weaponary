@@ -492,8 +492,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private @Nullable Vec3 becomeCosmicDisc(ServerLevel level) {
         Player maker = this.flicker != null ? this.flicker : this.getOwner() instanceof Player player ? player : null;
-        // (one at a time: someone with a claimed Cosmic Disc can't make another, and the disc is lost as before)
-        if (maker == null || CosmicDiscs.hasClaimed(level.getServer(), maker)) return null;
+        // (not while they carry a Cosmic Disc of theirs: then the disc is lost as before)
+        if (maker == null || CosmicDiscs.carriesOwn(maker)) return null;
         ItemStack stack = CosmicDiscs.make(this.getStack(), maker);
         ServerLevel to;
         Vec3 at;
