@@ -199,7 +199,7 @@ public final class DiscSongPlayer {
             int at = firstAtOrAfter(chords, now + 1e-9) - 1;
             if (at < 0 || now - chords.get(at).time() >= 0.05) return false;
             Chord chord = chords.get(at);
-            play(disc, chord, instrument, volume, soundAt);
+            play(disc, chord, instrument, volume, soundAt, true);
             Vec3 pos = disc.position();
             for (Note note : chord.notes()) {
                 if (note.drum()) continue;
@@ -217,16 +217,21 @@ public final class DiscSongPlayer {
             for (int played = 0; this.next < chords.size() && chords.get(this.next).time() <= time; this.next++) {
                 if (played++ >= 4) continue;
                 Chord chord = chords.get(this.next);
-                play(disc, chord, null, VOLUME, disc.position());
+                // The bass only plays on hits
+                play(disc, chord, null, VOLUME, disc.position(), false);
                 Note top = chord.notes().get(0);
                 if (!top.drum()) this.colour = (Math.floorMod(top.key() - 54, 24)) / 24.0;
             }
         }
 
-        private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume, Vec3 pos) {
+        /// Plays a chord: on its own instruments, or the given one, except the bass, which keeps its own (and plays
+        /// only with `withBass`).
+        private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume, Vec3 pos,
+                                 boolean withBass) {
             pos = heardAt(disc, pos);
             for (Note note : chord.notes()) {
-                Voice voice = Voice.of(note, instrument);
+                if (note.bass() && !withBass) continue;
+                Voice voice = Voice.of(note, note.bass() ? null : instrument);
                 disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
                         volume * note.volume(), voice.pitch(), false);
             }
@@ -359,6 +364,11 @@ public final class DiscSongPlayer {
 
     /// A note of the song: when it starts (in MIDI ticks), its key, how hard it's played, and its instrument.
     record Note(long tick, int key, int velocity, int program, boolean drum) {
+        /// A bass line note: General MIDI basses, or the tuba the disc transcriptions put their bass on.
+        boolean bass() {
+            return !this.drum && (this.program >= 32 && this.program < 40 || this.program == 58);
+        }
+
         float volume() {
             return 0.35F + 0.65F * this.velocity / 127.0F;
         }
