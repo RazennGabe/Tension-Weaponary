@@ -36,9 +36,9 @@ import java.util.WeakHashMap;
 public final class DiscSongPlayer {
     /// Notes played together at most (the highest first, then the lowest, so melody and bass survive), drums included.
     private static final int MAX_VOICES = 3;
-    /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17; this is higher, so the shift
-    /// stays subtle (about half a semitone at a disc's usual 1 to 2) and the song stays recognisable.
-    private static final double SPEED_OF_SOUND = 34.0;
+    /// Sound speed for the Doppler shift, in blocks per tick: real sound is about 17; this is far higher, so the shift
+    /// is only a hint (about a tenth of a semitone at a disc's usual 1 to 2) and the song stays in tune.
+    private static final double SPEED_OF_SOUND = 200.0;
     /// Between a song's last note and its first one again, in seconds.
     private static final double LOOP_GAP = 0.5;
     /// Soft: it plays the whole time the disc is out.
