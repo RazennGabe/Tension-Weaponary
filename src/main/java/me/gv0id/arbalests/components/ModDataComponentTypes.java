@@ -41,6 +41,13 @@ public class ModDataComponentTypes {
                     .networkSynchronized(me.gv0id.arbalests.components.type.CosmicOwner.PACKET_CODEC).cacheEncoding()
     );
 
+    /// A Cosmic Compass's Cosmic Disc (its disc id): the compass points to it and calls it back.
+    public static final DataComponentType<java.util.UUID> COSMIC_COMPASS = register(
+            "arbalests:cosmic_compass",
+            builder -> builder.persistent(net.minecraft.core.UUIDUtil.CODEC)
+                    .networkSynchronized(net.minecraft.core.UUIDUtil.STREAM_CODEC.cast())
+    );
+
     /// A Revengeful Disc's previous owner (the Cosmic Disc's maker), who it turns on.
     public static final DataComponentType<me.gv0id.arbalests.components.type.RevengefulDisc> REVENGEFUL = register(
             "arbalests:revengeful",

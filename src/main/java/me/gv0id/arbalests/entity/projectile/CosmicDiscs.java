@@ -36,10 +36,18 @@ public final class CosmicDiscs {
     private static final Map<UUID, List<ItemStack>> WAITING = new HashMap<>();
     /// Each player's claimed Cosmic Disc (the one they last picked up): the only one of theirs that works.
     private static final Map<UUID, UUID> CLAIMED = new HashMap<>();
-    /// New Cosmic Discs bound for a spot in the End nobody has been to yet: placed (with their island) once someone
-    /// gets there and it has generated, so making one never generates the End on the spot.
     /// Cosmic Discs (entity ids) that went home when their chunk unloaded: the copy saved there is dropped on load.
     private static final java.util.Set<UUID> GONE = new java.util.HashSet<>();
+    /// Where each Cosmic Disc is, by disc id, for its Cosmic Compass: its entity (as last seen), the player carrying
+    /// it, or the spot it is bound for.
+    private static final Map<UUID, Track> TRACKS = new java.util.concurrent.ConcurrentHashMap<>();
+    private static boolean tracksDirty;
+
+    private record Track(@Nullable UUID entity, @Nullable UUID holder, net.minecraft.core.GlobalPos pos, ItemStack stack) {
+    }
+
+    /// New Cosmic Discs bound for a spot in the End nobody has been to yet: placed (with their island) once someone
+    /// gets there and it has generated, so making one never generates the End on the spot.
     private static final List<Pending> PENDING = java.util.Collections.synchronizedList(new ArrayList<>());
 
     private record Pending(net.minecraft.core.BlockPos pos, ItemStack stack) {
@@ -70,6 +78,95 @@ public final class CosmicDiscs {
         cosmic.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_disc"));
         cosmic.set(DataComponents.RARITY, Rarity.EPIC);
         return cosmic;
+    }
+
+    public static @Nullable UUID discId(ItemStack stack) {
+        CosmicOwner owner = stack.get(ModDataComponentTypes.COSMIC_OWNER);
+        return owner == null ? null : owner.disc();
+    }
+
+    /// A Cosmic Disc entity reports where it is (every half second).
+    public static void track(MusicDiscEntity disc) {
+        UUID id = discId(disc.getStack());
+        if (id == null || !(disc.level() instanceof ServerLevel level)) return;
+        load(level.getServer());
+        Track old = TRACKS.get(id);
+        net.minecraft.core.GlobalPos pos = net.minecraft.core.GlobalPos.of(level.dimension(), disc.blockPosition());
+        TRACKS.put(id, new Track(disc.getUUID(), null, pos, disc.getStack().copy()));
+        if (old == null || !disc.getUUID().equals(old.entity()) || !old.pos().dimension().equals(pos.dimension())
+                || old.pos().pos().getX() >> 4 != pos.pos().getX() >> 4 || old.pos().pos().getZ() >> 4 != pos.pos().getZ() >> 4) {
+            tracksDirty = true;
+        }
+    }
+
+    /// Each second for each player: their carried Cosmic Discs are where they are, and their Cosmic Compasses point
+    /// to their discs.
+    private static void tickCompasses(ServerPlayer player) {
+        net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
+        net.minecraft.core.GlobalPos here = net.minecraft.core.GlobalPos.of(player.level().dimension(), player.blockPosition());
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            UUID id = is(stack) ? discId(stack) : null;
+            if (id != null) TRACKS.put(id, new Track(null, player.getUUID(), here, stack.copy()));
+        }
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
+            ItemStack stack = inventory.getItem(i);
+            UUID id = stack.get(ModDataComponentTypes.COSMIC_COMPASS);
+            if (id == null) continue;
+            Track track = TRACKS.get(id);
+            net.minecraft.core.GlobalPos target = track == null ? null : track.pos();
+            if (track != null && track.holder() != null) {
+                ServerPlayer holder = player.level().getServer().getPlayerList().getPlayer(track.holder());
+                target = holder == null ? null : net.minecraft.core.GlobalPos.of(holder.level().dimension(), holder.blockPosition());
+            }
+            net.minecraft.world.item.component.LodestoneTracker now = stack.get(DataComponents.LODESTONE_TRACKER);
+            java.util.Optional<net.minecraft.core.GlobalPos> want = java.util.Optional.ofNullable(target);
+            if (now == null || !now.target().equals(want)) {
+                stack.set(DataComponents.LODESTONE_TRACKER, new net.minecraft.world.item.component.LodestoneTracker(want, false));
+            }
+        }
+    }
+
+    /// Using a Cosmic Compass calls its Cosmic Disc back: from wherever it is it comes through a cosmic portal to the
+    /// player (its owner). Returns whether it came.
+    public static boolean summon(ServerPlayer user, ItemStack compass) {
+        UUID id = compass.get(ModDataComponentTypes.COSMIC_COMPASS);
+        MinecraftServer server = user.level().getServer();
+        if (id == null || server == null) return false;
+        load(server);
+        // Waiting for its owner: it comes now
+        List<ItemStack> waiting = WAITING.get(user.getUUID());
+        if (waiting != null) {
+            for (java.util.Iterator<ItemStack> it = waiting.iterator(); it.hasNext(); ) {
+                ItemStack stack = it.next();
+                if (!id.equals(discId(stack))) continue;
+                it.remove();
+                save(server);
+                arrive(user, stack);
+                return true;
+            }
+        }
+        Track track = TRACKS.get(id);
+        if (track == null || track.holder() != null || !ownedBy(track.stack(), user)) return false;
+        ItemStack stack = track.stack().copy();
+        if (track.entity() != null) {
+            ServerLevel level = server.getLevel(track.pos().dimension());
+            net.minecraft.world.entity.Entity entity = level == null ? null : level.getEntity(track.entity());
+            if (entity instanceof MusicDiscEntity disc && disc.isAlive()) {
+                CosmicPortal.boom(level, disc.position());
+                stack = disc.getStack().copy();
+                disc.discard();
+            } else {
+                // Out where nothing is loaded: the copy saved there vanishes when it loads
+                GONE.add(track.entity());
+            }
+        } else {
+            PENDING.removeIf(pending -> id.equals(discId(pending.stack())));
+        }
+        TRACKS.remove(id);
+        save(server);
+        arrive(user, stack);
+        return true;
     }
 
     /// Where a Cosmic Compass points: the spot its tracker holds, for a recovery compass that has one.
@@ -113,13 +210,15 @@ public final class CosmicDiscs {
 
     /// The recovery compass becomes a Cosmic Compass: it points to where the Cosmic Disc was made, in the End, and
     /// spins anywhere else.
-    public static void bindCompass(Player player, int slot, net.minecraft.core.BlockPos at) {
+    public static void bindCompass(Player player, int slot, net.minecraft.core.BlockPos at, ItemStack disc) {
         net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
         // (still a recovery compass: the client points it at the tracker's spot, see RecoveryCompassMixin)
         ItemStack compass = new ItemStack(net.minecraft.world.item.Items.RECOVERY_COMPASS);
         compass.set(DataComponents.LODESTONE_TRACKER, new net.minecraft.world.item.component.LodestoneTracker(
                 java.util.Optional.of(net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.END, at)), false));
         compass.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_compass"));
+        UUID id = discId(disc);
+        if (id != null) compass.set(ModDataComponentTypes.COSMIC_COMPASS, id);
         compass.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
         compass.set(DataComponents.RARITY, Rarity.EPIC);
         ItemStack old = inventory.getItem(slot);
@@ -274,6 +373,8 @@ public final class CosmicDiscs {
 
     private static void waitFor(MinecraftServer server, ItemStack stack) {
         load(server);
+        UUID id = discId(stack);
+        if (id != null && TRACKS.remove(id) != null) tracksDirty = true;
         UUID owner = owner(stack);
         if (owner == null) return;
         WAITING.computeIfAbsent(owner, k -> new ArrayList<>()).add(stack.copy());
@@ -292,6 +393,8 @@ public final class CosmicDiscs {
             return;
         }
         PENDING.add(pending);
+        UUID id = discId(stack);
+        if (id != null) TRACKS.put(id, new Track(null, null, net.minecraft.core.GlobalPos.of(net.minecraft.world.level.Level.END, pending.pos()), pending.stack()));
         save(server);
         end.getChunkSource().chunkMap.read(chunk).thenAcceptAsync(saved -> {
             // Already generated (saved complete): loaded and put down now; otherwise world generation does it
@@ -329,6 +432,8 @@ public final class CosmicDiscs {
         MinecraftServer server = player.level().getServer();
         if (server == null) return;
         load(server);
+        tickCompasses(player);
+        if (tracksDirty && player.tickCount % 200 == 0) save(server);
         List<ItemStack> waiting = WAITING.get(player.getUUID());
         if (waiting == null || waiting.isEmpty() || !safe(player)) return;
         WAITING.remove(player.getUUID());
@@ -349,6 +454,7 @@ public final class CosmicDiscs {
         CLAIMED.clear();
         PENDING.clear();
         GONE.clear();
+        TRACKS.clear();
         Path file = file(server);
         if (!Files.isRegularFile(file)) return;
         try {
@@ -359,7 +465,7 @@ public final class CosmicDiscs {
             *///?} else {
             for (String key : tag.getAllKeys()) {
             //?}
-                if (key.equals("claimed") || key.equals("pending") || key.equals("gone")) continue;
+                if (key.equals("claimed") || key.equals("pending") || key.equals("gone") || key.equals("tracks")) continue;
                 Tag list = tag.get(key);
                 if (list == null) continue;
                 STACKS.parse(ops, list).result().ifPresent(stacks -> WAITING.put(UUID.fromString(key), new ArrayList<>(stacks)));
@@ -372,6 +478,20 @@ public final class CosmicDiscs {
                 *///?} else {
                 for (String key : claimed.getAllKeys()) CLAIMED.put(UUID.fromString(key), UUID.fromString(claimed.getString(key)));
                 //?}
+            }
+            if (tag.get("tracks") instanceof net.minecraft.nbt.ListTag tracks) {
+                for (Tag entry : tracks) {
+                    if (!(entry instanceof CompoundTag one) || !(one.get("disc") instanceof net.minecraft.nbt.IntArrayTag disc)) continue;
+                    Tag pos = one.get("pos");
+                    Tag stack = one.get("stack");
+                    if (pos == null || stack == null) continue;
+                    UUID entity = one.get("entity") instanceof net.minecraft.nbt.IntArrayTag e ? net.minecraft.core.UUIDUtil.uuidFromIntArray(e.getAsIntArray()) : null;
+                    var where = net.minecraft.core.GlobalPos.CODEC.parse(ops, pos).result();
+                    var item = ItemStack.CODEC.parse(ops, stack).result();
+                    if (where.isPresent() && item.isPresent()) {
+                        TRACKS.put(net.minecraft.core.UUIDUtil.uuidFromIntArray(disc.getAsIntArray()), new Track(entity, null, where.get(), item.get()));
+                    }
+                }
             }
             if (tag.get("gone") instanceof net.minecraft.nbt.ListTag gone) {
                 for (Tag entry : gone) {
@@ -413,6 +533,19 @@ public final class CosmicDiscs {
         net.minecraft.nbt.ListTag gone = new net.minecraft.nbt.ListTag();
         for (UUID id : GONE) gone.add(new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(id)));
         tag.put("gone", gone);
+        net.minecraft.nbt.ListTag tracks = new net.minecraft.nbt.ListTag();
+        TRACKS.forEach((disc, track) -> {
+            // (a carried disc isn't kept: it is found again in its carrier's inventory)
+            if (track.holder() != null) return;
+            CompoundTag entry = new CompoundTag();
+            entry.put("disc", new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(disc)));
+            if (track.entity() != null) entry.put("entity", new net.minecraft.nbt.IntArrayTag(net.minecraft.core.UUIDUtil.uuidToIntArray(track.entity())));
+            net.minecraft.core.GlobalPos.CODEC.encodeStart(ops, track.pos()).result().ifPresent(pos -> entry.put("pos", pos));
+            ItemStack.CODEC.encodeStart(ops, track.stack()).result().ifPresent(stack -> entry.put("stack", stack));
+            tracks.add(entry);
+        });
+        tag.put("tracks", tracks);
+        tracksDirty = false;
         try {
             NbtIo.writeCompressed(tag, file(server));
         } catch (Exception e) {
