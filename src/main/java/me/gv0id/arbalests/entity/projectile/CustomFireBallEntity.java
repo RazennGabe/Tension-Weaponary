@@ -222,7 +222,7 @@ public class CustomFireBallEntity extends Fireball {
         }
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*@Override
     protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
         super.addAdditionalSaveData(output);

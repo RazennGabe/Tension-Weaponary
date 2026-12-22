@@ -76,7 +76,7 @@ public final class Compat {
     }
 
     public static ServerLevel level(ServerPlayer player) {
-        //? if >=1.21.11 {
+        //? if >=1.21.6 {
         /*return player.level();
         *///?} else {
         return player.serverLevel();

@@ -10,7 +10,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.enchantment.Enchantments;
 import java.util.concurrent.CompletableFuture;
 
-//? if >=1.21.11 {
+//? if >=1.21.6 {
 /*public class ModValueLookupEnchantmentTagProvider extends FabricTagProvider<net.minecraft.world.item.enchantment.Enchantment> {
 
     public ModValueLookupEnchantmentTagProvider(FabricDataOutput output, CompletableFuture<HolderLookup.Provider> completableFuture) {

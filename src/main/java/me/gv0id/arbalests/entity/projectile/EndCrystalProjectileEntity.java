@@ -117,7 +117,7 @@ public class EndCrystalProjectileEntity extends AbstractHurtingProjectile implem
         }
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*@Override
     protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
         super.addAdditionalSaveData(output);
@@ -160,7 +160,7 @@ public class EndCrystalProjectileEntity extends AbstractHurtingProjectile implem
     }
 
     @Override
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*public boolean canBeCollidedWith(@Nullable Entity other) {
         return tickFreezed <= 0 && super.canBeCollidedWith(other);
     }

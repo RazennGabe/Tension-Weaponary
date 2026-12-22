@@ -78,7 +78,7 @@ public class WindGaleEntity extends AbstractWindGaleEntity {
         super(ModEntityType.WIND_GALE, x, y, z, velocity, world);
     }
 
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*@Override
     protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
         super.addAdditionalSaveData(output);

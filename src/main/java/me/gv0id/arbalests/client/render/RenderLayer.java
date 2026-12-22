@@ -1,6 +1,29 @@
 package me.gv0id.arbalests.client.render;
 
-//? if >=1.21.5 && <1.21.6 {
+//? if >=1.21.6 && <1.21.9 {
+/*import com.mojang.blaze3d.buffers.GpuBuffer;
+import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import com.mojang.blaze3d.pipeline.BlendFunction;
+import com.mojang.blaze3d.pipeline.RenderPipeline;
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.shaders.UniformType;
+import com.mojang.blaze3d.systems.RenderPass;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.systems.ScissorState;
+import com.mojang.blaze3d.textures.GpuTextureView;
+import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import me.gv0id.arbalests.Arbalests;
+import net.minecraft.Util;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.TheEndPortalRenderer;
+import net.minecraft.resources.ResourceLocation;
+import org.joml.Vector4f;
+import java.util.OptionalDouble;
+import java.util.OptionalInt;
+import java.util.function.Function;
+*///?} else if >=1.21.5 && <1.21.6 {
 /*import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.pipeline.BlendFunction;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -40,7 +63,91 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 /// Custom end-portal style render type used by the "cosmic" particles: the particle texture's black pixels show a moving
 /// starfield (shaders/core/rendertype_end_cutout).
 public class RenderLayer {
-    //? if >=1.21.5 && <1.21.6 {
+    //? if >=1.21.6 && <1.21.9 {
+    /*public static final ResourceLocation STARS = Arbalests.identifierOf("textures/particle/white_stars.png");
+
+    // From 1.21.6 shaders read uniform blocks: the transforms, the projection and the globals (GameTime)
+    public static final RenderPipeline END_CUTOUT_PIPELINE = RenderPipeline.builder()
+            .withLocation(Arbalests.identifierOf("pipeline/end_cutout"))
+            .withVertexShader(Arbalests.identifierOf("core/end_cutout"))
+            .withFragmentShader(Arbalests.identifierOf("core/end_cutout"))
+            .withSampler("Sampler0")
+            .withSampler("Sampler1")
+            .withSampler("Sampler2")
+            .withUniform("DynamicTransforms", UniformType.UNIFORM_BUFFER)
+            .withUniform("Projection", UniformType.UNIFORM_BUFFER)
+            .withUniform("Globals", UniformType.UNIFORM_BUFFER)
+            .withShaderDefine("PORTAL_LAYERS", 15)
+            .withBlend(BlendFunction.TRANSLUCENT)
+            .withVertexFormat(DefaultVertexFormat.POSITION_TEX, VertexFormat.Mode.QUADS)
+            .build();
+
+    public static final Function<ResourceLocation, RenderType> END_CUTOUT = Util.memoize(EndCutout::new);
+
+    /// RenderType's factory for pipeline types is private, so this is its own type: the same drawing as vanilla's
+    /// composite types, with the particle texture, the end sky and the stars bound to Sampler0-2.
+    private static final class EndCutout extends RenderType {
+        EndCutout(ResourceLocation texture) {
+            this(MultiTextureStateShard.builder()
+                    .add(texture, false)
+                    .add(TheEndPortalRenderer.END_SKY_LOCATION, false)
+                    .add(STARS, false)
+                    .build());
+        }
+
+        private EndCutout(MultiTextureStateShard textures) {
+            super("arbalests_end_cutout", 1536, false, false, textures::setupRenderState, textures::clearRenderState);
+        }
+
+        @Override
+        public VertexFormat format() {
+            return END_CUTOUT_PIPELINE.getVertexFormat();
+        }
+
+        @Override
+        public VertexFormat.Mode mode() {
+            return END_CUTOUT_PIPELINE.getVertexFormatMode();
+        }
+
+        public RenderPipeline getRenderPipeline() {
+            return END_CUTOUT_PIPELINE;
+        }
+
+        @Override
+        public void draw(MeshData mesh) {
+            this.setupRenderState();
+            GpuBufferSlice transforms = RenderSystem.getDynamicUniforms().writeTransform(
+                    RenderSystem.getModelViewMatrix(), new Vector4f(1.0F, 1.0F, 1.0F, 1.0F),
+                    RenderSystem.getModelOffset(), RenderSystem.getTextureMatrix(), RenderSystem.getShaderLineWidth());
+            try (mesh) {
+                GpuBuffer vertices = END_CUTOUT_PIPELINE.getVertexFormat().uploadImmediateVertexBuffer(mesh.vertexBuffer());
+                RenderSystem.AutoStorageIndexBuffer indexBuffer = RenderSystem.getSequentialBuffer(mesh.drawState().mode());
+                GpuBuffer indices = indexBuffer.getBuffer(mesh.drawState().indexCount());
+                RenderTarget target = PARTICLES_TARGET.getRenderTarget();
+                GpuTextureView color = RenderSystem.outputColorTextureOverride != null ? RenderSystem.outputColorTextureOverride : target.getColorTextureView();
+                GpuTextureView depth = target.useDepth
+                        ? (RenderSystem.outputDepthTextureOverride != null ? RenderSystem.outputDepthTextureOverride : target.getDepthTextureView())
+                        : null;
+                try (RenderPass pass = RenderSystem.getDevice().createCommandEncoder()
+                        .createRenderPass(() -> "Arbalests cosmic particles", color, OptionalInt.empty(), depth, OptionalDouble.empty())) {
+                    pass.setPipeline(END_CUTOUT_PIPELINE);
+                    ScissorState scissor = RenderSystem.getScissorStateForRenderTypeDraws();
+                    if (scissor.enabled()) pass.enableScissor(scissor.x(), scissor.y(), scissor.width(), scissor.height());
+                    RenderSystem.bindDefaultUniforms(pass);
+                    pass.setUniform("DynamicTransforms", transforms);
+                    pass.setVertexBuffer(0, vertices);
+                    for (int i = 0; i < 3; i++) {
+                        GpuTextureView texture = RenderSystem.getShaderTexture(i);
+                        if (texture != null) pass.bindSampler("Sampler" + i, texture);
+                    }
+                    pass.setIndexBuffer(indices, indexBuffer.type());
+                    pass.drawIndexed(0, 0, mesh.drawState().indexCount(), 1);
+                }
+            }
+            this.clearRenderState();
+        }
+    }
+    *///?} else if >=1.21.5 && <1.21.6 {
     /*public static final ResourceLocation STARS = Arbalests.identifierOf("textures/particle/white_stars.png");
 
     // 1.21.5 draws with render pipelines; vanilla's end portal is one too, with the same uniforms

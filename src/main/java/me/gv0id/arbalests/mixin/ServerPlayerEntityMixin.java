@@ -26,7 +26,7 @@ import java.util.HashMap;
 @Mixin(ServerPlayer.class)
 public abstract class ServerPlayerEntityMixin extends Player {
 
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*public ServerPlayerEntityMixin(Level world, GameProfile gameProfile) {
         super(world, gameProfile);
     }

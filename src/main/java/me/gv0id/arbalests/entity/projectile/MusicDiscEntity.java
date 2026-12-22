@@ -489,7 +489,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
 
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*@Override
     protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
         super.addAdditionalSaveData(output);

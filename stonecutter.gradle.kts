@@ -86,10 +86,12 @@ stonecutter parameters {
             // Charged projectiles are stored as ItemStackTemplate; itemCopies() gives the same list of copies
             replace(".getItems()", ".itemCopies()")
         }
-        string(current.parsed >= "1.21.11") {
-            replace("ResourceLocation", "Identifier")
+        string(current.parsed >= "1.21.6") {
             // Fabric datagen
             replace("getOrCreateTagBuilder(", "valueLookupBuilder(")
+        }
+        string(current.parsed >= "1.21.11") {
+            replace("ResourceLocation", "Identifier")
             // Classes that moved packages in 1.21.11 (also covers mixin descriptor strings)
             for (sep in listOf(".", "/")) {
                 fun move(from: String, to: String) = replace(from.replace(".", sep), to.replace(".", sep))

@@ -2,7 +2,7 @@ package me.gv0id.arbalests.util;
 
 import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
-//? if >=1.21.11 {
+//? if >=1.21.6 {
 /*import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 *///?} else {
@@ -12,7 +12,7 @@ import net.minecraft.nbt.Tag;
 
 /// Entity save data that works with raw NBT (up to 1.21.5) and ValueInput/ValueOutput (1.21.6+).
 public final class SaveData {
-    //? if >=1.21.11 {
+    //? if >=1.21.6 {
     /*private final ValueInput in;
     private final ValueOutput out;
 
