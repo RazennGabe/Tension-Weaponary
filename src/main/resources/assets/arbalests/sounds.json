@@ -1,4 +1,14 @@
 {
+  "entity.copper_disc.throw": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.throw",
+    "sounds": [
+      "arbalests:copper_disc/throw_tin_medium_0",
+      "arbalests:copper_disc/throw_tin_medium_1",
+      "arbalests:copper_disc/throw_tin_medium_2",
+      "arbalests:copper_disc/throw_tin_medium_3",
+      "arbalests:copper_disc/throw_tin_medium_4"
+    ]
+  },
   "entity.copper_disc.bounce": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.bounce",
     "sounds": [

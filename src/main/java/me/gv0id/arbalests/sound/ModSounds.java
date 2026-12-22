@@ -8,6 +8,8 @@ import net.minecraft.sounds.SoundEvent;
 /// The mod's own sounds, all CC0, from Kenney's Impact Sounds and BMacZero's Metal Impact Sounds: see
 /// assets/arbalests/sounds/copper_disc/CREDITS.txt.
 public final class ModSounds {
+    /// Being thrown: a tin knock.
+    public static final SoundEvent COPPER_DISC_THROW = register("entity.copper_disc.throw");
     /// Bouncing off a block: a metal thud or clink.
     public static final SoundEvent COPPER_DISC_BOUNCE = register("entity.copper_disc.bounce");
     /// Skipping off water: a light knock.

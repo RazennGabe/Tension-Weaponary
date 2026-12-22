@@ -8,7 +8,6 @@ import net.minecraft.core.particles.ParticleType;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.stats.Stats;
 import net.minecraft.util.ARGB;
@@ -122,7 +121,7 @@ public class CopperDiscItem extends Item {
             itemStack.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
         }
         world.playSound(
-                null, user.getX(), user.getY(), user.getZ(), SoundEvents.COPPER_TRAPDOOR_OPEN, SoundSource.PLAYERS, 0.6F, 1.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F)
+                null, user.getX(), user.getY(), user.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_THROW, SoundSource.PLAYERS, 0.8F, 1.0F / (world.getRandom().nextFloat() * 0.2F + 0.9F)
         );
         if (world instanceof ServerLevel serverWorld) {
             ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();
