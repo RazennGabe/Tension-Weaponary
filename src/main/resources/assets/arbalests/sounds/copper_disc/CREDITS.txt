@@ -4,6 +4,7 @@ Kenney "Impact Sounds" (kenney.nl), see LICENSE-Kenney-Impact-Sounds-CC0.txt:
   metal_medium_0..4.ogg         <- impact_metal_medium_000..004   (hitting a mob)
   return_bell_0..1.ogg          <- impact_bell_heavy_000..001     (turning back)
   water_generic_light_0..4.ogg  <- impact_generic_light_000..004  (skipping off water)
+  projectile_deflect_glass_light_3.ogg <- impact_glass_light_003  (deflecting off another projectile)
 
 "Metal Impact Sounds" by BMacZero, https://opengameart.org/content/metal-impact-sounds:
   deflect_bing1.ogg   <- bing1.wav     (deflection)

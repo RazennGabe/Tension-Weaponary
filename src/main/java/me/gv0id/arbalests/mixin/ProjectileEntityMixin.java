@@ -28,7 +28,13 @@ public class ProjectileEntityMixin {
     boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){
     //?}
         // The projectile that was hit counts as the deflector (vanilla passes the hit entity)
-        return original.call(instance, deflection, (Projectile)(Object)this, owner, fromAttack);
+        boolean deflected = original.call(instance, deflection, (Projectile)(Object)this, owner, fromAttack);
+        // A disc knocking another projectile away (a disc being knocked away plays it itself)
+        if (deflected && (Object)this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc
+                && !(instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)) {
+            disc.projectileDeflectSound();
+        }
+        return deflected;
     }
 
 }

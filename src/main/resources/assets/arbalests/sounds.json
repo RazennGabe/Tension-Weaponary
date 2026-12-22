@@ -1,22 +1,48 @@
 {
   "entity.copper_disc.bounce": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.bounce",
-    "sounds": ["arbalests:copper_disc/surface_thud2", "arbalests:copper_disc/surface_clink1"]
+    "sounds": [
+      "arbalests:copper_disc/surface_thud2",
+      "arbalests:copper_disc/surface_clink1"
+    ]
   },
   "entity.copper_disc.water_bounce": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.water_bounce",
-    "sounds": ["arbalests:copper_disc/water_generic_light_0", "arbalests:copper_disc/water_generic_light_1", "arbalests:copper_disc/water_generic_light_2", "arbalests:copper_disc/water_generic_light_3", "arbalests:copper_disc/water_generic_light_4"]
+    "sounds": [
+      "arbalests:copper_disc/water_generic_light_0",
+      "arbalests:copper_disc/water_generic_light_1",
+      "arbalests:copper_disc/water_generic_light_2",
+      "arbalests:copper_disc/water_generic_light_3",
+      "arbalests:copper_disc/water_generic_light_4"
+    ]
   },
   "entity.copper_disc.hit": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.hit",
-    "sounds": ["arbalests:copper_disc/metal_medium_0", "arbalests:copper_disc/metal_medium_1", "arbalests:copper_disc/metal_medium_2", "arbalests:copper_disc/metal_medium_3", "arbalests:copper_disc/metal_medium_4"]
+    "sounds": [
+      "arbalests:copper_disc/metal_medium_0",
+      "arbalests:copper_disc/metal_medium_1",
+      "arbalests:copper_disc/metal_medium_2",
+      "arbalests:copper_disc/metal_medium_3",
+      "arbalests:copper_disc/metal_medium_4"
+    ]
   },
   "entity.copper_disc.deflect": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.deflect",
-    "sounds": ["arbalests:copper_disc/deflect_bing1"]
+    "sounds": [
+      "arbalests:copper_disc/deflect_bing1"
+    ]
   },
   "entity.copper_disc.return": {
     "subtitle": "subtitles.arbalests.entity.copper_disc.return",
-    "sounds": ["arbalests:copper_disc/return_bell_0", "arbalests:copper_disc/return_bell_1"]
+    "sounds": [
+      "arbalests:copper_disc/return_bell_0",
+      "arbalests:copper_disc/return_bell_1"
+    ]
+  },
+  "entity.copper_disc.projectile_deflect": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.projectile_deflect",
+    "sounds": [
+      "arbalests:copper_disc/projectile_deflect_glass_light_3"
+    ]
   }
 }
