@@ -1148,21 +1148,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
     }
 
-    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks fly out of it now and then.
+    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks float up out of it now and then.
     private void restingSparks() {
         if (this.random.nextFloat() > RESTING_SPARK_CHANCE) return;
-        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-        // Out from the disc every way, mostly sideways and up
-        double angle = this.random.nextDouble() * Mth.TWO_PI;
-        double speed = RESTING_SPARK_SPEED * (0.5 + this.random.nextDouble());
-        double up = this.random.nextDouble() * 0.6;
+        Vec3 at = this.position().add((this.random.nextDouble() - 0.5) * 0.4, RENDER_HEIGHT, (this.random.nextDouble() - 0.5) * 0.4);
+        // Slowly up, drifting a little
         this.level().addParticle(ModParticles.COSMIC_SPARK, at.x, at.y, at.z,
-                Math.cos(angle) * speed, up * speed, Math.sin(angle) * speed);
+                (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT,
+                RESTING_SPARK_RISE * (0.6 + this.random.nextDouble() * 0.8),
+                (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT);
     }
 
-    /// Chance a tick that a resting Cosmic Disc gives off a spark, and how fast it flies out (blocks per tick).
+    /// Chance a tick that a resting Cosmic Disc gives off a spark, how fast it rises and drifts (blocks per tick).
     private static final float RESTING_SPARK_CHANCE = 0.35F;
-    private static final double RESTING_SPARK_SPEED = 0.08;
+    private static final double RESTING_SPARK_RISE = 0.08;
+    private static final double RESTING_SPARK_DRIFT = 0.02;
 
     /// A cosmic disc sets off cosmic sonic booms now and then as it flies.
     private void cosmicBooms() {
