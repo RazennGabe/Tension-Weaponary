@@ -96,6 +96,15 @@ public final class DiscSongPlayer {
         }
     }
 
+    /// Where a sound of the disc plays: for its owner, MusicDiscEntity.OWNER_HEARING times closer to them, so they
+    /// hear it from that much further; for everyone else, where it is.
+    private static Vec3 heardAt(MusicDiscEntity disc, Vec3 pos) {
+        net.minecraft.world.entity.player.Player local = Minecraft.getInstance().player;
+        if (local == null || disc.getOwner() != local) return pos;
+        Vec3 ear = local.getEyePosition();
+        return ear.add(pos.subtract(ear).scale(1.0 / MusicDiscEntity.OWNER_HEARING));
+    }
+
     private static Player player(MusicDiscEntity disc) {
         Player player = PLAYERS.get(disc);
         if (player == null || !player.matches(disc)) {
@@ -215,6 +224,7 @@ public final class DiscSongPlayer {
         }
 
         private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume, Vec3 pos) {
+            pos = heardAt(disc, pos);
             for (Note note : chord.notes()) {
                 Voice voice = Voice.of(note, instrument);
                 disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,

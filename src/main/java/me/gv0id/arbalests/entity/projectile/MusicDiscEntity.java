@@ -229,8 +229,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // A disc with a record also plays its song's note (on the clients)
-                    this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
-                    this.playSound(SoundEvents.COPPER_BULB_TURN_ON, 2.0F, 1.1F + this.random.nextFloat() * 0.2F);
+                    this.discSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
+                    this.discSound(SoundEvents.COPPER_BULB_TURN_ON, 2.0F, 1.1F + this.random.nextFloat() * 0.2F);
                     if (!this.getRecord().isEmpty()) this.getEntityData().set(RETURN_CUES, this.getEntityData().get(RETURN_CUES) + 1);
                 }
 
@@ -338,8 +338,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setBoundingBox(defaultBoundingBox);
         // A disc with a record also plays its song's note (on the clients)
         if (!this.level().isClientSide()) {
-            this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
-            this.playSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
+            this.discSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
+            this.discSound(SoundEvents.COPPER_DOOR_CLOSE, 1.0F, 1.3F + this.random.nextFloat() * 0.2F);
             if (!this.getRecord().isEmpty()) this.getEntityData().set(DEFLECT_CUES, this.getEntityData().get(DEFLECT_CUES) + 1);
         }
     }
@@ -428,7 +428,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.setPos(this.getX(), surface + SURFACE_GAP, this.getZ());
         this.setDeltaMovement(velocity.x * SKIP_FRICTION, -velocity.y * BOUNCE_STRENGHT, velocity.z * SKIP_FRICTION);
         this.markMoved();
-        this.playSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
+        this.discSound(SoundEvents.GENERIC_SPLASH, 0.3F, 1.6F + this.random.nextFloat() * 0.2F);
         this.addFlightTime();
         return true;
     }
@@ -460,13 +460,31 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return items.isEmpty() ? ItemStack.EMPTY : items.getFirst();
     }
 
+    /// How many times further than others the disc's owner hears its sounds.
+    public static final double OWNER_HEARING = 3.0;
+
+    /// Plays a sound of the disc for everyone around. Its owner hears it from OWNER_HEARING times further: for them it
+    /// plays that much closer, along the line from them to the disc, so it still comes from the disc's direction.
+    private void discSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
+        if (this.level().isClientSide()) return;
+        net.minecraft.world.entity.player.Player except = this.getOwner() instanceof ServerPlayer owner ? owner : null;
+        this.level().playSound(except, this.getX(), this.getY(), this.getZ(), sound, this.getSoundSource(), volume, pitch);
+        if (except instanceof ServerPlayer owner && owner.level() == this.level()) {
+            Vec3 ear = owner.getEyePosition();
+            Vec3 at = ear.add(this.position().subtract(ear).scale(1.0 / OWNER_HEARING));
+            owner.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                    net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(sound), this.getSoundSource(),
+                    at.x, at.y, at.z, volume, pitch, this.random.nextLong()));
+        }
+    }
+
     /// The sound of a bounce or hit: the given sound with a sharp copper clank, and with a record, the note its song is
     /// on (played on the clients).
     private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
         if (!this.getRecord().isEmpty()) this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
-        this.playSound(sound, volume * 0.6F, pitch);
-        this.playSound(SoundEvents.COPPER_TRAPDOOR_CLOSE, 0.6F * volume, 1.5F + this.random.nextFloat() * 0.3F);
+        this.discSound(sound, volume * 0.6F, pitch);
+        this.discSound(SoundEvents.COPPER_TRAPDOOR_CLOSE, 0.6F * volume, 1.5F + this.random.nextFloat() * 0.3F);
     }
 
     @Override
