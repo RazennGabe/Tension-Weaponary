@@ -82,6 +82,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
     public static java.util.function.Consumer<MusicDiscEntity> SONG_TICK = disc -> {};
     public static java.util.function.Consumer<MusicDiscEntity> SONG_FORGET = disc -> {};
+    /// Client side: strikes the note the carried disc's song is on, for a bounce or hit.
+    public static java.util.function.Consumer<MusicDiscEntity> SONG_HIT = disc -> {};
+    /// Counts bounces and hits, so clients hear each one (only those after the disc reached them).
+    private static final EntityDataAccessor<Integer> SONG_CUES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    private int heardCues = -1;
 
     private Direction facing = Direction.SOUTH;
     public float ROTATION_SPEED = 105;
@@ -149,6 +154,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.level().isClientSide()) {
             this.tickSpin();
+            if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
             if (!this.getRecord().isEmpty()) SONG_TICK.accept(this);
         }
         if (this.inGroundTime < 1){
@@ -438,6 +444,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void impactSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch) {
         if (this.level().isClientSide()) return;
         this.playSound(sound, volume * 0.6F, pitch);
+        if (!this.getRecord().isEmpty()) this.getEntityData().set(SONG_CUES, this.getEntityData().get(SONG_CUES) + 1);
         this.playSound(SoundEvents.ANVIL_LAND, 0.25F * volume, 1.7F + this.random.nextFloat() * 0.3F);
     }
 
@@ -826,6 +833,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
+        builder.define(SONG_CUES, 0);
         builder.define(ITEM_STACK, getDefaultPickupItem());
         builder.define(ROTATION, 0F);
     }
@@ -844,6 +852,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void onSyncedDataUpdated(EntityDataAccessor<?> data) {
         if (data.equals(ITEM_STACK)) {
             this.setAsStackHolder(this.getStack());
+        }
+        if (data.equals(SONG_CUES) && this.level().isClientSide()) {
+            int cues = this.getEntityData().get(SONG_CUES);
+            if (this.heardCues >= 0 && cues > this.heardCues) SONG_HIT.accept(this);
+            this.heardCues = cues;
         }
     }
 

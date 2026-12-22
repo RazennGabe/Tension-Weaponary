@@ -37,6 +37,8 @@ public final class DiscSongPlayer {
     private static final int MAX_VOICES = 3;
     /// Soft: it plays the whole time the disc is out.
     private static final float VOLUME = 0.45F;
+    /// The note a hit strikes.
+    private static final float HIT_VOLUME = 0.9F;
 
     private static final Map<MusicDiscEntity, Player> PLAYERS = new WeakHashMap<>();
     /// Songs read so far, by file; an empty list stands for a missing or broken file.
@@ -55,6 +57,17 @@ public final class DiscSongPlayer {
             PLAYERS.put(disc, player);
         }
         player.tick(disc);
+    }
+
+    /// Called on the client when the disc bounces or hits something: plays the note its song is on at this tick,
+    /// on iron xylophone, so discs carrying the same song that hit on the same tick play the same note.
+    public static void hit(MusicDiscEntity disc) {
+        Player player = PLAYERS.get(disc);
+        if (player == null || !player.matches(disc)) {
+            player = Player.open(disc);
+            PLAYERS.put(disc, player);
+        }
+        player.hit(disc);
     }
 
     /// Called when a disc is gone.
@@ -99,7 +112,7 @@ public final class DiscSongPlayer {
         /// Plays the chords the song's clock passed since the last tick.
         void tick(MusicDiscEntity disc) {
             List<Chord> chords = this.song.chords();
-            double now = this.song.position();
+            double now = this.song.position(disc.level().getGameTime());
             if (this.last < 0.0) {
                 // Join the song where it is, without replaying what came before
                 this.next = firstAtOrAfter(chords, now);
@@ -112,16 +125,29 @@ public final class DiscSongPlayer {
             this.last = now;
         }
 
+        /// The note the song is on at this tick (the last one started), struck on metal.
+        void hit(MusicDiscEntity disc) {
+            List<Chord> chords = this.song.chords();
+            double now = this.song.position(disc.level().getGameTime());
+            int at = firstAtOrAfter(chords, now + 1e-9) - 1;
+            Chord chord = chords.get(at < 0 ? chords.size() - 1 : at);
+            play(disc, chord, NoteBlockInstrument.IRON_XYLOPHONE, HIT_VOLUME);
+        }
+
         private void playUntil(MusicDiscEntity disc, List<Chord> chords, double time) {
-            Vec3 pos = disc.position();
             // A few chords a tick at most, so a hitch doesn't play a pile of notes at once
             for (int played = 0; this.next < chords.size() && chords.get(this.next).time() <= time; this.next++) {
                 if (played++ >= 4) continue;
-                for (Note note : chords.get(this.next).notes()) {
-                    Voice voice = Voice.of(note);
-                    disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
-                            VOLUME * note.volume(), voice.pitch(), false);
-                }
+                play(disc, chords.get(this.next), null, VOLUME);
+            }
+        }
+
+        private static void play(MusicDiscEntity disc, Chord chord, NoteBlockInstrument instrument, float volume) {
+            Vec3 pos = disc.position();
+            for (Note note : chord.notes()) {
+                Voice voice = Voice.of(note, instrument);
+                disc.level().playLocalSound(pos.x, pos.y, pos.z, voice.sound(), SoundSource.RECORDS,
+                        volume * note.volume(), voice.pitch(), false);
             }
         }
 
@@ -149,7 +175,7 @@ public final class DiscSongPlayer {
                 Midi midi = Midi.read(in.readAllBytes());
                 List<Chord> chords = simplify(midi.notes, midi.secondsPerTick());
                 double length = Math.max(midi.lastTick * midi.secondsPerTick(),
-                        chords.isEmpty() ? 0.0 : chords.getLast().time() + 0.25);
+                        chords.isEmpty() ? 0.0 : chords.get(chords.size() - 1).time() + 0.25);
                 return new Song(chords, length);
             } catch (IOException | RuntimeException e) {
                 Arbalests.LOGGER.warn("Couldn't read disc song {}: {}", id, e.toString());
@@ -194,20 +220,30 @@ public final class DiscSongPlayer {
         return new Song(chords, scale.length * 0.25);
     }
 
-    /// A song: its chords in order, how long it lasts (in seconds), and its clock: the real time it started at,
-    /// from a random point of the song.
-    record Song(List<Chord> chords, double length, long startMillis, double startAt) {
+    /// A song: its chords in order, how long it lasts (in seconds), and its clock, which counts game ticks: the tick
+    /// the first disc played it on, and the random point of the song it started from.
+    static final class Song {
         static final Song EMPTY = new Song(List.of(), 0.0);
+        private final List<Chord> chords;
+        private final double length;
+        private final double startAt;
+        private long startTick = Long.MIN_VALUE;
 
         Song(List<Chord> chords, double length) {
-            this(chords, length, System.currentTimeMillis(), Math.random() * length);
+            this.chords = chords;
+            this.length = length;
+            this.startAt = Math.random() * length;
         }
 
-        /// Where the song is now, in seconds.
-        double position() {
+        List<Chord> chords() {
+            return this.chords;
+        }
+
+        /// Where the song is at the given game tick, in seconds.
+        double position(long gameTime) {
             if (this.length <= 0.0) return 0.0;
-            double elapsed = (System.currentTimeMillis() - this.startMillis) / 1000.0;
-            return (this.startAt + elapsed) % this.length;
+            if (this.startTick == Long.MIN_VALUE || gameTime < this.startTick) this.startTick = gameTime;
+            return (this.startAt + (gameTime - this.startTick) * 0.05) % this.length;
         }
     }
 
@@ -224,9 +260,10 @@ public final class DiscSongPlayer {
 
     /// How a note sounds on a note block: the instrument closest to the MIDI one, at a pitch inside its range.
     private record Voice(SoundEvent sound, float pitch) {
-        static Voice of(Note note) {
+        /// The note on its own instrument, or on the given one (not for drums).
+        static Voice of(Note note, NoteBlockInstrument on) {
             if (note.drum()) return new Voice(sound(drum(note.key())), 1.0F);
-            NoteBlockInstrument instrument = instrument(note.program());
+            NoteBlockInstrument instrument = on != null ? on : instrument(note.program());
             // A note block plays an octave either side of its instrument's F#: fold the key in by octaves
             int center = 66 + octaveShift(instrument) * 12;
             int key = note.key();
