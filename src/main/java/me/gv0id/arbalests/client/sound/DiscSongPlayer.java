@@ -157,6 +157,11 @@ public final class DiscSongPlayer {
         void tick(MusicDiscEntity disc) {
             List<Chord> chords = this.song.chords();
             double now = this.song.position(disc.level().getGameTime());
+            if (!flying(disc)) {
+                // A disc at rest is silent; the song's clock goes on, and it joins it again once it moves
+                this.last = -1.0;
+                return;
+            }
             if (this.last < 0.0) {
                 // Join the song where it is, without replaying what came before
                 this.next = firstAtOrAfter(chords, now);
@@ -168,6 +173,11 @@ public final class DiscSongPlayer {
             this.playUntil(disc, chords, now);
             this.last = now;
             if (disc.getDeltaMovement().lengthSqr() > 0.01 && Math.random() < FLIGHT_PARTICLE_CHANCE) flightParticle(disc);
+        }
+
+        /// Whether the disc is in flight: moving, and not lying on or stuck in a block.
+        private static boolean flying(MusicDiscEntity disc) {
+            return disc.getDeltaMovement().lengthSqr() > 0.01 && !disc.atRest();
         }
 
         /// A note particle at a random point around the rim, in the plane of the disc's face, coloured like the note

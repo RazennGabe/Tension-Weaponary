@@ -392,10 +392,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // On the way back it only glances off blocks, until it starts passing through them; too slow to get
             // clear (stuck in a corner) and it passes through right away
             // After a moment it may clip through instead: when the aimed bounce would leave it pointing further
-            // from its owner than it already is, it keeps going straight through
+            // from its owner than it already is (a lower cosine to the owner), it keeps going straight through
             Vec3 bounced = this.bounced(blockHitResult, vel, RETURN_BOUNCE, this.getOwner());
             if (this.returnTimer >= RETURN_SOLID_TICKS
-                    && this.misalignment(vel, blockHitResult.getLocation()) <= this.misalignment(bounced, blockHitResult.getLocation())) {
+                    && this.alignment(vel, blockHitResult.getLocation()) >= this.alignment(bounced, blockHitResult.getLocation())) {
                 this.clipThrough();
             } else {
                 this.bounceOff(blockHitResult, vel, RETURN_BOUNCE, this.getOwner());
@@ -429,13 +429,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.bounceOff(hit, velocity, strength, null);
     }
 
-    /// The angle (radians) between a direction and the line from a point to the owner's eyes.
-    private double misalignment(Vec3 direction, Vec3 from) {
+    /// The cosine between a direction and the line from a point to the owner's eyes: 1 straight at them, -1 away.
+    private double alignment(Vec3 direction, Vec3 from) {
         Entity owner = this.getOwner();
-        if (owner == null || direction.lengthSqr() < 1.0E-8) return Math.PI;
+        if (owner == null || direction.lengthSqr() < 1.0E-8) return -1.0;
         Vec3 toOwner = owner.getEyePosition().subtract(from);
-        if (toOwner.lengthSqr() < 1.0E-8) return 0.0;
-        return Math.acos(Math.max(-1.0, Math.min(1.0, direction.normalize().dot(toOwner.normalize()))));
+        if (toOwner.lengthSqr() < 1.0E-8) return 1.0;
+        return direction.dot(toOwner) / Math.sqrt(direction.lengthSqr() * toOwner.lengthSqr());
     }
 
     /// Keeps flying as it was, through the block it hit, until it is out of the blocks again.
@@ -531,6 +531,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     /// The music disc this disc carries (empty if none).
+    /// Whether it lies on or is stuck in a block.
+    public boolean atRest() {
+        return this.inGroundTime > 0;
+    }
+
     public ItemStack getRecord() {
         ChargedProjectiles records = this.getStack().get(DataComponents.CHARGED_PROJECTILES);
         if (records == null) return ItemStack.EMPTY;
