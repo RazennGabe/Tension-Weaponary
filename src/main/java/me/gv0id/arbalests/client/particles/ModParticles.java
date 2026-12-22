@@ -84,6 +84,8 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SONIC_BEAM,
                 (spriteProvider) -> new LazerBeamParticle.Factory(spriteProvider, 0.5f, -1F, 1.0F, 0.0F , 5));
 
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.SPEED_LINE, SpeedLineParticle.Factory::new);
+
         // Disc Trails
         registrar.register(me.gv0id.arbalests.particle.ModParticles.TRAIL, ModParticles::defaultDiscFactory);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.GENERIC_DISC_TRAIL, ModParticles::defaultDiscFactory);
