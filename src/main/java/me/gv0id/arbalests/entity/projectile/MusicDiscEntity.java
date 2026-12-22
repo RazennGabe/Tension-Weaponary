@@ -77,6 +77,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private static final EntityDataAccessor<ItemStack> ITEM_STACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.ITEM_STACK);
     private static final EntityDataAccessor<Float> ROTATION = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
+    /// Spin: how fast the disc spins (1 for a throw). With it, the disc spins faster on screen, falls less, skips on
+    /// water more easily and climbs toward the surface in water, all growing exponentially with it (see spinPower).
+    /// It fades slowly in flight, faster in water.
+    private static final EntityDataAccessor<Float> SPIN = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
     /// Counts bounces and hits, so clients know when to play the next piece of the disc's song.
 
     /// Client side: plays the carried disc's song while the disc is out (set by the client, a no-op on servers).
@@ -139,8 +143,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     protected double getDefaultGravity() {
         // A thrown disc glides: lighter than an arrow on the way out, and none while it homes back to its owner
-        if (this.BOOMERANG && this.getOwner() != null) return this.returning() ? 0.0 : DISC_GRAVITY - this.lift();
-        return super.getDefaultGravity();
+        if (this.BOOMERANG && this.getOwner() != null) {
+            if (this.returning()) return 0.0;
+            return (DISC_GRAVITY - this.lift()) * this.spinGravity();
+        }
+        return super.getDefaultGravity() * this.spinGravity();
     }
 
     private static final double DISC_GRAVITY = 0.03;
@@ -158,6 +165,68 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         double level = Math.sqrt(horizontal / total);
         return DISC_GRAVITY * Math.min(1.0, horizontal / (FULL_LIFT_SPEED * FULL_LIFT_SPEED)) * level;
     }
+    public float getSpinAmount() {
+        return this.getEntityData().get(SPIN);
+    }
+
+    public void setSpinAmount(float spin) {
+        this.spinAmount = Math.max(0.0F, spin);
+        this.getEntityData().set(SPIN, this.spinAmount);
+    }
+
+    /// The server's spin; the synced copy is only updated when it has changed enough to notice.
+    private float spinAmount = THROW_SPIN;
+
+    /// What spin does, exponential in it: 0 without spin, 1 at a throw's spin, e^spin - 1 over e - 1 above.
+    private double spinPower() {
+        double spin = this.level().isClientSide() ? this.getSpinAmount() : this.spinAmount;
+        return (Math.exp(spin) - 1.0) / (Math.E - 1.0);
+    }
+
+    /// Share of its weight a spinning disc still feels: spin keeps it up.
+    private double spinGravity() {
+        return 1.0 / (1.0 + SPIN_GRAVITY * this.spinPower());
+    }
+
+    private void tickSpinAmount(boolean inWater) {
+        if (this.level().isClientSide() || this.inGroundTime > 0) return;
+        this.spinAmount *= inWater ? SPIN_KEEP_WATER : SPIN_KEEP;
+        if (Math.abs(this.spinAmount - this.getEntityData().get(SPIN)) > 0.02F) this.getEntityData().set(SPIN, this.spinAmount);
+    }
+
+    /// Spin of a thrown disc, and of one shot from the crossbow.
+    public static final float THROW_SPIN = 1.0F;
+    public static final float CROSSBOW_SPIN = 2.5F;
+    /// Share of its spin a disc keeps each tick in the air (about half after 10 seconds), and in water.
+    private static final float SPIN_KEEP = 0.9965F;
+    private static final float SPIN_KEEP_WATER = 0.96F;
+    /// Share of its spin a disc keeps each time it skips on water.
+    private static final float SPIN_KEEP_SKIP = 0.9F;
+    /// How strongly spin holds the disc up: its weight is divided by 1 + this × spin power.
+    private static final double SPIN_GRAVITY = 0.25;
+    /// Speed toward the surface (blocks per tick) a spinning disc gains each tick in water, per spin power, at full
+    /// sideways speed (WATER_LIFT_SPEED or more).
+    private static final double SPIN_WATER_LIFT = 0.008;
+    private static final double WATER_LIFT_SPEED = 0.6;
+    /// How much spin helps a skip: the disc skips as if this much (plus this much more per spin power) as fast.
+    private static final double SKIP_SPIN_BASE = 0.4;
+    private static final double SKIP_SPIN_GAIN = 0.6;
+    /// Most the disc turns on screen in a tick, in degrees (past half a turn it would seem to spin backwards).
+    private static final float MAX_SPIN_STEP = 170.0F;
+
+    /// Degrees the disc turns each tick: its spin's worth.
+    private float spinStep() {
+        float spin = this.level().isClientSide() ? this.getSpinAmount() : this.spinAmount;
+        return Math.min(MAX_SPIN_STEP, ROTATION_SPEED * spin);
+    }
+
+    /// Set by the crossbow: a sonic boom where the disc leaves it, on its first tick.
+    private boolean launchBoom;
+
+    public void launchBoom() {
+        this.launchBoom = true;
+    }
+
     /// Hitting a block slower than this (blocks per tick) ends the bouncing.
     private static final double MIN_BOUNCE_SPEED = 0.3;
     /// Ticks a returning disc waits for a missing owner (a relog) before it gives up and falls.
@@ -178,6 +247,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public void tick() {
         this.movedAt = this.level().getGameTime();
+        if (this.launchBoom && !this.level().isClientSide() && this.getDeltaMovement().lengthSqr() > 1.0E-6) {
+            this.launchBoom = false;
+            Vec3 d = this.getDeltaMovement();
+            this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(d.normalize().scale(LAUNCH_BOOM_AHEAD)), 0.0F);
+        }
         if (this.getStack() == null || this.getStack().getItem() == Items.AIR) {
             this.discard();
         }
@@ -194,7 +268,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.inGroundTime < 1){
             float rotation = this.getEntityData().get(ROTATION);
-            this.getEntityData().set(ROTATION, (rotation + ROTATION_SPEED) % 360);
+            this.getEntityData().set(ROTATION, (rotation + this.spinStep()) % 360);
             this.ground = false;
 
             //this.setVelocity(this.getVelocity().add(0,Math.min( (float)(ROTATION_SPEED * (this.getVelocity().lengthSquared()) / 1000), 0.04),0));
@@ -284,6 +358,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // The game only notices water at the start of a tick, so a disc that just dived in would sit a whole tick under
         // the surface before skipping (dipping its trail into the water): check where it is now
         boolean inWater = this.isInWater() || this.level().getFluidState(this.blockPosition()).is(net.minecraft.tags.FluidTags.WATER);
+        this.tickSpinAmount(inWater);
         if (inWater){
             if (!wasInWater && !this.isNoPhysics() && this.skipOnWater()) {
                 wasInWater = false;
@@ -292,6 +367,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 if (!wasInWater) this.surfaceRing();
                 wasInWater = true;
                 this.wakeRings();
+                // A spinning disc planes up toward the surface, the more the faster it goes sideways
+                if (!this.isNoPhysics() && !this.level().isClientSide()) {
+                    double sideways = Math.min(1.0, this.getDeltaMovement().horizontalDistance() / WATER_LIFT_SPEED);
+                    this.setDeltaMovement(this.getDeltaMovement().add(0.0, SPIN_WATER_LIFT * this.spinPower() * sideways, 0.0));
+                }
             }
         } else if (inGroundTime < 1){
             wasInWater = false;
@@ -407,6 +487,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Knocked by another disc: the coloured redirect ring; by any other projectile: the coloured strike
             if (deflector instanceof Projectile && !(deflector instanceof MusicDiscEntity)) this.clashRing();
             if (deflector instanceof Player) {
+                // Struck by a player: spinning at least as fast as when thrown
+                this.setSpinAmount(Math.max(this.spinAmount, THROW_SPIN));
                 this.strikeEffect(ModParticles.DISC_BOOM);
                 // With a small white sonic boom ring
                 this.shockwave(ModParticles.DISC_STRIKE_RING);
@@ -724,7 +806,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (velocity.y >= 0.0 || horizontal < 1.0E-4 || -velocity.y > horizontal * SKIP_MAX_SLOPE) return false;
         // The flatter it comes in, the slower it can be and still skip
         double steepness = Math.min(1.0, -velocity.y / (horizontal * SKIP_MAX_SLOPE));
-        if (horizontal < SKIP_MIN_SPEED_FLAT + (SKIP_MIN_SPEED_STEEP - SKIP_MIN_SPEED_FLAT) * steepness) return false;
+        // Spin helps it skip: it counts as faster the more it spins (and slower with little spin)
+        double grip = SKIP_SPIN_BASE + SKIP_SPIN_GAIN * this.spinPower();
+        if (horizontal * grip < SKIP_MIN_SPEED_FLAT + (SKIP_MIN_SPEED_STEEP - SKIP_MIN_SPEED_FLAT) * steepness) return false;
         BlockPos pos = this.blockPosition();
         net.minecraft.world.level.material.FluidState fluid = this.level().getFluidState(pos);
         if (!fluid.is(net.minecraft.tags.FluidTags.WATER)) {
@@ -755,6 +839,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Skipping on water keeps it going longer than a bounce off a block
         this.addFlightTime(SKIP_TIME);
         this.flightTicks = Math.max(0, this.flightTicks - SKIP_TIME);
+        this.setSpinAmount(this.spinAmount * SPIN_KEEP_SKIP);
         return true;
     }
 
@@ -907,6 +992,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double STRIKE_EFFECT_AHEAD = 0.4;
     /// How far behind the disc the ring for setting off toward a target appears.
     private static final double LOCK_RING_BEHIND = 0.2;
+    /// How far ahead of the crossbow the launch sonic boom appears.
+    private static final double LAUNCH_BOOM_AHEAD = 0.3;
     /// Size of the turning-back ring, and of the rings for redirecting toward a target, against their full size.
     private static final float RETURN_RING_SIZE = 0.8F;
     private static final float REDIRECT_RING_SIZE = 0.65F;
@@ -1124,7 +1211,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         this.spinO = this.spin;
         if (this.inGroundTime < 1) {
-            this.spin += ROTATION_SPEED;
+            this.spin += this.spinStep();
         }
     }
 
@@ -1213,6 +1300,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         data.putInt("FlightTicks", this.flightTicks);
         data.putFloat("Damage", this.pDmg);
         data.putBoolean("JukeboxUsed", this.interactedWithJukebox);
+        data.putFloat("Spin", this.spinAmount);
         data.putStack("Item", this.getStack());
         if (!this.getStack().isEmpty()) {
             data.putFloat("ItemRotation", this.getRotation());
@@ -1227,6 +1315,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.flightTicks = data.getInt("FlightTicks", this.flightTicks);
         this.pDmg = data.getFloat("Damage", this.pDmg);
         this.interactedWithJukebox = data.getBoolean("JukeboxUsed", this.interactedWithJukebox);
+        this.setSpinAmount(data.getFloat("Spin", this.spinAmount));
         ItemStack itemStack = data.getStack("Item");
         this.setHeldItemStack(itemStack);
         if (!itemStack.isEmpty()) {
@@ -1276,6 +1365,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(DEFLECT_CUES, 0);
         builder.define(ITEM_STACK, getDefaultPickupItem());
         builder.define(ROTATION, 0F);
+        builder.define(SPIN, THROW_SPIN);
     }
 
     private void setAsStackHolder(ItemStack stack) {

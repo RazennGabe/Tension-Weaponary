@@ -753,7 +753,11 @@ public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
     // Disc
     public static MusicDiscEntity spawnDisc(Level world, LivingEntity shooter, ItemStack stack, ItemStack projectileStack, boolean critical){
 
-        return new MusicDiscEntity(world,shooter,projectileStack,4,false,true);
+        MusicDiscEntity disc = new MusicDiscEntity(world,shooter,projectileStack,4,false,true);
+        // Shot from the crossbow: spinning much faster than a throw, with a sonic boom as it leaves
+        disc.setSpinAmount(MusicDiscEntity.CROSSBOW_SPIN);
+        disc.launchBoom();
+        return disc;
     }
     // Sonic Boom
     public static Projectile spawnSonicBoom(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
