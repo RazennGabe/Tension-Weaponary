@@ -191,7 +191,15 @@ public class EndCrystalProjectileEntity extends AbstractHurtingProjectile implem
             else if (!this.level().isClientSide() && !this.isRemoved() && !this.explode) {
                 trigger(false);
             }
-            super.tick();
+            Vec3 bounced = this.isRemoved() ? null : this.collideWithBody();
+            if (bounced != null) {
+                // Already moved up to the block this tick: let the projectile tick run without moving again
+                this.setDeltaMovement(Vec3.ZERO);
+                super.tick();
+                this.setDeltaMovement(bounced.add(this.getDeltaMovement()));
+            } else {
+                super.tick();
+            }
         }
 
         RibbonTrailEffect.attach(ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(0.8F,1F,0.5F,0.9F), this, 1.0F, 10);
@@ -217,6 +225,44 @@ public class EndCrystalProjectileEntity extends AbstractHurtingProjectile implem
 
     public void setShowBottom(boolean showBottom) {
         this.getEntityData().set(SHOW_BOTTOM, showBottom);
+    }
+
+    /// Collides its whole body with blocks and projectiles along this tick's move; vanilla only checks a line through
+    /// its center, so the big crystal sank halfway into walls and was missed by things grazing it. With a block in
+    /// the way it moves up to it and returns its bounced speed (the axes that hit reversed); otherwise null.
+    private Vec3 collideWithBody() {
+        Vec3 delta = this.getDeltaMovement();
+        if (this.noPhysics || delta.lengthSqr() < 1.0E-7) return null;
+        if (!this.level().isClientSide()) {
+            Vec3 from = this.position();
+            EntityHitResult hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(
+                    this.level(), this, from, from.add(delta), this.getBoundingBox().expandTowards(delta).inflate(1.0),
+                    this::canHitEntity, this.getBbWidth() / 2.0F);
+            if (hit != null) {
+                this.onHitEntity(hit);
+                if (this.isRemoved()) return null;
+            }
+        }
+        Vec3 allowed = Entity.collideBoundingBox(this, delta, this.getBoundingBox(), this.level(), java.util.List.of());
+        boolean hitX = Math.abs(allowed.x - delta.x) > 1.0E-6;
+        boolean hitY = Math.abs(allowed.y - delta.y) > 1.0E-6;
+        boolean hitZ = Math.abs(allowed.z - delta.z) > 1.0E-6;
+        if (!hitX && !hitY && !hitZ) return null;
+        this.setPos(this.position().add(allowed));
+        // Let the block it hit know (the face on the axis it hit hardest)
+        double ax = hitX ? Math.abs(delta.x) : -1, ay = hitY ? Math.abs(delta.y) : -1, az = hitZ ? Math.abs(delta.z) : -1;
+        net.minecraft.core.Direction.Axis axis = ay >= ax && ay >= az ? net.minecraft.core.Direction.Axis.Y : ax >= az ? net.minecraft.core.Direction.Axis.X : net.minecraft.core.Direction.Axis.Z;
+        double along = delta.get(axis);
+        net.minecraft.core.Direction toward = net.minecraft.core.Direction.fromAxisAndDirection(axis, along > 0 ? net.minecraft.core.Direction.AxisDirection.POSITIVE : net.minecraft.core.Direction.AxisDirection.NEGATIVE);
+        double reach = (axis == net.minecraft.core.Direction.Axis.Y ? this.getBbHeight() : this.getBbWidth()) / 2.0 + 0.05;
+        Vec3 center = this.getBoundingBox().getCenter();
+        Vec3 touch = center.add(Compat.unitVec(toward).scale(reach));
+        net.minecraft.core.BlockPos blockPos = net.minecraft.core.BlockPos.containing(touch);
+        net.minecraft.world.level.block.state.BlockState state = this.level().getBlockState(blockPos);
+        if (!state.isAir()) {
+            state.onProjectileHit(this.level(), state, new BlockHitResult(touch, toward.getOpposite(), blockPos, false), this);
+        }
+        return new Vec3(hitX ? -delta.x : delta.x, hitY ? -delta.y : delta.y, hitZ ? -delta.z : delta.z).scale(BOUNCE_STRENGTH);
     }
 
     @Override
