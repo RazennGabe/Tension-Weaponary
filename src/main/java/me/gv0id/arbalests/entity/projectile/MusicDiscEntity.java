@@ -811,6 +811,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return true;
     }
 
+    /// Cosmic sparks following a cosmic disc (client side): one or two a tick, spread along the stretch it just flew,
+    /// drifting off a little.
+    private void cosmicSparks() {
+        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        Vec3 velocity = this.getDeltaMovement();
+        int count = 1 + this.random.nextInt(2);
+        for (int i = 0; i < count; i++) {
+            Vec3 back = velocity.scale(-this.random.nextDouble());
+            double sx = (this.random.nextDouble() - 0.5) * 0.4, sy = (this.random.nextDouble() - 0.5) * 0.4, sz = (this.random.nextDouble() - 0.5) * 0.4;
+            this.level().addParticle(ModParticles.COSMIC_SPARK, at.x + back.x + sx, at.y + back.y + sy, at.z + back.z + sz,
+                    sx * 0.5, sy * 0.5, sz * 0.5);
+        }
+    }
+
     /// A cosmic disc sets off cosmic sonic booms now and then as it flies.
     private void cosmicBooms() {
         if (!this.isCosmic() || this.trackTicks % COSMIC_BOOM_EVERY != 0) return;
@@ -986,6 +1000,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.tickSpin();
             // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
             if (this.isCosmic()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
+            if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
             if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
             if (this.heardReturns < 0) this.heardReturns = this.getEntityData().get(RETURN_CUES);
             if (this.heardDeflects < 0) this.heardDeflects = this.getEntityData().get(DEFLECT_CUES);
