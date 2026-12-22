@@ -34,6 +34,8 @@ public class ModParticles{
     public static final ParticleType<AngularColoredParticleEffect> DISC_CLASH_BOOM = register("disc_clash_boom", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// The sonic boom ring with a player's strike: white, like the strike.
     public static final ParticleType<AngularColoredParticleEffect> DISC_STRIKE_RING = register("disc_strike_ring", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
+    // The shaded cosmic shockwave, sized by its spawner: a cosmic disc's rings
+    public static final ParticleType<AngularColoredParticleEffect> COSMIC_RING = register("cosmic_ring", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     // A flick's sonic boom: runs through the rainbow from the colour it is given
     public static final ParticleType<AngularColoredParticleEffect> DISC_RAINBOW_RING = register("disc_rainbow_ring", true, AngularColoredParticleEffect::createCodec, AngularColoredParticleEffect::createPacketCodec);
     /// Setting off toward a target, a tick after locking on: white and small.

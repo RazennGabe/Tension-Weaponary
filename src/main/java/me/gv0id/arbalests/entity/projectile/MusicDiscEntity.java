@@ -323,10 +323,17 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void stopTracking() {
         this.trackTarget = null;
         this.trackHeading = null;
-        if (!this.level().isClientSide()) {
-            this.getEntityData().set(COSMIC, false);
-            this.getEntityData().set(SPECIAL, false);
-        }
+        if (!this.level().isClientSide()) this.getEntityData().set(COSMIC, false);
+    }
+
+    /// The style of its effects: plain, the rainbow (flicked, special) or cosmic (a special disc reflected). It lasts
+    /// for the rest of the flight (the return included), until a plain redirect or it lands.
+    private static final int THEME_NONE = 0, THEME_RAINBOW = 1, THEME_COSMIC = 2;
+    private int theme = THEME_NONE;
+
+    private void setTheme(int theme) {
+        this.theme = theme;
+        this.getEntityData().set(SPECIAL, theme == THEME_RAINBOW);
     }
 
     public boolean isSpecial() {
@@ -391,6 +398,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 endLook = player.getLookAngle();
         boolean flick = this.hitLook.dot(endLook) <= FLICK_COS;
         if (flick) {
+            // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
+            this.setTheme(this.hitWasTracking ? THEME_COSMIC : THEME_RAINBOW);
             Entity target;
             if (this.hitWasTracking) {
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
@@ -419,7 +428,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // It curves onto its target, or with none onto the way the player ended up looking
             this.trackTarget = target;
             this.trackHeading = target == null ? endLook.normalize() : null;
-            if (!this.hitWasTracking) this.getEntityData().set(SPECIAL, true);
             this.trackClosest = Double.MAX_VALUE;
             this.trackTicks = 0;
             return;
@@ -430,7 +438,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.strike(instabilityColour(this.instabilityFraction()));
             return;
         }
-        // A plain redirect: more unstable, then locks onto the nearest target
+        // A plain redirect: more unstable, then locks onto the nearest target (and plain effects again)
+        this.setTheme(THEME_NONE);
         this.redirectedByPlayer();
         Entity target = this.targetNearest(player, null, null);
         if (target != null) {
@@ -458,8 +467,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 d = this.getDeltaMovement();
         int colour = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-        this.shockwave(ModParticles.DISC_BOOM, d, this.hitPos.add(ahead), 0.0F, colour);
-        this.shockwave(ModParticles.DISC_RAINBOW_RING, d, this.hitPos, RAINBOW_RING_SIZE, colour);
+        this.sendShockwave(ModParticles.DISC_BOOM, d, this.hitPos.add(ahead), 0.0F, colour);
+        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, d, this.hitPos, RAINBOW_RING_SIZE, colour);
         // A second, smaller one a tick later, half way round the rainbow
         this.echoTicks = 1;
         this.echoAt = this.hitPos;
@@ -477,7 +486,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private void tickEcho() {
         if (this.echoTicks <= 0 || --this.echoTicks > 0) return;
-        this.shockwave(ModParticles.DISC_RAINBOW_RING, this.echoFacing, this.echoAt, RAINBOW_ECHO_SIZE,
+        this.sendShockwave(ModParticles.DISC_RAINBOW_RING, this.echoFacing, this.echoAt, RAINBOW_ECHO_SIZE,
                 java.awt.Color.HSBtoRGB(this.echoHue, 0.7F, 1.0F) & 0xFFFFFF);
     }
 
@@ -487,8 +496,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         float hue = this.random.nextFloat();
         Vec3 d = this.getDeltaMovement();
         Vec3 ahead = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(STRIKE_EFFECT_AHEAD);
-        this.shockwave(ModParticles.COSMIC_STRIKE, d, this.hitPos.add(ahead), 0.0F, 0xFFFFFF);
-        this.shockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, this.hitPos, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
+        this.sendShockwave(ModParticles.COSMIC_STRIKE, d, this.hitPos.add(ahead), 0.0F, 0xFFFFFF);
+        this.sendShockwave(ModParticles.COSMIC_ANGULAR_BOOM, d, this.hitPos, 0.0F, java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
         if (this.level() instanceof ServerLevel server) {
             server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, this.hitPos.x, this.hitPos.y, this.hitPos.z, 0, 0.0, 0.0, 0.0, 1.0);
         }
@@ -664,6 +673,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.discard();
         }
         if (this.inGroundTime > 4) {
+            if (this.theme != THEME_NONE && !this.level().isClientSide()) this.setTheme(THEME_NONE);
             this.dealtDamage = 0;
             this.ground = true;
         }
@@ -1222,6 +1232,49 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private void shockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size, int colour) {
+        float base = baseScale(type);
+        if (this.theme == THEME_NONE || base <= 0.0F) {
+            this.sendShockwave(type, facing, at, size, colour);
+            return;
+        }
+        // Themed: the same effect in the rainbow (cycling rings) or the cosmic style, about the same size
+        boolean water = type == ModParticles.DISC_WATER_BOOM || type == ModParticles.DISC_WAKE_BOOM;
+        float ringSize = (size > 0.0F ? size : 1.0F) * base / THEMED_RING_SCALE;
+        float hue = this.random.nextFloat();
+        if (water) this.sendShockwave(type, facing, at, size, colour);
+        if (this.theme == THEME_RAINBOW) {
+            int rainbow = java.awt.Color.HSBtoRGB(hue, 0.7F, 1.0F) & 0xFFFFFF;
+            if (type == ModParticles.DISC_BOOM) this.sendShockwave(type, facing, at, size, rainbow);
+            else this.sendShockwave(ModParticles.DISC_RAINBOW_RING, facing, at, water ? ringSize * 0.6F : ringSize, rainbow);
+        } else {
+            if (type == ModParticles.DISC_BOOM) {
+                this.sendShockwave(ModParticles.COSMIC_STRIKE, facing, at, size, 0xFFFFFF);
+                if (this.level() instanceof ServerLevel server) server.sendParticles(ModParticles.SMALL_COSMIC_BOOM, at.x, at.y, at.z, 0, 0.0, 0.0, 0.0, 1.0);
+            } else {
+                this.sendShockwave(ModParticles.COSMIC_RING, facing, at, water ? ringSize * 0.6F : ringSize,
+                        java.awt.Color.HSBtoRGB(hue, 0.35F, 1.0F) & 0xFFFFFF);
+            }
+        }
+    }
+
+    /// The scale of the rings a theme swaps in (the rainbow and cosmic rings).
+    private static final float THEMED_RING_SCALE = 0.08F;
+
+    /// The scale of each plain disc effect (as registered for its particle), to size its themed stand-in alike; 0
+    /// for effects that are left as they are.
+    private static float baseScale(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type) {
+        if (type == ModParticles.DISC_BOOM) return 0.07F;
+        if (type == ModParticles.DISC_CLASH_BOOM) return 0.09F;
+        if (type == ModParticles.DISC_STRIKE_RING) return 0.08F;
+        if (type == ModParticles.DISC_LOCK_RING) return 0.025F;
+        if (type == ModParticles.DISC_TARGET_BOOM) return 0.05F;
+        if (type == ModParticles.DISC_WALL_BOOM) return 0.03F;
+        if (type == ModParticles.DISC_WATER_BOOM) return 0.06F;
+        if (type == ModParticles.DISC_WAKE_BOOM) return 0.045F;
+        return 0.0F;
+    }
+
+    private void sendShockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size, int colour) {
         if (!(this.level() instanceof ServerLevel server)) return;
         Vec3 d = facing;
         if (d.lengthSqr() < 1.0E-6) return;
