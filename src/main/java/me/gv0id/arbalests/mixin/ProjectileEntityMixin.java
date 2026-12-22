@@ -51,16 +51,6 @@ public class ProjectileEntityMixin {
     }
 
 
-    /// Arrows pass through a disc whose halo has broken (a cosmic one still knocks them away).
-    @org.spongepowered.asm.mixin.injection.Inject(method = "canHitEntity", at = @At("HEAD"), cancellable = true)
-    private void arbalests$passBrokenDiscs(Entity entity, org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof net.minecraft.world.entity.projectile.AbstractArrow
-                && !((Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)
-                && entity instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc && disc.isUnstable() && !disc.isCosmic()) {
-            cir.setReturnValue(false);
-        }
-    }
-
     /// An arrow meeting a disc whose halo has broken (a cosmic one too) glances off it: it bounces off the disc's
     /// surface, losing some speed, and the disc goes on untouched.
     @org.spongepowered.asm.mixin.injection.Inject(method = "onHit", at = @At("HEAD"), cancellable = true)
