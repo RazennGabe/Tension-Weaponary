@@ -1,5 +1,7 @@
 package me.gv0id.arbalests.entity.projectile;
 
+import me.gv0id.arbalests.util.SaveData;
+import me.gv0id.arbalests.util.Compat;
 import me.gv0id.arbalests.Arbalests;
 import me.gv0id.arbalests.entity.ModEntityType;
 import me.gv0id.arbalests.item.ModItems;
@@ -7,42 +9,45 @@ import me.gv0id.arbalests.item.custom.CopperDiscItem;
 import me.gv0id.arbalests.particle.ModParticles;
 import me.gv0id.arbalests.particle.AngularColoredParticleEffect;
 import me.gv0id.arbalests.particle.TrailParticleEffect;
-import net.minecraft.block.Block;
-import net.minecraft.block.JukeboxBlock;
-import net.minecraft.block.entity.JukeboxBlockEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ChargedProjectilesComponent;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.ProjectileDeflection;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.data.DataTracker;
-import net.minecraft.entity.data.TrackedData;
-import net.minecraft.entity.data.TrackedDataHandlerRegistry;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.nbt.NbtCompound;
-import net.minecraft.nbt.NbtElement;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.*;
-import net.minecraft.world.RaycastContext;
-import net.minecraft.world.World;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.JukeboxBlock;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.*;
 
-public class MusicDiscEntity extends PersistentProjectileEntity {
+public class MusicDiscEntity extends AbstractArrow {
     private int dealtDamage = 3;
     private int returnSpeed = 3;
     private Entity lastAffected = null;
@@ -55,12 +60,12 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
     public float MAX_DAMAGE = 6;
     public float pDmg = 2;
 
-    Vec3d previousEyePos = null;
-    Vec3d previousRYP = null;
+    Vec3 previousEyePos = null;
+    Vec3 previousRYP = null;
 
     public boolean ground = false;
 
-    public Box defaultBoundingBox;
+    public AABB defaultBoundingBox;
 
     public float PARRY_TIME = 3;
     public float parryCountDown = PARRY_TIME;
@@ -69,30 +74,30 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
     public ParticleType<TrailParticleEffect> particleType = ModParticles.TRAIL;
 
-    private static final TrackedData<ItemStack> ITEM_STACK = DataTracker.registerData(MusicDiscEntity.class, TrackedDataHandlerRegistry.ITEM_STACK);
-    private static final TrackedData<Float> ROTATION = DataTracker.registerData(MusicDiscEntity.class, TrackedDataHandlerRegistry.FLOAT);
+    private static final EntityDataAccessor<ItemStack> ITEM_STACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.ITEM_STACK);
+    private static final EntityDataAccessor<Float> ROTATION = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.FLOAT);
 
     private Direction facing = Direction.SOUTH;
     public float ROTATION_SPEED = 105;
     private int returnTimer;
 
-    public MusicDiscEntity(EntityType<? extends MusicDiscEntity> entityType, World world) {
+    public MusicDiscEntity(EntityType<? extends MusicDiscEntity> entityType, Level world) {
         super(entityType, world);
         defaultBoundingBox = this.getBoundingBox();
     }
 
-    public MusicDiscEntity(World world, LivingEntity owner, ItemStack stack) {
+    public MusicDiscEntity(Level world, LivingEntity owner, ItemStack stack) {
         super(ModEntityType.MUSIC_DISC, owner, world, stack, null);
-        setStack(stack);
-        this.dataTracker.set(ITEM_STACK,stack);
+        setPickupItemStack(stack);
+        this.entityData.set(ITEM_STACK,stack);
         setAsStackHolder(stack);
         defaultBoundingBox = this.getBoundingBox();
     }
 
-    public MusicDiscEntity(World world, LivingEntity owner, ItemStack stack,int hitAmount, boolean boomerang, boolean gravity) {
+    public MusicDiscEntity(Level world, LivingEntity owner, ItemStack stack,int hitAmount, boolean boomerang, boolean gravity) {
         super(ModEntityType.MUSIC_DISC, owner, world, stack, null);
-        setStack(stack);
-        this.dataTracker.set(ITEM_STACK,stack);
+        setPickupItemStack(stack);
+        this.entityData.set(ITEM_STACK,stack);
         setAsStackHolder(stack);
         this.dealtDamage = hitAmount;
         this.BOOMERANG = boomerang;
@@ -101,11 +106,11 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
     }
 
     @Override
-    protected double getGravity() {
-        return super.getGravity();
+    protected double getDefaultGravity() {
+        return super.getDefaultGravity();
     }
 
-    public MusicDiscEntity(World world, double x, double y, double z, ItemStack stack) {
+    public MusicDiscEntity(Level world, double x, double y, double z, ItemStack stack) {
         super(ModEntityType.MUSIC_DISC, x, y, z, world, stack, stack);
         setAsStackHolder(stack);
         defaultBoundingBox = this.getBoundingBox();
@@ -113,7 +118,7 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
     private boolean isOwnerAlive() {
         Entity entity = this.getOwner();
-        return entity != null && entity.isAlive() && (!(entity instanceof ServerPlayerEntity) || !entity.isSpectator());
+        return entity != null && entity.isAlive() && (!(entity instanceof ServerPlayer) || !entity.isSpectator());
     }
 
     @Override
@@ -126,8 +131,8 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
             this.ground = true;
         }
         if (this.inGroundTime < 1){
-            float rotation = this.getDataTracker().get(ROTATION);
-            this.getDataTracker().set(ROTATION, (rotation + ROTATION_SPEED) % 360);
+            float rotation = this.getEntityData().get(ROTATION);
+            this.getEntityData().set(ROTATION, (rotation + ROTATION_SPEED) % 360);
             this.ground = false;
 
             //this.setVelocity(this.getVelocity().add(0,Math.min( (float)(ROTATION_SPEED * (this.getVelocity().lengthSquared()) / 1000), 0.04),0));
@@ -135,13 +140,13 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
         Entity owner = this.getOwner();
         if ( BOOMERANG && (dealtDamage < 1 || countDown < 1) && owner != null){
             if (!this.isOwnerAlive()) {
-                if (this.getWorld() instanceof ServerWorld serverWorld && this.pickupType == PickupPermission.ALLOWED) {
-                    this.dropStack(serverWorld, this.asItemStack(), 0.1F);
+                if (this.level() instanceof ServerLevel serverWorld && this.pickup == Pickup.ALLOWED) {
+                    this.spawnAtLocation(serverWorld, this.getPickupItem(), 0.1F);
                 }
 
                 this.discard();
             } else {
-                if (!(owner instanceof PlayerEntity) && this.getPos().distanceTo(owner.getEyePos()) < (double)owner.getWidth() + 1.0) {
+                if (!(owner instanceof Player) && this.position().distanceTo(owner.getEyePosition()) < (double)owner.getBbWidth() + 1.0) {
                     this.discard();
                     return;
                 }
@@ -152,14 +157,14 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
                 }
 
-                this.setNoClip(true);
-                Vec3d vec3d = owner.getEyePos().add(owner.getFacing().getDoubleVector().multiply(0.5)).subtract(this.getEyePos());
+                this.setNoPhysics(true);
+                Vec3 vec3d = owner.getEyePosition().add(Compat.unitVec(owner.getNearestViewDirection()).scale(0.5)).subtract(this.getEyePosition());
                 //this.setPos(this.getX(), this.getY() + vec3d.y * 0.015 * (double)returnSpeed, this.getZ());
                 double d = 0.05 * (double)returnSpeed;
-                if (this.distanceTo(owner) <= 2) this.setVelocity(this.getVelocity().multiply(0.05));
-                this.setVelocity(this.getVelocity().multiply(0.95).add(vec3d.normalize().multiply(d)));
+                if (this.distanceTo(owner) <= 2) this.setDeltaMovement(this.getDeltaMovement().scale(0.05));
+                this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0) {
-                    this.playSound(SoundEvents.ITEM_TRIDENT_RETURN, 10.0F, 1.0F);
+                    this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 1.0F);
                 }
 
                 this.returnTimer++;
@@ -170,13 +175,13 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
             countDown--;
         }
         super.tick();
-        if (this.isTouchingWater()){
+        if (this.isInWater()){
             if (!wasInWater){
-                boolean b = this.getWorld().getBlockState(this.getBlockPos()).isAir();
-                boolean a = this.getWorld().getBlockState(BlockPos.ofFloored(this.getPos().add(0D,1D,0D))).isAir();
-                double blockLevel = this.getPos().y - this.getBlockY();
-                if (Math.abs(this.getPitch()) < 45 && (b || (!b && blockLevel > 0.1 && a))){
-                    this.setVelocity(this.getVelocity().multiply(1,-BOUNCE_STRENGHT,1));
+                boolean b = this.level().getBlockState(this.blockPosition()).isAir();
+                boolean a = this.level().getBlockState(BlockPos.containing(this.position().add(0D,1D,0D))).isAir();
+                double blockLevel = this.position().y - this.getBlockY();
+                if (Math.abs(this.getXRot()) < 45 && (b || (!b && blockLevel > 0.1 && a))){
+                    this.setDeltaMovement(this.getDeltaMovement().multiply(1,-BOUNCE_STRENGHT,1));
                 }
             }
 
@@ -194,31 +199,48 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
     @Nullable
     @Override
-    protected EntityHitResult getEntityCollision(Vec3d currentPosition, Vec3d nextPosition) {
-        return this.dealtDamage < 1 ? null : super.getEntityCollision(currentPosition, nextPosition);
+    protected EntityHitResult findHitEntity(Vec3 currentPosition, Vec3 nextPosition) {
+        return this.dealtDamage < 1 ? null : super.findHitEntity(currentPosition, nextPosition);
     }
 
-    public Vec3d bounce( BlockHitResult blockHitResult,Vec3d entityVel, double bounceStrenght){
+    public Vec3 bounce( BlockHitResult blockHitResult,Vec3 entityVel, double bounceStrenght){
 
-        Vec3d DdirVec = blockHitResult.getSide().getDoubleVector();
+        Vec3 DdirVec = Compat.unitVec(blockHitResult.getDirection());
 
         return entityVel.multiply(
                 (DdirVec.x == 0) || (Math.signum(entityVel.x) == DdirVec.x) ? 1 : -1,
                 (DdirVec.y == 0) || (Math.signum(entityVel.y) == DdirVec.y) ? 1 : -1,
                 (DdirVec.z == 0) || (Math.signum(entityVel.z) == DdirVec.z) ? 1 : -1
-        ).multiply(bounceStrenght);
+        ).scale(bounceStrenght);
+    }
+
+    //? if >=1.21.11 {
+    /*private @Nullable Entity lastDeflector;
+
+    @Override
+    public boolean deflect(ProjectileDeflection deflection, @Nullable Entity deflector, @Nullable net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack) {
+        this.lastDeflector = deflector;
+        return super.deflect(deflection, deflector, owner, fromAttack);
     }
 
     @Override
-    protected void onDeflected(@Nullable Entity deflector, boolean fromAttack) {
-        super.onDeflected(deflector, fromAttack);
+    protected void onDeflection(boolean fromAttack) {
+        this.onDeflection(this.lastDeflector, fromAttack);
+    }
+    *///?}
+
+    //? if <1.21.11
+    @Override
+    protected void onDeflection(@Nullable Entity deflector, boolean fromAttack) {
+        //? if <1.21.11
+        super.onDeflection(deflector, fromAttack);
         dealtDamage = 3;
         countDown = LIFE_CYCLE * 2;
         lastAffected = null;
         returnTimer = 0;
 
-        if(deflector instanceof ProjectileEntity projectile) this.setOwner(projectile.getOwner());
-        if(deflector instanceof PlayerEntity playerEntity) this.setOwner(playerEntity);
+        if(deflector instanceof Projectile projectile) this.setOwner(projectile.getOwner());
+        if(deflector instanceof Player playerEntity) this.setOwner(playerEntity);
 
         if (pDmg < MAX_DAMAGE){
             pDmg++;
@@ -226,17 +248,17 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
         Entity target = targetNearest(this.getOwner(), null,null);
         if (target != null){
-            Vec3d targetPos = new Vec3d(target.getEyePos().x, (target.getPos().y + target.getEyePos().y) / 2, target.getEyePos().z);
-            double vel = this.getVelocity().length();
-            this.setVelocity(targetPos.add(this.getPos().negate()).normalize().multiply(vel * 1));
+            Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
+            double vel = this.getDeltaMovement().length();
+            this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
         }
         else {
-            this.setVelocity(this.getVelocity().multiply(1.3));
+            this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
         }
 
-        this.setNoClip(false);
+        this.setNoPhysics(false);
         this.setBoundingBox(defaultBoundingBox);
-        this.playSound(SoundEvents.ITEM_TRIDENT_RETURN, 10.0F, 0.2F);
+        this.playSound(SoundEvents.TRIDENT_RETURN, 10.0F, 0.2F);
     }
 
     @Override
@@ -245,57 +267,57 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
     }
 
     @Override
-    protected void onBlockHit(BlockHitResult blockHitResult) {
+    protected void onHitBlock(BlockHitResult blockHitResult) {
 
 
         if (!interactedWithJukebox){
-            World world = this.getWorld();
+            Level world = this.level();
             BlockPos blockPos = blockHitResult.getBlockPos();
             Block block = world.getBlockState(blockPos).getBlock();
             if (block instanceof JukeboxBlock jukeboxBlock && (world.getBlockEntity(blockPos) instanceof JukeboxBlockEntity jukeboxBlockEntity)){
                 ItemStack itemStack = this.getStack();
-                ChargedProjectilesComponent chargedProjectilesComponent = itemStack.get(DataComponentTypes.CHARGED_PROJECTILES);
+                ChargedProjectiles chargedProjectilesComponent = itemStack.get(DataComponents.CHARGED_PROJECTILES);
                 assert chargedProjectilesComponent != null;
-                ArrayList<ItemStack> list = new ArrayList<>(chargedProjectilesComponent.getProjectiles());
+                ArrayList<ItemStack> list = new ArrayList<>(chargedProjectilesComponent.getItems());
 
-                if (world.getBlockState(blockPos).get(JukeboxBlock.HAS_RECORD)){
+                if (world.getBlockState(blockPos).getValue(JukeboxBlock.HAS_RECORD)){
                     if (list.isEmpty()){
-                        ItemStack stack = jukeboxBlockEntity.getStack();
-                        jukeboxBlockEntity.emptyStack();
-                        world.setBlockState(blockPos, world.getBlockState(blockPos).with(JukeboxBlock.HAS_RECORD, Boolean.valueOf(false)), Block.NOTIFY_LISTENERS);
+                        ItemStack stack = jukeboxBlockEntity.getTheItem();
+                        jukeboxBlockEntity.removeTheItem();
+                        world.setBlock(blockPos, world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.valueOf(false)), Block.UPDATE_CLIENTS);
 
-                        itemStack.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(stack));
+                        itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(stack));
                         interactedWithJukebox = true;
                     }
                     else {
-                        ItemStack stack = jukeboxBlockEntity.getStack();
-                        jukeboxBlockEntity.setDisc(list.removeFirst());
-                        jukeboxBlockEntity.reloadDisc();
-                        world.setBlockState(blockPos, world.getBlockState(blockPos).with(JukeboxBlock.HAS_RECORD, Boolean.valueOf(true)), Block.NOTIFY_LISTENERS);
+                        ItemStack stack = jukeboxBlockEntity.getTheItem();
+                        jukeboxBlockEntity.setSongItemWithoutPlaying(list.removeFirst());
+                        jukeboxBlockEntity.tryForcePlaySong();
+                        world.setBlock(blockPos, world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.valueOf(true)), Block.UPDATE_CLIENTS);
 
                         list.add(stack);
-                        itemStack.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(list));
+                        itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(list));
                         interactedWithJukebox = true;
                     }
                 }
                 else if (!list.isEmpty()){
-                    jukeboxBlockEntity.setDisc(list.removeFirst());
-                    jukeboxBlockEntity.reloadDisc();
-                    world.setBlockState(blockPos, world.getBlockState(blockPos).with(JukeboxBlock.HAS_RECORD, Boolean.valueOf(true)), Block.NOTIFY_LISTENERS);
+                    jukeboxBlockEntity.setSongItemWithoutPlaying(list.removeFirst());
+                    jukeboxBlockEntity.tryForcePlaySong();
+                    world.setBlock(blockPos, world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.valueOf(true)), Block.UPDATE_CLIENTS);
 
-                    itemStack.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(list));
+                    itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(list));
                     interactedWithJukebox = true;
                 }
             }
         }
 
-        Vec3d eyePos = this.getEyePos();
-        Vec3d vel = this.getVelocity();
-        super.onBlockHit(blockHitResult);
+        Vec3 eyePos = this.getEyePosition();
+        Vec3 vel = this.getDeltaMovement();
+        super.onHitBlock(blockHitResult);
 
-        if (vel.lengthSquared() > 0.5 && dealtDamage > 0){
-            this.setPitch(getPitch() + 20F * (float)(Math.random() > 0.5 ? -1 : 1));
-            this.setVelocity(bounce(blockHitResult,vel, BOUNCE_STRENGHT));
+        if (vel.lengthSqr() > 0.5 && dealtDamage > 0){
+            this.setXRot(getXRot() + 20F * (float)(Math.random() > 0.5 ? -1 : 1));
+            this.setDeltaMovement(bounce(blockHitResult,vel, BOUNCE_STRENGHT));
             this.setInGround(false);
             dealtDamage--;
         }
@@ -324,7 +346,7 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
     }
 
     @Override
-    protected void onEntityHit(EntityHitResult entityHitResult) {
+    protected void onHitEntity(EntityHitResult entityHitResult) {
         Entity entity = entityHitResult.getEntity();
         if (entity.equals(lastAffected))
             return;
@@ -334,47 +356,47 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
         lastAffected = entity;
         float f = pDmg;
         Entity owner = this.getOwner();
-        DamageSource damageSource = this.getDamageSources().trident(entity, (owner == null ? this : owner));
-        if (this.getWorld() instanceof ServerWorld serverWorld) {
-            f = EnchantmentHelper.getDamage(serverWorld, Objects.requireNonNull(this.getWeaponStack()), entity, damageSource, f);
+        DamageSource damageSource = this.damageSources().trident(entity, (owner == null ? this : owner));
+        if (this.level() instanceof ServerLevel serverWorld) {
+            f = EnchantmentHelper.modifyDamage(serverWorld, Objects.requireNonNull(this.getWeaponItem()), entity, damageSource, f);
         }
 
         this.dealtDamage--;
-        if (entity.sidedDamage(damageSource, f)) {
+        if (Compat.hurtOrSimulate(entity, damageSource, f)) {
             if (entity.getType() == EntityType.ENDERMAN) {
                 return;
             }
 
-            if (this.getWorld() instanceof ServerWorld serverWorld) {
-                EnchantmentHelper.onTargetDamaged(serverWorld, entity, damageSource, this.getWeaponStack(), item -> this.kill(serverWorld));
+            if (this.level() instanceof ServerLevel serverWorld) {
+                EnchantmentHelper.doPostAttackEffectsWithItemSourceOnBreak(serverWorld, entity, damageSource, this.getWeaponItem(), item -> this.kill(serverWorld));
             }
 
             if (entity instanceof LivingEntity livingEntity) {
-                this.knockback(livingEntity, damageSource);
-                this.onHit(livingEntity);
+                this.doKnockback(livingEntity, damageSource);
+                this.doPostHurtEffects(livingEntity);
             }
         }
 
 
         if (dealtDamage > 0){
 
-            Vec3d vec3d;
+            Vec3 vec3d;
 
             Entity target = targetNearest(owner,entity,lastTarget);
 
             if (target != null){
-                Vec3d targetPos = new Vec3d(target.getEyePos().x, (target.getPos().y + target.getEyePos().y) / 2, target.getEyePos().z);
-                double vel = this.getVelocity().length();
-                vec3d = targetPos.add(this.getPos().negate()).normalize().multiply(vel * 1);
+                Vec3 targetPos = new Vec3(target.getEyePosition().x, (target.position().y + target.getEyePosition().y) / 2, target.getEyePosition().z);
+                double vel = this.getDeltaMovement().length();
+                vec3d = targetPos.add(this.position().reverse()).normalize().scale(vel * 1);
             }
             else {
-                this.deflect(ProjectileDeflection.SIMPLE, entity, this.getOwner(), false);
-                vec3d = this.getVelocity().multiply(0.1, 0.3, 0.1);
+                Compat.deflect(this, ProjectileDeflection.REVERSE, entity, this.getOwner(), false);
+                vec3d = this.getDeltaMovement().multiply(0.1, 0.3, 0.1);
                 countDown = 0;
             }
 
-            this.setVelocity(vec3d);
-            this.playSound(SoundEvents.ITEM_TRIDENT_HIT, 1.0F, 1.0F);
+            this.setDeltaMovement(vec3d);
+            this.playSound(SoundEvents.TRIDENT_HIT, 1.0F, 1.0F);
         }
         else {
             countDown = 0;
@@ -384,7 +406,7 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
     protected Entity targetNearest(Entity owner, Entity imune, Entity lastTarget){
         // Get every entity in box radius
-        ArrayList<Entity> entities = new ArrayList<>(getWorld().getOtherEntities(owner, Box.of(this.getPos(),20,10,20)));
+        ArrayList<Entity> entities = new ArrayList<>(level().getEntities(owner, AABB.ofSize(this.position(),20,10,20)));
 
         // Entity HashMap
         HashMap<Float, Entity> hashMap = new HashMap<>();
@@ -407,10 +429,10 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
         entList.sort(new EntityDist());
 
         Entity target = null;
-        Vec3d targetPos = null;
+        Vec3 targetPos = null;
         for (EntityDist entD : entList){
-            targetPos = new Vec3d(entD.entity.getEyePos().x, (entD.entity.getPos().y + entD.entity.getEyePos().y) / 2, entD.entity.getEyePos().z);
-            BlockHitResult blockHitResult = this.getWorld().raycast(new RaycastContext(this.getEyePos(), targetPos, RaycastContext.ShapeType.COLLIDER, RaycastContext.FluidHandling.NONE,this));
+            targetPos = new Vec3(entD.entity.getEyePosition().x, (entD.entity.position().y + entD.entity.getEyePosition().y) / 2, entD.entity.getEyePosition().z);
+            BlockHitResult blockHitResult = this.level().clip(new ClipContext(this.getEyePosition(), targetPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,this));
             if (blockHitResult.getType() == HitResult.Type.ENTITY || blockHitResult.getType() == HitResult.Type.MISS){
                 target = entD.entity;
                 break;
@@ -422,30 +444,30 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
     }
 
     @Override
-    protected boolean tryPickup(PlayerEntity player) {
+    protected boolean tryPickup(Player player) {
         if (parryCountDown <= 0 || !BOOMERANG){
-            return super.tryPickup(player) || this.isNoClip() && this.isOwner(player) && player.getInventory().insertStack(this.asItemStack());
+            return super.tryPickup(player) || this.isNoPhysics() && this.ownedBy(player) && player.getInventory().add(this.getPickupItem());
         }
-        Box temp = this.defaultBoundingBox.expand(2,2,2);
+        AABB temp = this.defaultBoundingBox.inflate(2,2,2);
         this.setBoundingBox(temp);
         this.parryCountDown -= 2;
         return false;
     }
 
     @Override
-    public ItemStack getWeaponStack() {
-        return this.getItemStack();
+    public ItemStack getWeaponItem() {
+        return this.getPickupItemStackOrigin();
     }
 
     @Override
-    protected ItemStack getDefaultItemStack() {
+    protected ItemStack getDefaultPickupItem() {
         return new ItemStack(ModItems.COPPER_DISC);
     }
 
     @Override
-    public void onPlayerCollision(PlayerEntity player) {
-        if (this.isOwner(player) || this.getOwner() == null) {
-            super.onPlayerCollision(player);
+    public void playerTouch(Player player) {
+        if (this.ownedBy(player) || this.getOwner() == null) {
+            super.playerTouch(player);
         }
     }
 
@@ -455,47 +477,63 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
         }
 
         this.setAsStackHolder(value);
-        this.getDataTracker().set(ITEM_STACK, value);
+        this.getEntityData().set(ITEM_STACK, value);
     }
 
     public void setRotation(float value) {
-        this.getDataTracker().set(ROTATION,(180 + value) % 360);
+        this.getEntityData().set(ROTATION,(180 + value) % 360);
     }
 
     public float getRotation(){
-        return this.getDataTracker().get(ROTATION) - 180F;
+        return this.getEntityData().get(ROTATION) - 180F;
+    }
+
+
+    //? if >=1.21.11 {
+    /*@Override
+    protected void addAdditionalSaveData(net.minecraft.world.level.storage.ValueOutput output) {
+        super.addAdditionalSaveData(output);
+        this.saveExtra(SaveData.of(output));
     }
 
     @Override
-    public void readCustomDataFromNbt(NbtCompound nbt) {
-        super.readCustomDataFromNbt(nbt);
-        ItemStack itemStack;
-        if (nbt.contains("Item", NbtElement.COMPOUND_TYPE)) {
-            NbtCompound nbtCompound = nbt.getCompound("Item");
-            itemStack = ItemStack.fromNbt(this.getRegistryManager(), nbtCompound).orElse(ItemStack.EMPTY);
-        } else {
-            itemStack = ItemStack.EMPTY;
-        }
+    protected void readAdditionalSaveData(net.minecraft.world.level.storage.ValueInput input) {
+        super.readAdditionalSaveData(input);
+        this.loadExtra(SaveData.of(input));
+    }
+    *///?} else {
+    @Override
+    public void addAdditionalSaveData(CompoundTag nbt) {
+        super.addAdditionalSaveData(nbt);
+        this.saveExtra(SaveData.of(nbt, this.registryAccess()));
+    }
 
+    @Override
+    public void readAdditionalSaveData(CompoundTag nbt) {
+        super.readAdditionalSaveData(nbt);
+        this.loadExtra(SaveData.of(nbt, this.registryAccess()));
+    }
+    //?}
+
+    private void saveExtra(SaveData data) {
+        data.putStack("Item", this.getStack());
+        if (!this.getStack().isEmpty()) {
+            data.putFloat("ItemRotation", this.getRotation());
+        }
+    }
+
+    private void loadExtra(SaveData data) {
+        ItemStack itemStack = data.getStack("Item");
         this.setHeldItemStack(itemStack);
         if (!itemStack.isEmpty()) {
-            this.setRotation(nbt.getFloat("ItemRotation"));
+            this.setRotation(data.getFloat("ItemRotation", 0.0F));
         }
     }
 
     @Override
-    public void writeCustomDataToNbt(NbtCompound nbt) {
-        super.writeCustomDataToNbt(nbt);
-        if (!this.getStack().isEmpty()) {
-            nbt.put("Item", this.getStack().toNbt(this.getRegistryManager()));
-            nbt.putFloat("ItemRotation", (byte)this.getRotation());
-        }
-    }
-
-    @Override
-    public void age() {
-        if (this.pickupType != PickupPermission.ALLOWED) {
-            super.age();
+    public void tickDespawn() {
+        if (this.pickup != Pickup.ALLOWED) {
+            super.tickDespawn();
         }
     }
 
@@ -505,11 +543,11 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
 
     private void spawnParticles(int amount) {
         if (previousEyePos == null){
-            this.previousEyePos = this.getEyePos();
-            this.previousRYP = new Vec3d(0, this.getYaw(), this.getPitch());
+            this.previousEyePos = this.getEyePosition();
+            this.previousRYP = new Vec3(0, this.getYRot(), this.getXRot());
         }
 
-        ArrayList<ItemStack> list = new ArrayList<>(Objects.requireNonNull(getStack().get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles());
+        ArrayList<ItemStack> list = new ArrayList<>(Objects.requireNonNull(getStack().get(DataComponents.CHARGED_PROJECTILES)).getItems());
 
         CopperDiscItem.Music music = CopperDiscItem.getMusic(list.isEmpty()? null : list.getFirst());
 
@@ -524,46 +562,49 @@ public class MusicDiscEntity extends PersistentProjectileEntity {
                  */
 
 
-                this.getWorld()
+                this.level()
                         .addParticle(
                                 TrailParticleEffect.create(
                                         music.getParticleType(),
                                         music.getColor(),
-                                        new Vec3d(0,this.getYaw(),this.getPitch()),
-                                        new Vec3d(0,(float) this.previousRYP.y, (float) this.previousRYP.z),
-                                        this.getEyePos(),
+                                        new Vec3(0,this.getYRot(),this.getXRot()),
+                                        new Vec3(0,(float) this.previousRYP.y, (float) this.previousRYP.z),
+                                        this.getEyePosition(),
                                         this.previousEyePos,
                                         this.particleIndex++
-                                ), this.getEyePos().x, this.getEyeY(), this.getEyePos().z, 0.0, 0.0, 0.0
+                                ), this.getEyePosition().x, this.getEyeY(), this.getEyePosition().z, 0.0, 0.0, 0.0
                         );
             }
         }
-        this.previousEyePos = this.getEyePos();
-        this.previousRYP = new Vec3d(0, this.getYaw(), this.getPitch());
+        this.previousEyePos = this.getEyePosition();
+        this.previousRYP = new Vec3(0, this.getYRot(), this.getXRot());
     }
 
     @Override
-    protected void initDataTracker(DataTracker.Builder builder) {
-        super.initDataTracker(builder);
-        builder.add(ITEM_STACK, getDefaultItemStack());
-        builder.add(ROTATION, 0F);
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(ITEM_STACK, getDefaultPickupItem());
+        builder.define(ROTATION, 0F);
     }
 
     private void setAsStackHolder(ItemStack stack) {
-        if (!stack.isEmpty() && stack.getHolder() != this) {
-            stack.setHolder(this);
+        // Item stacks only remember the entity showing them (like item frames do) before 26.1
+        //? if <26.1 {
+        if (!stack.isEmpty() && stack.getEntityRepresentation() != this) {
+            stack.setEntityRepresentation(this);
         }
+        //?}
     }
 
 
     @Override
-    public void onTrackedDataSet(TrackedData<?> data) {
+    public void onSyncedDataUpdated(EntityDataAccessor<?> data) {
         if (data.equals(ITEM_STACK)) {
             this.setAsStackHolder(this.getStack());
         }
     }
 
     public ItemStack getStack(){
-        return this.getDataTracker().get(ITEM_STACK);
+        return this.getEntityData().get(ITEM_STACK);
     }
 }

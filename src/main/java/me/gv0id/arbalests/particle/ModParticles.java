@@ -2,14 +2,13 @@ package me.gv0id.arbalests.particle;
 
 import com.mojang.serialization.MapCodec;
 import me.gv0id.arbalests.Arbalests;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.util.Identifier;
-
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
 import java.util.function.Function;
 
 public class ModParticles{
@@ -81,31 +80,31 @@ public class ModParticles{
     public static final ParticleType<RecisableTrailParticleEffect> EXPERIMENTAL_TRAIL = register("experimental_trail", true, RecisableTrailParticleEffect::createCodec, RecisableTrailParticleEffect::createPacketCodec);
 
     public static <T extends ParticleType<?>> T register(String name, T type) {
-        return Registry.register(Registries.PARTICLE_TYPE, Identifier.of(Arbalests.MOD_ID, name), type);
+        return Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath(Arbalests.MOD_ID, name), type);
     }
 
-    private static <T extends ParticleEffect> ParticleType<T> register(
+    private static <T extends ParticleOptions> ParticleType<T> register(
             String name,
             boolean alwaysShow,
             Function<ParticleType<T>, MapCodec<T>> codecGetter,
-            Function<ParticleType<T>, PacketCodec<? super RegistryByteBuf, T>> packetCodecGetter
+            Function<ParticleType<T>, StreamCodec<? super RegistryFriendlyByteBuf, T>> packetCodecGetter
     ) {
-        return Registry.register(Registries.PARTICLE_TYPE, Arbalests.identifierOf(name), new ParticleType<T>(alwaysShow) {
+        return Registry.register(BuiltInRegistries.PARTICLE_TYPE, Arbalests.identifierOf(name), new ParticleType<T>(alwaysShow) {
             @Override
-            public MapCodec<T> getCodec() {
+            public MapCodec<T> codec() {
                 return (MapCodec<T>)codecGetter.apply(this);
             }
 
             @Override
-            public PacketCodec<? super RegistryByteBuf, T> getPacketCodec() {
-                return (PacketCodec<? super RegistryByteBuf, T>)packetCodecGetter.apply(this);
+            public StreamCodec<? super RegistryFriendlyByteBuf, T> streamCodec() {
+                return (StreamCodec<? super RegistryFriendlyByteBuf, T>)packetCodecGetter.apply(this);
             }
         });
     }
 
 
     private static ModParticleType register(String name, boolean alwaysShow) {
-        return Registry.register(Registries.PARTICLE_TYPE, Identifier.of(Arbalests.MOD_ID, name), new ModParticleType(alwaysShow));
+        return Registry.register(BuiltInRegistries.PARTICLE_TYPE, ResourceLocation.fromNamespaceAndPath(Arbalests.MOD_ID, name), new ModParticleType(alwaysShow));
     }
 
 

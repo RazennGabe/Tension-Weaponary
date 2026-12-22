@@ -2,10 +2,9 @@ package me.gv0id.arbalests.registry.tag;
 
 
 import me.gv0id.arbalests.Arbalests;
-import net.minecraft.entity.EntityType;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.EntityType;
 
 public interface ModEntityTypeTags {
 
@@ -14,6 +13,6 @@ public interface ModEntityTypeTags {
     TagKey<EntityType<?>> STRAFE_JUMP = of("strafe_jump");
 
     private static TagKey<EntityType<?>> of(String id) {
-        return TagKey.of(RegistryKeys.ENTITY_TYPE, Arbalests.identifierOf(id));
+        return TagKey.create(Registries.ENTITY_TYPE, Arbalests.identifierOf(id));
     }
 }

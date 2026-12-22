@@ -1,8 +1,8 @@
 {
 	"schemaVersion": 1,
-	"id": "arbalests",
+	"id": "${id}",
 	"version": "${version}",
-	"name": "Razenn's Tension Weaponary",
+	"name": "${name}",
 	"description": "New tension based weapons for minecraft",
 	"authors": [
 		"RazennGabe"
@@ -16,17 +16,14 @@
 	"icon": "assets/arbalests/icon.png",
 	"environment": "*",
 	"entrypoints": {
-		"fabric-datagen": [
-			"me.gv0id.arbalests.data.ModDatagen",
-			"me.gv0id.arbalests.client.data.ModDataGen"
-
-		],
 		"main": [
-			"me.gv0id.arbalests.Arbalests"
+			"me.gv0id.arbalests.loader.ArbalestsFabric"
 		],
 		"client": [
-			"me.gv0id.arbalests.client.render.entity.ModEntityRenderers",
-			"me.gv0id.arbalests.ArbalestsClient"
+			"me.gv0id.arbalests.loader.ArbalestsFabricClient"
+		],
+		"fabric-datagen": [
+			"me.gv0id.arbalests.datagen.ModDataGen"
 		]
 	},
 	"mixins": [
@@ -37,12 +34,9 @@
 		}
 	],
 	"depends": {
-		"fabricloader": ">=0.16.9",
-		"minecraft": "~1.21.4",
-		"java": ">=21",
+		"fabricloader": ">=${loader}",
+		"minecraft": "${minecraft}",
+		"java": ">=${java}",
 		"fabric-api": "*"
-	},
-	"suggests": {
-		"another-mod": "*"
 	}
 }

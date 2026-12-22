@@ -2,24 +2,33 @@ package me.gv0id.arbalests.mixin;
 
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.ProjectileDeflection;
-import net.minecraft.entity.projectile.ProjectileEntity;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 
-@Mixin(ProjectileEntity.class)
+@Mixin(Projectile.class)
 public class ProjectileEntityMixin {
 
     @WrapOperation(
-            method  = "onCollision",
+            method  = "onHit",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/entity/projectile/ProjectileEntity;deflect(Lnet/minecraft/entity/ProjectileDeflection;Lnet/minecraft/entity/Entity;Lnet/minecraft/entity/Entity;Z)Z"
+                    //? if >=1.21.11 {
+                    /*target = "Lnet/minecraft/world/entity/projectile/Projectile;deflect(Lnet/minecraft/world/entity/projectile/ProjectileDeflection;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/EntityReference;Z)Z"
+                    *///?} else {
+                    target = "Lnet/minecraft/world/entity/projectile/Projectile;deflect(Lnet/minecraft/world/entity/projectile/ProjectileDeflection;Lnet/minecraft/world/entity/Entity;Lnet/minecraft/world/entity/Entity;Z)Z"
+                    //?}
             )
     )
-    boolean onColisionWrap(ProjectileEntity instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){
-        return instance.deflect(deflection,(ProjectileEntity)(Object)this, owner,fromAttack);
+    //? if >=1.21.11 {
+    /*boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, net.minecraft.world.entity.EntityReference<Entity> owner, boolean fromAttack, Operation<Boolean> original){
+    *///?} else {
+    boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){
+    //?}
+        // The projectile that was hit counts as the deflector (vanilla passes the hit entity)
+        return original.call(instance, deflection, (Projectile)(Object)this, owner, fromAttack);
     }
 
 }

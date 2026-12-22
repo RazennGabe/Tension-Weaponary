@@ -1,5 +1,6 @@
 package me.gv0id.arbalests.entity.projectile;
 
+import me.gv0id.arbalests.util.Compat;
 import me.gv0id.arbalests.Arbalests;
 import me.gv0id.arbalests.effect.ModEffects;
 import me.gv0id.arbalests.entity.ModEntityType;
@@ -7,65 +8,62 @@ import me.gv0id.arbalests.item.custom.CopperDiscItem;
 import me.gv0id.arbalests.particle.ModParticles;
 import me.gv0id.arbalests.particle.RecisableTrailParticleEffect;
 import me.gv0id.arbalests.particle.TrailParticleEffect;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.entity.*;
-import net.minecraft.entity.damage.DamageSource;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.mob.EndermiteEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.BreezeWindChargeEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.entity.projectile.WindChargeEntity;
-import net.minecraft.entity.projectile.thrown.EnderPearlEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.packet.s2c.play.ParticleS2CPacket;
-import net.minecraft.network.packet.s2c.play.PositionFlag;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.registry.tag.EntityTypeTags;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.GameRules;
-import net.minecraft.world.TeleportTarget;
-import net.minecraft.world.World;
-import net.minecraft.world.event.GameEvent;
-import net.minecraft.world.explosion.AdvancedExplosionBehavior;
-
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.EntityTypeTags;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Endermite;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.entity.projectile.ThrownEnderpearl;
+import net.minecraft.world.entity.projectile.windcharge.BreezeWindCharge;
+import net.minecraft.world.entity.projectile.windcharge.WindCharge;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SimpleExplosionDamageCalculator;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
-public class CustomEnderPearlEntity extends EnderPearlEntity{
+public class CustomEnderPearlEntity extends ThrownEnderpearl{
     private static final float ENDER_KNOCKBACK_POWER = 3.0F;
     private final float ENDER_EXPLOSION_POWER = 2.0F;
-    private static final AdvancedExplosionBehavior EXPLOSION_BEHAVIOR = new AdvancedExplosionBehavior(
-            true, false, Optional.of(ENDER_KNOCKBACK_POWER), Registries.BLOCK.getOptional(BlockTags.BLOCKS_WIND_CHARGE_EXPLOSIONS).map(Function.identity())
+    private static final SimpleExplosionDamageCalculator EXPLOSION_BEHAVIOR = new SimpleExplosionDamageCalculator(
+            true, false, Optional.of(ENDER_KNOCKBACK_POWER), BuiltInRegistries.BLOCK.get(BlockTags.BLOCKS_WIND_CHARGE_EXPLOSIONS).map(Function.identity())
     );
 
-    Vec3d previousPreviousEyePos;
-    Vec3d previousEyePos;
+    Vec3 previousPreviousEyePos;
+    Vec3 previousEyePos;
     int trailIndex = 0;
 
-    public CustomEnderPearlEntity(EntityType<? extends EnderPearlEntity> entityType, World world) {
+    public CustomEnderPearlEntity(EntityType<? extends ThrownEnderpearl> entityType, Level world) {
         super(entityType, world);
     }
 
-    public CustomEnderPearlEntity(World world, LivingEntity owner, ItemStack stack) {
+    public CustomEnderPearlEntity(Level world, LivingEntity owner, ItemStack stack) {
         super(ModEntityType.CUSTOM_ENDER_PEARL,world);
         this.setOwner(owner);
         this.setItem(stack);
-        this.setPosition(owner.getX(), owner.getEyeY() - 0.1F, owner.getZ());
+        this.setPos(owner.getX(), owner.getEyeY() - 0.1F, owner.getZ());
     }
 
     protected Entity hitEntity = null;
@@ -77,84 +75,84 @@ public class CustomEnderPearlEntity extends EnderPearlEntity{
     }
 
     private void spawnParticles() {
-        Vec3d p = this.getEyePos();
-        for (int i = 0; i < (int) MathHelper.lerp(this.random.nextDouble(), 2, 4); i++) {
-            Vec3d r = new Vec3d(
-                    MathHelper.lerp(this.random.nextDouble(), -0.6, 0.6),
-                    MathHelper.lerp(this.random.nextDouble(), -0.6, 0.6),
-                    MathHelper.lerp(this.random.nextDouble(), -0.6, 0.6)
+        Vec3 p = this.getEyePosition();
+        for (int i = 0; i < (int) Mth.lerp(this.random.nextDouble(), 2, 4); i++) {
+            Vec3 r = new Vec3(
+                    Mth.lerp(this.random.nextDouble(), -0.6, 0.6),
+                    Mth.lerp(this.random.nextDouble(), -0.6, 0.6),
+                    Mth.lerp(this.random.nextDouble(), -0.6, 0.6)
             );
-            float velR = (float) MathHelper.lerp(this.random.nextDouble(), -2F, 0F);
-            Vec3d velocity = this.getVelocity().multiply(velR);
-            this.getWorld().addParticle(ModParticles.COSMIC_SPARK, p.x + (r.x * 0.5) + velocity.x  , p.y + (r.y * 0.5) + velocity.y, p.z + (r.z * 0.5) + velocity.z,r.x,r.y,r.z);
+            float velR = (float) Mth.lerp(this.random.nextDouble(), -2F, 0F);
+            Vec3 velocity = this.getDeltaMovement().scale(velR);
+            this.level().addParticle(ModParticles.COSMIC_SPARK, p.x + (r.x * 0.5) + velocity.x  , p.y + (r.y * 0.5) + velocity.y, p.z + (r.z * 0.5) + velocity.z,r.x,r.y,r.z);
         }
 
         if (this.previousEyePos == null){
-            previousEyePos = this.getEyePos().subtract(this.getVelocity().normalize());
+            previousEyePos = this.getEyePosition().subtract(this.getDeltaMovement().normalize());
         }
         if (this.previousPreviousEyePos == null){
-            previousPreviousEyePos = this.previousEyePos.subtract(this.getVelocity().normalize());
+            previousPreviousEyePos = this.previousEyePos.subtract(this.getDeltaMovement().normalize());
         }
 
-        if (this.age > 1){
-            this.getWorld().addParticle(
+        if (this.tickCount > 1){
+            this.level().addParticle(
                     RecisableTrailParticleEffect.create(
-                            ModParticles.EXPERIMENTAL_TRAIL, ColorHelper.fromFloats(1F,0.203F,0.6F,0.533F),
+                            ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(1F,0.203F,0.6F,0.533F),
                             10, 1,
                             this.previousEyePos, this.previousPreviousEyePos,
                             trailIndex++
-                    ), this.getEyePos().x, this.getEyePos().y,this.getEyePos().z,0,0,0
+                    ), this.getEyePosition().x, this.getEyePosition().y,this.getEyePosition().z,0,0,0
             );
         }
 
         this.previousPreviousEyePos = this.previousEyePos;
-        this.previousEyePos = this.getEyePos();
+        this.previousEyePos = this.getEyePosition();
     }
 
     @Override
-    protected void onEntityHit(EntityHitResult entityHitResult) {
+    protected void onHitEntity(EntityHitResult entityHitResult) {
 
         this.hitEntity = entityHitResult.getEntity();
-        super.onEntityHit(entityHitResult);
-        entityHitResult.getEntity().serverDamage(this.getDamageSources().thrown(this, this.getOwner()), 0.0F);
+        super.onHitEntity(entityHitResult);
+        entityHitResult.getEntity().hurt(this.damageSources().thrown(this, this.getOwner()), 0.0F);
     }
 
     @Override
-    protected void onCollision(HitResult hitResult) {
+    protected void onHit(HitResult hitResult) {
         projectileOnCollision(hitResult);
 
         for (int i = 0; i < 32; i++) {
-            this.getWorld()
+            this.level()
                     .addParticle(
                             ParticleTypes.PORTAL, this.getX(), this.getY() + this.random.nextDouble() * 2.0, this.getZ(), this.random.nextGaussian(), 0.0, this.random.nextGaussian()
                     );
         }
 
-        if (this.getWorld() instanceof ServerWorld serverWorld && !this.isRemoved()) {
+        if (this.level() instanceof ServerLevel serverWorld && !this.isRemoved()) {
             Entity entity = this.getOwner();
             Entity swap = this.hitEntity;
 
-            Vec3d shooterPos = this.getLastRenderPos();
-            Vec3d swapPos = entity.getPos();
-            Vec3d targetVel = entity.getVelocity();
-            Vec3d shooterVel = entity.getVelocity();
-            Vec3d explosionPos = Vec3d.ZERO;
+            Vec3 shooterPos = new Vec3(this.xOld, this.yOld, this.zOld);
+            Vec3 swapPos = entity.position();
+            Vec3 targetVel = entity.getDeltaMovement();
+            Vec3 shooterVel = entity.getDeltaMovement();
+            Vec3 explosionPos = Vec3.ZERO;
             if (swap != null){
-                shooterVel = swap.getVelocity();
-                shooterPos = swap.getPos();
+                shooterVel = swap.getDeltaMovement();
+                shooterPos = swap.position();
 
-                explosionPos = shooterPos.add(this.getVelocity().normalize().negate());
+                explosionPos = shooterPos.add(this.getDeltaMovement().normalize().reverse());
             }
 
-            if (entity != null && canTeleportEntityTo(entity, serverWorld)) {
-                if (entity.hasVehicle()) {
-                    entity.detach();
+            if (entity != null && isAllowedToTeleportOwner(entity, serverWorld)) {
+                if (entity.isPassenger()) {
+                    entity.unRide();
                 }
 
                 teleportShooter(entity,serverWorld,shooterVel,shooterPos,1.0F);
                 if (swap != null){
                     teleportTarget(swap,serverWorld,targetVel,swapPos, explosionPos,3.0F,
-                            entity instanceof LivingEntity livingEntity && (livingEntity.getStatusEffect(ModEffects.STRAFE) != null));
+                            entity instanceof LivingEntity livingEntity && (livingEntity.getEffect(ModEffects.STRAFE) != null));
                 }
                 this.discard();
                 return;
@@ -166,114 +164,110 @@ public class CustomEnderPearlEntity extends EnderPearlEntity{
     }
 
 
-    private void teleportTarget(Entity target, ServerWorld serverWorld, Vec3d targetVel, Vec3d teleportPos, Vec3d explosionPos, float damage, boolean strafe ){
-        if (target instanceof ServerPlayerEntity serverPlayerEntity) {
-            if (this.hasPortalCooldown()) {
-                target.resetPortalCooldown();
+    private void teleportTarget(Entity target, ServerLevel serverWorld, Vec3 targetVel, Vec3 teleportPos, Vec3 explosionPos, float damage, boolean strafe ){
+        if (target instanceof ServerPlayer serverPlayerEntity) {
+            if (this.isOnPortalCooldown()) {
+                target.setPortalCooldown();
             }
 
-            ServerPlayerEntity serverPlayerEntity2 = serverPlayerEntity.teleportTo(
-                    new TeleportTarget(serverWorld, teleportPos, Vec3d.ZERO, 0.0F, 0.0F, PositionFlag.combine(PositionFlag.ROT, PositionFlag.DELTA), TeleportTarget.NO_OP)
-            );
+            ServerPlayer serverPlayerEntity2 = Compat.teleportKeepMotion(serverPlayerEntity, serverWorld, teleportPos) instanceof ServerPlayer moved ? moved : null;
             if (serverPlayerEntity2 != null) {
-                serverPlayerEntity2.onLanding();
-                serverPlayerEntity2.clearCurrentExplosion();
-                serverPlayerEntity2.damage(serverPlayerEntity.getServerWorld(), this.getDamageSources().enderPearl(), damage);
+                serverPlayerEntity2.resetFallDistance();
+                serverPlayerEntity2.resetCurrentImpulseContext();
+                Compat.hurt(serverPlayerEntity2, Compat.level(serverPlayerEntity), this.damageSources().enderPearl(), damage);
                 if (strafe){
-                    serverPlayerEntity2.addStatusEffect(new StatusEffectInstance(ModEffects.STRAFE,5,0,true,true,true));
+                    serverPlayerEntity2.addEffect(new MobEffectInstance(ModEffects.STRAFE,5,0,true,true,true));
                 }
             }
-            this.playTeleportSound(serverWorld, teleportPos);
+            this.playSound(serverWorld, teleportPos);
         }else {
-            Entity entity2 = target.teleportTo(new TeleportTarget(serverWorld, teleportPos, targetVel, target.getYaw(), target.getPitch(), TeleportTarget.NO_OP));
+            Entity entity2 = Compat.teleport(target, serverWorld, teleportPos, targetVel, target.getYRot(), target.getXRot());
             if (entity2 != null) {
-                entity2.onLanding();
+                entity2.resetFallDistance();
             }
-            if (entity2 instanceof WindGaleEntity || entity2 instanceof WindChargeEntity || entity2 instanceof BreezeWindChargeEntity){
+            if (entity2 instanceof WindGaleEntity || entity2 instanceof WindCharge || entity2 instanceof BreezeWindCharge){
                 enderExplosion(explosionPos,entity2);
                 playEndExplosionSound(serverWorld,teleportPos);
             }
             else if (entity2 instanceof EndCrystalProjectileEntity endCrystalProjectileEntity){
-                DamageSource damageSource = this.getDamageSources().explosion(this, this.getOwner());
+                DamageSource damageSource = this.damageSources().explosion(this, this.getOwner());
                 endCrystalProjectileEntity.cosmicExplosion(damageSource, this);
             }
             if (strafe && entity2 instanceof LivingEntity livingEntity){
-                livingEntity.addStatusEffect(new StatusEffectInstance(ModEffects.STRAFE,5,0,true,true,true));
+                livingEntity.addEffect(new MobEffectInstance(ModEffects.STRAFE,5,0,true,true,true));
             }
 
-            this.playTeleportSound(serverWorld, teleportPos);
+            this.playSound(serverWorld, teleportPos);
         }
 
     }
 
-    public void enderExplosion(Vec3d pos, Entity entity){
-        this.getWorld()
-                .createExplosion(
+    public void enderExplosion(Vec3 pos, Entity entity){
+        Compat.explode(
+                        this.level(),
                         entity,
                         null,
                         EXPLOSION_BEHAVIOR,
-                        pos.getX(),
-                        pos.getY(),
-                        pos.getZ(),
+                        pos.x(),
+                        pos.y(),
+                        pos.z(),
                         ENDER_EXPLOSION_POWER,
                         false,
-                        World.ExplosionSourceType.TRIGGER,
+                        Level.ExplosionInteraction.TRIGGER,
                         ModParticles.ENDER_GUST_EMITTER,
                         ModParticles.ENDER_GUST_EMITTER,
-                        SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST
+                        SoundEvents.WIND_CHARGE_BURST
                 );
         entity.discard();
     }
 
-    private void teleportShooter(Entity entity, ServerWorld serverWorld, Vec3d shooterVel, Vec3d teleportPos, float damage){
-        if (entity instanceof ServerPlayerEntity serverPlayerEntity) {
-            if (serverPlayerEntity.networkHandler.isConnectionOpen()) {
-                if (this.random.nextFloat() < 0.05F && serverWorld.getGameRules().getBoolean(GameRules.DO_MOB_SPAWNING)) {
-                    EndermiteEntity endermiteEntity = EntityType.ENDERMITE.create(serverWorld, SpawnReason.TRIGGERED);
+    private void teleportShooter(Entity entity, ServerLevel serverWorld, Vec3 shooterVel, Vec3 teleportPos, float damage){
+        if (entity instanceof ServerPlayer serverPlayerEntity) {
+            if (serverPlayerEntity.connection.isAcceptingMessages()) {
+                if (this.random.nextFloat() < 0.05F && Compat.doMobSpawning(serverWorld)) {
+                    Endermite endermiteEntity = Compat.create(EntityType.ENDERMITE, serverWorld);
                     if (endermiteEntity != null) {
-                        endermiteEntity.refreshPositionAndAngles(entity.getX(), entity.getY(), entity.getZ(), entity.getYaw(), entity.getPitch());
-                        serverWorld.spawnEntity(endermiteEntity);
+                        Compat.snapTo(endermiteEntity, entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), entity.getXRot());
+                        serverWorld.addFreshEntity(endermiteEntity);
                     }
                 }
 
-                if (this.hasPortalCooldown()) {
-                    entity.resetPortalCooldown();
+                if (this.isOnPortalCooldown()) {
+                    entity.setPortalCooldown();
                 }
 
-                ServerPlayerEntity serverPlayerEntity2 = serverPlayerEntity.teleportTo(
-                        new TeleportTarget(serverWorld, teleportPos, Vec3d.ZERO, 0.0F, 0.0F, PositionFlag.combine(PositionFlag.ROT, PositionFlag.DELTA), TeleportTarget.NO_OP)
-                );
+                ServerPlayer serverPlayerEntity2 = Compat.teleportKeepMotion(serverPlayerEntity, serverWorld, teleportPos) instanceof ServerPlayer moved ? moved : null;
                 if (serverPlayerEntity2 != null) {
-                    serverPlayerEntity2.onLanding();
-                    serverPlayerEntity2.clearCurrentExplosion();
-                    serverPlayerEntity2.damage(serverPlayerEntity.getServerWorld(), this.getDamageSources().enderPearl(), damage);
+                    serverPlayerEntity2.resetFallDistance();
+                    serverPlayerEntity2.resetCurrentImpulseContext();
+                    Compat.hurt(serverPlayerEntity2, Compat.level(serverPlayerEntity), this.damageSources().enderPearl(), damage);
                 }
 
-                this.playTeleportSound(serverWorld, teleportPos);
+                this.playSound(serverWorld, teleportPos);
             }
         } else {
-            Entity entity2 = entity.teleportTo(new TeleportTarget(serverWorld, teleportPos, shooterVel, entity.getYaw(), entity.getPitch(), TeleportTarget.NO_OP));
+            Entity entity2 = Compat.teleport(entity, serverWorld, teleportPos, shooterVel, entity.getYRot(), entity.getXRot());
             if (entity2 != null) {
-                entity2.onLanding();
+                entity2.resetFallDistance();
             }
 
-            this.playTeleportSound(serverWorld, teleportPos);
+            this.playSound(serverWorld, teleportPos);
         }
     }
 
-    private static boolean canTeleportEntityTo(Entity entity, World world) {
-        if (entity.getWorld().getRegistryKey() == world.getRegistryKey()) {
+    private static boolean isAllowedToTeleportOwner(Entity entity, Level world) {
+        if (entity.level().dimension() == world.dimension()) {
             return !(entity instanceof LivingEntity livingEntity) ? entity.isAlive() : livingEntity.isAlive() && !livingEntity.isSleeping();
         } else {
-            return entity.canUsePortals(true);
+            return entity.canUsePortal(true);
         }
     }
 
-    private void playTeleportSound(World world, Vec3d pos) {
-        world.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENTITY_PLAYER_TELEPORT, SoundCategory.PLAYERS);
+    private void playSound(Level world, Vec3 pos) {
+        world.playSound(null, pos.x, pos.y, pos.z, SoundEvents.PLAYER_TELEPORT, SoundSource.PLAYERS);
     }
-    private void playEndExplosionSound(World world, Vec3d pos) {
-        world.playSound(null, pos.x, pos.y, pos.z, SoundEvents.BLOCK_ENDER_CHEST_OPEN, SoundCategory.PLAYERS);
+    private void playEndExplosionSound(Level world, Vec3 pos) {
+        world.playSound(null, pos.x, pos.y, pos.z, SoundEvents.ENDER_CHEST_OPEN, SoundSource.PLAYERS);
     }
 
     protected void projectileOnCollision(HitResult hitResult) {
@@ -281,17 +275,17 @@ public class CustomEnderPearlEntity extends EnderPearlEntity{
         if (type == HitResult.Type.ENTITY) {
             EntityHitResult entityHitResult = (EntityHitResult)hitResult;
             Entity entity = entityHitResult.getEntity();
-            if (entity.getType().isIn(EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof ProjectileEntity projectileEntity) {
-                projectileEntity.deflect(ProjectileDeflection.REDIRECTED, this.getOwner(), this.getOwner(), true);
+            if (Compat.isType(entity, EntityTypeTags.REDIRECTABLE_PROJECTILE) && entity instanceof Projectile projectileEntity) {
+                Compat.deflect(projectileEntity, ProjectileDeflection.AIM_DEFLECT, this.getOwner(), this.getOwner(), true);
             }
 
-            this.onEntityHit(entityHitResult);
-            this.getWorld().emitGameEvent(GameEvent.PROJECTILE_LAND, hitResult.getPos(), GameEvent.Emitter.of(this, null));
+            this.onHitEntity(entityHitResult);
+            this.level().gameEvent(GameEvent.PROJECTILE_LAND, hitResult.getLocation(), GameEvent.Context.of(this, null));
         } else if (type == HitResult.Type.BLOCK) {
             BlockHitResult blockHitResult = (BlockHitResult)hitResult;
-            this.onBlockHit(blockHitResult);
+            this.onHitBlock(blockHitResult);
             BlockPos blockPos = blockHitResult.getBlockPos();
-            this.getWorld().emitGameEvent(GameEvent.PROJECTILE_LAND, blockPos, GameEvent.Emitter.of(this, this.getWorld().getBlockState(blockPos)));
+            this.level().gameEvent(GameEvent.PROJECTILE_LAND, blockPos, GameEvent.Context.of(this, this.level().getBlockState(blockPos)));
         }
     }
 

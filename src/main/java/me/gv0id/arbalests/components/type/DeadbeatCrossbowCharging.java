@@ -2,15 +2,14 @@ package me.gv0id.arbalests.components.type;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.util.Identifier;
-import net.minecraft.util.dynamic.Codecs;
-
 import java.util.Optional;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ExtraCodecs;
 
-public record DeadbeatCrossbowCharging(int charging, Optional<Identifier> cooldownGroup) {
+public record DeadbeatCrossbowCharging(int charging, Optional<ResourceLocation> cooldownGroup) {
 
     public static final DeadbeatCrossbowCharging DEFAULT = new DeadbeatCrossbowCharging(0);
     public static final DeadbeatCrossbowCharging LOADED = new DeadbeatCrossbowCharging(1);
@@ -21,14 +20,14 @@ public record DeadbeatCrossbowCharging(int charging, Optional<Identifier> cooldo
 
     public static final Codec<DeadbeatCrossbowCharging> CODEC = RecordCodecBuilder.create(
             instance -> instance.group(
-                    Codecs.NON_NEGATIVE_INT.fieldOf("charging").forGetter(DeadbeatCrossbowCharging::charging),
-                    Identifier.CODEC.optionalFieldOf("cooldown_group").forGetter(DeadbeatCrossbowCharging::cooldownGroup)
+                    ExtraCodecs.NON_NEGATIVE_INT.fieldOf("charging").forGetter(DeadbeatCrossbowCharging::charging),
+                    ResourceLocation.CODEC.optionalFieldOf("cooldown_group").forGetter(DeadbeatCrossbowCharging::cooldownGroup)
             ).apply(instance, DeadbeatCrossbowCharging::new)
     );
-    public static final PacketCodec<RegistryByteBuf, DeadbeatCrossbowCharging> PACKET_CODEC = PacketCodec.tuple(
-            PacketCodecs.INTEGER,
+    public static final StreamCodec<RegistryFriendlyByteBuf, DeadbeatCrossbowCharging> PACKET_CODEC = StreamCodec.composite(
+            ByteBufCodecs.INT,
             DeadbeatCrossbowCharging::charging,
-            Identifier.PACKET_CODEC.collect(PacketCodecs::optional),
+            ResourceLocation.STREAM_CODEC.apply(ByteBufCodecs::optional),
             DeadbeatCrossbowCharging::cooldownGroup,
             DeadbeatCrossbowCharging::new
     );

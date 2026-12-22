@@ -1,5 +1,6 @@
 package me.gv0id.arbalests.item.custom;
 
+import me.gv0id.arbalests.util.Compat;
 import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -15,40 +16,49 @@ import me.gv0id.arbalests.entity.projectile.*;
 import me.gv0id.arbalests.helper.EntityInterface;
 import me.gv0id.arbalests.item.ModItems;
 import me.gv0id.arbalests.registry.tag.ModItemTypeTags;
-import net.minecraft.advancement.criterion.Criteria;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.EnchantmentEffectComponentTypes;
-import net.minecraft.component.type.ChargedProjectilesComponent;
-import net.minecraft.component.type.ItemEnchantmentsComponent;
-import net.minecraft.component.type.UseCooldownComponent;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.EnchantmentHelper;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.effect.StatusEffectInstance;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.*;
-import net.minecraft.inventory.StackReference;
-import net.minecraft.item.*;
-import net.minecraft.item.consume.UseAction;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.registry.tag.TagKey;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.server.network.ServerPlayerEntity;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvent;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.stat.Stats;
-import net.minecraft.text.Text;
-import net.minecraft.util.*;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.util.math.random.Random;
-import net.minecraft.world.World;
+import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.FireworkRocketEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ArrowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.ProjectileWeaponItem;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
@@ -59,20 +69,18 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 
-public class DeadbeatCrossbowItem extends RangedWeaponItem {
+public class DeadbeatCrossbowItem extends ProjectileWeaponItem {
     public static final int ROUND = 1;
     public static final int AMMO = 3;
     private static final float DEFAULT_PULL_TIME = 3.0F;
     public static final int ENTITY_RANGE = 8;
-    private boolean charged = false;
-    private boolean loaded = false;
-    private static final CrossbowItem.LoadingSounds DEFAULT_LOADING_SOUNDS = new CrossbowItem.LoadingSounds(
-            Optional.of(SoundEvents.ITEM_CROSSBOW_LOADING_START),
-            Optional.of(SoundEvents.ITEM_CROSSBOW_LOADING_MIDDLE),
-            Optional.of(SoundEvents.ITEM_CROSSBOW_LOADING_END)
+    private static final CrossbowItem.ChargingSounds DEFAULT_LOADING_SOUNDS = new CrossbowItem.ChargingSounds(
+            Optional.of(SoundEvents.CROSSBOW_LOADING_START),
+            Optional.of(SoundEvents.CROSSBOW_LOADING_MIDDLE),
+            Optional.of(SoundEvents.CROSSBOW_LOADING_END)
     );
 
-    public DeadbeatCrossbowItem(Settings settings) {
+    public DeadbeatCrossbowItem(Properties settings) {
         super(settings);
     }
 
@@ -81,22 +89,22 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
 
     // Offhand loaded projectiles
     @Override
-    public Predicate<ItemStack> getHeldProjectiles() {
+    public Predicate<ItemStack> getSupportedHeldProjectiles() {
         return DEADBEAT_CROSSBOW_HELD_PROJECTILES;
     }
 
     // Inventory loaded projectiles
     @Override
-    public Predicate<ItemStack> getProjectiles() { return BOW_PROJECTILES;}
+    public Predicate<ItemStack> getAllSupportedProjectiles() { return ARROW_ONLY;}
 
     // Max use time in TICKS
     @Override
-    public int getMaxUseTime(ItemStack stack, LivingEntity user) {
+    public int getUseDuration(ItemStack stack, LivingEntity user) {
         return getPullTime(stack, user) + 3;
     }
     public static int getPullTime(ItemStack stack, LivingEntity user) {
-        float f = EnchantmentHelper.getCrossbowChargeTime(stack, user, DEFAULT_PULL_TIME);
-        return MathHelper.floor(f * 20.0F);
+        float f = EnchantmentHelper.modifyCrossbowChargingTime(stack, user, DEFAULT_PULL_TIME);
+        return Mth.floor(f * 20.0F);
     }
     private static float getPullProgress(int useTicks, ItemStack stack, LivingEntity user) {
         float f = (float)useTicks / (float)getPullTime(stack, user);
@@ -106,38 +114,57 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         return f;
     }
 
-    @Override
-    public UseAction getUseAction(ItemStack stack) {
-        return UseAction.CROSSBOW;
+    //? if neoforge {
+    /*@Override
+    public boolean supportsEnchantment(ItemStack stack, net.minecraft.core.Holder<net.minecraft.world.item.enchantment.Enchantment> enchantment) {
+        return me.gv0id.arbalests.enchantment.ModEnchantments.isExtraDeadbeatEnchantment(enchantment) || super.supportsEnchantment(stack, enchantment);
     }
-    CrossbowItem.LoadingSounds getLoadingSounds(ItemStack stack) {
-        return EnchantmentHelper.getEffect(stack, EnchantmentEffectComponentTypes.CROSSBOW_CHARGING_SOUNDS)
+    *///?}
+
+    //? if <1.21.2 {
+    /*@Override
+    public int getEnchantmentValue() {
+        return 1;
+    }
+    *///?}
+
+    @Override
+    //? if >=1.21.2 {
+    public net.minecraft.world.item.ItemUseAnimation getUseAnimation(ItemStack stack) {
+        return net.minecraft.world.item.ItemUseAnimation.CROSSBOW;
+    //?} else {
+    /*public net.minecraft.world.item.UseAnim getUseAnimation(ItemStack stack) {
+        return net.minecraft.world.item.UseAnim.CROSSBOW;
+    *///?}
+    }
+    CrossbowItem.ChargingSounds getLoadingSounds(ItemStack stack) {
+        return EnchantmentHelper.pickHighestLevel(stack, EnchantmentEffectComponents.CROSSBOW_CHARGING_SOUNDS)
                 .orElse(DEFAULT_LOADING_SOUNDS);
     }
 
     @Override
-    public int getRange() {
+    public int getDefaultProjectileRange() {
         return ENTITY_RANGE;
     }
 
     @Override
-    protected int getWeaponStackDamage(ItemStack projectile) {
+    protected int getDurabilityUse(ItemStack projectile) {
         return getProjectileData(projectile).getCrossbowDamage();
     }
 
-    private static float getSoundPitch(Random random, int index) {
+    private static float getSoundPitch(RandomSource random, int index) {
         return index == 0 ? 1.0F : getSoundPitch((index & 1) == 1, random);
     }
 
-    private static float getSoundPitch(boolean flag, Random random) {
+    private static float getSoundPitch(boolean flag, RandomSource random) {
         float f = flag ? 0.63F : 0.43F;
         return 1.0F / (random.nextFloat() * 0.5F + 1.8F) + f;
     }
 
     public static int getAmmo(ItemStack stack){
-        ItemEnchantmentsComponent itemEnchantmentsComponent = stack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : itemEnchantmentsComponent.getEnchantmentEntries()){
-            if (entry.getKey().matchesKey(ModEnchantments.BEGGARS_BACKFIRE)){
+        ItemEnchantments itemEnchantmentsComponent = stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : itemEnchantmentsComponent.entrySet()){
+            if (entry.getKey().is(ModEnchantments.BEGGARS_BACKFIRE)){
                 return AMMO + (entry.getIntValue());
             }
         }
@@ -155,8 +182,8 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     public static boolean isCharged(ItemStack stack) { return stack.getOrDefault(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE,DeadbeatCrossbowCharging.DEFAULT).isCharged(); }
     public static boolean isCharging(ItemStack stack) { return stack.getOrDefault(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE,DeadbeatCrossbowCharging.DEFAULT).isCharging(); }
     @Override
-    public boolean isUsedOnRelease(ItemStack stack) {
-        return stack.isOf(this);
+    public boolean useOnRelease(ItemStack stack) {
+        return stack.is(this);
     }
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - //
 
@@ -164,7 +191,13 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     /// Function for charging - receives deadbeat crossbow ItemStack and item to be charged with
     /// returns if it was able to charge
     ///
-    public boolean charge(ItemStack crossbow,ItemStack stack){
+    public boolean charge(ItemStack crossbow, ItemStack stack){
+        return charge(crossbow, stack, true);
+    }
+
+    public boolean charge(ItemStack crossbow, ItemStack stack, boolean consume){
+        // An empty stack cannot be encoded by the CHARGED_PROJECTILES codec: loading one kicks/crashes the player.
+        if (stack.isEmpty() || !DEADBEAT_CROSSBOW_HELD_PROJECTILES.test(stack)) return false;
         ChargeValueComponent chargeValueComponent = crossbow.getOrDefault(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT);
         // Ammo + extras
         int ammo = getAmmo(crossbow);
@@ -177,10 +210,10 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
              */
             if (chargeValueComponent.points() <= ammo - projectile.slots){
                 // List of current
-                ArrayList<ItemStack> stackList = new ArrayList<>(Objects.requireNonNull(crossbow.get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles());
+                ArrayList<ItemStack> stackList = new ArrayList<>(crossbow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems());
 
                 // Add new stack to List of stacks
-                stackList.add(stack.split(1));
+                stackList.add(consume ? stack.split(1) : stack.copyWithCount(1));
 
                 crossbow.set(ModDataComponentTypes.CHARGE_VALUE,new ChargeValueComponent(
                         chargeValueComponent.value() + 1,
@@ -189,7 +222,7 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
                 );
 
                 // save new charge and change charging mode
-                crossbow.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(stackList));
+                crossbow.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(stackList));
                 if (isChamberFull(crossbow))
                     crossbow.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.LOADED);
                 else
@@ -202,18 +235,30 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
 
     // Tick Functions
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - //
+    //? if >=1.21.11 {
+    /*@Override
+    public void inventoryTick(ItemStack stack, net.minecraft.server.level.ServerLevel world, Entity entity, @Nullable net.minecraft.world.entity.EquipmentSlot equipmentSlot) {
+        super.inventoryTick(stack, world, entity, equipmentSlot);
+        this.tickInInventory(stack, world, entity, -1, equipmentSlot == net.minecraft.world.entity.EquipmentSlot.MAINHAND);
+    }
+    *///?} else {
     @Override
-    public void inventoryTick(ItemStack stack, World world, Entity entity, int slot, boolean selected) {
+    public void inventoryTick(ItemStack stack, Level world, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, world, entity, slot, selected);
+        this.tickInInventory(stack, world, entity, slot, selected);
+    }
+    //?}
+
+    private void tickInInventory(ItemStack stack, Level world, Entity entity, int slot, boolean selected) {
 
         // Beggar's Mode
-        if (beggarsShoot(stack) && entity instanceof LivingEntity livingEntity && isCharged(stack)){
-            beggarsShootAll(livingEntity.getWorld(), livingEntity, livingEntity.getActiveHand(), stack, 10.0F, null);
+        if (!world.isClientSide() && beggarsShoot(stack) && entity instanceof LivingEntity livingEntity && isCharged(stack)){
+            beggarsShootAll(livingEntity.level(), livingEntity, livingEntity.getUsedItemHand(), stack, 10.0F, null);
         }
 
         // Tick selected projectile
         if (selected && entity instanceof LivingEntity livingEntity && isCharged(stack)){
-            ArrayList<ItemStack> list = new ArrayList<>(Objects.requireNonNull(stack.get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles());
+            List<ItemStack> list = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems();
             if(!list.isEmpty()){
                 ItemStack stk = list.getFirst();
                 Projectiles proj = getProjectileData(stk);
@@ -227,8 +272,8 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     // Use-ish functions
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - //
     @Override
-    public boolean onClicked(ItemStack stack, ItemStack otherStack, Slot slot, ClickType clickType, PlayerEntity player, StackReference cursorStackReference){
-        if ((clickType == ClickType.LEFT) || otherStack.isEmpty()) return false;
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack otherStack, Slot slot, ClickAction clickType, Player player, SlotAccess cursorStackReference){
+        if ((clickType == ClickAction.PRIMARY) || otherStack.isEmpty()) return false;
 
         if (DEADBEAT_CROSSBOW_HELD_PROJECTILES.test(otherStack)) {
             // Calls default charge function
@@ -236,23 +281,23 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         }
 
         // Charge discs into Copper Disc
-        if (otherStack.isIn(ModItemTypeTags.DISCS)){
-            ChargedProjectilesComponent chargedProjectilesComponent = stack.getOrDefault(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.DEFAULT);
-            ArrayList<ItemStack> projStackList = new ArrayList<>(chargedProjectilesComponent.getProjectiles());
+        if (otherStack.is(ModItemTypeTags.DISCS)){
+            ChargedProjectiles chargedProjectilesComponent = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+            ArrayList<ItemStack> projStackList = new ArrayList<>(chargedProjectilesComponent.getItems());
             if (!projStackList.isEmpty()){
 
                 int i = 0;
                 // For each Projectile
                 for (ItemStack stk : projStackList){
                     // Check if it is a CopperDisc
-                    if(stk.isOf(ModItems.COPPER_DISC)){
+                    if(stk.is(ModItems.COPPER_DISC)){
 
-                        if (stk.getOrDefault(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.DEFAULT).getProjectiles().isEmpty()){
+                        if (stk.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems().isEmpty()){
                             // Add disc to CopperDisc if it is empty
-                            stk.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(otherStack.split(1)));
+                            stk.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(otherStack.split(1)));
                             projStackList.set(i, stk);
                             // Add CopperDisc to Crossbow
-                            stack.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(projStackList));
+                            stack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(projStackList));
                             return true;
                         }
                         i++;
@@ -263,132 +308,140 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         return false;
     }
 
+    //? if >=1.21.2 {
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        ItemStack itemStack = user.getStackInHand(hand);
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+        return this.useCrossbow(world, user, hand);
+    }
+    //?} else {
+    /*@Override
+    public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(this.useCrossbow(world, user, hand), user.getItemInHand(hand));
+    }
+    *///?}
 
-        if(user.getItemCooldownManager().isCoolingDown(itemStack))
-            return ActionResult.FAIL;
+    private InteractionResult useCrossbow(Level world, Player user, InteractionHand hand) {
+        ItemStack itemStack = user.getItemInHand(hand);
 
-        ChargedProjectilesComponent chargedProjectilesComponent = itemStack.get(DataComponentTypes.CHARGED_PROJECTILES);
-        // Check if there is any charge
-        if (chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty() && isCharged(itemStack)) {
-            ArbalestCooldown arbalestCooldown = itemStack.get(ModDataComponentTypes.ARBALEST_COOLDOWN);
-            ArrayList<ItemStack> tempList = new ArrayList<>(List.copyOf(Objects.requireNonNull(itemStack.get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles()));
+        if(Compat.isOnCooldown(user, itemStack))
+            return InteractionResult.FAIL;
 
-            Projectiles selected = getProjectileData(chargedProjectilesComponent.getProjectiles().getFirst());
-            float projectileSpeed = selected.getSpeed();
+        ChargedProjectiles chargedProjectilesComponent = itemStack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+        List<ItemStack> loadedProjectiles = chargedProjectilesComponent.getItems();
 
-            this.shootAll(world, user, hand, itemStack, projectileSpeed, 1.0F, null);
+        // Fire the next loaded projectile
+        if (!loadedProjectiles.isEmpty() && isCharged(itemStack)) {
+            ItemStack firstProjectile = loadedProjectiles.getFirst();
+            Projectiles selected = getProjectileData(firstProjectile);
+
+            this.shootAll(world, user, hand, itemStack, selected.getSpeed(), 1.0F, null);
 
             // ------------------------------------------ //
             // Cooldown Manager
-            ItemStack Projectile = tempList.getFirst();
-            if (!tempList.isEmpty()){
-
-                // THERE IS SOME DESYNC, SO THIS NEVER GETS CALLED ON SERVER GOING INTO THE ELSE
-                if (chargedProjectilesComponent.getProjectiles().size() < 2) {
-                    assert arbalestCooldown != null;
-                    itemStack.set(DataComponentTypes.USE_COOLDOWN,new UseCooldownComponent(arbalestCooldown.seconds()));
-                    UseCooldownComponent useCooldownComponent = itemStack.get(DataComponentTypes.USE_COOLDOWN);
-                    assert useCooldownComponent != null;
-                    useCooldownComponent.set(itemStack,user);
-                    itemStack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.DEFAULT);
-                }
-                else{
-                    Projectiles selectedProjectile = getProjectileData(Projectile);
-                    float cooldown = selectedProjectile.cooldown;
-
-                    ItemEnchantmentsComponent itemEnchantmentsComponent = itemStack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-                    for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : itemEnchantmentsComponent.getEnchantmentEntries()){
-                        if (entry.getKey().matchesKey(ModEnchantments.FAST_BALL)){
-                            cooldown += 0.5F + (0.4F * entry.getIntValue());
-                        } else if (entry.getKey().matchesKey(ModEnchantments.SLOW_BALL)){
-                            cooldown *= Math.max(0.1F ,0.5F - (0.01F * entry.getIntValue()));
-                        }
-                    }
-
-                    if (cooldown > 0){
-                        itemStack.set(DataComponentTypes.USE_COOLDOWN,new UseCooldownComponent(cooldown));
-                        UseCooldownComponent useCooldownComponent = itemStack.get(DataComponentTypes.USE_COOLDOWN);
-                        assert useCooldownComponent != null;
-                        useCooldownComponent.set(itemStack,user);
-                    }
-                    itemStack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.CHARGED);
-                }
-            }
-            else {
-                // THIS IS WHAT ACTUALLY GETS CALLED IN THE SERVER
-                assert arbalestCooldown != null;
-                itemStack.set(DataComponentTypes.USE_COOLDOWN,new UseCooldownComponent(arbalestCooldown.seconds()));
-                UseCooldownComponent useCooldownComponent = itemStack.get(DataComponentTypes.USE_COOLDOWN);
-                assert useCooldownComponent != null;
-                useCooldownComponent.set(itemStack,user);
+            // Uses the list captured *before* shooting so that client and server take the same branch.
+            if (loadedProjectiles.size() < 2) {
+                // Last shot: full reload cooldown
+                float seconds = itemStack.getOrDefault(ModDataComponentTypes.ARBALEST_COOLDOWN, DEFAULT_COOLDOWN).seconds();
+                applyCooldown(itemStack, user, seconds);
                 itemStack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.DEFAULT);
             }
+            else {
+                float cooldown = applyCooldownEnchantments(itemStack, selected.cooldown);
+                if (cooldown > 0) {
+                    applyCooldown(itemStack, user, cooldown);
+                }
+                itemStack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.CHARGED);
+            }
             // ------------------------------------------ //
-            return ActionResult.SUCCESS;
-        } else if (!user.getProjectileType(itemStack).isEmpty() || !Objects.requireNonNull(itemStack.get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles().isEmpty()) {
-            this.charged = false;
-            this.loaded = false;
+            return InteractionResult.SUCCESS;
+        } else if (!user.getProjectile(itemStack).isEmpty() || !loadedProjectiles.isEmpty()) {
             // ------------------------------------------ //
             // Cooldown Manager
-            itemStack.remove(DataComponentTypes.USE_COOLDOWN);
+            Compat.clearCooldown(itemStack);
             // ------------------------------------------ //
             itemStack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.CHARGING);
-            user.setCurrentHand(hand);
-            return ActionResult.CONSUME;
+            user.startUsingItem(hand);
+            return InteractionResult.CONSUME;
         } else {
             itemStack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.DEFAULT);
-            return ActionResult.FAIL;
+            return InteractionResult.FAIL;
         }
     }
 
+    private static final ArbalestCooldown DEFAULT_COOLDOWN = new ArbalestCooldown(0.5F);
+
+    /// Starts the crossbow's cooldown for the user.
+    private static void applyCooldown(ItemStack stack, LivingEntity user, float seconds) {
+        Compat.addCooldown(user, stack, seconds);
+    }
+
+    /// Fast Ball adds cooldown, Slow Ball reduces it.
+    private static float applyCooldownEnchantments(ItemStack stack, float cooldown) {
+        ItemEnchantments itemEnchantmentsComponent = stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : itemEnchantmentsComponent.entrySet()){
+            if (entry.getKey().is(ModEnchantments.FAST_BALL)){
+                cooldown += 0.5F + (0.4F * entry.getIntValue());
+            } else if (entry.getKey().is(ModEnchantments.SLOW_BALL)){
+                cooldown *= Math.max(0.1F ,0.5F - (0.01F * entry.getIntValue()));
+            }
+        }
+        return cooldown;
+    }
+
     @Override
-    public void usageTick(World world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
+    public void onUseTick(Level world, LivingEntity user, ItemStack stack, int remainingUseTicks) {
 
-        if (!world.isClient) {
+        if (!world.isClientSide()) {
 
-            if (user instanceof PlayerEntity player && player.getItemCooldownManager().isCoolingDown(stack)){
+            if (user instanceof Player player && Compat.isOnCooldown(player, stack)){
                 return;
             }
 
-            CrossbowItem.LoadingSounds loadingSounds = this.getLoadingSounds(stack);
-            float f = (float)(stack.getMaxUseTime(user) - remainingUseTicks) / (float)getPullTime(stack, user);
-            float s = (float) Objects.requireNonNull(stack.get(ModDataComponentTypes.CHARGE_VALUE)).value();
+            CrossbowItem.ChargingSounds loadingSounds = this.getLoadingSounds(stack);
+            int pullTime = Math.max(getPullTime(stack, user), 1);
+            int useTicks = stack.getUseDuration(user) - remainingUseTicks;
+            float f = (float) useTicks / (float) pullTime;
+            float prev = (float) (useTicks - 1) / (float) pullTime;
+            float s = (float) stack.getOrDefault(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT).value();
 
             // Load charge everytime TICKS PASSED % is greater than AMMO %
             if ( s < getAmmo(stack) && f >= (( s + 1F)/getAmmo(stack))){
-                Arbalests.LOGGER.info("Attempt to charge");
-                if (charge(stack, user.getProjectileType(stack))){
+                boolean creative = user instanceof Player player && player.hasInfiniteMaterials();
+                ItemStack ammo = user.getProjectile(stack);
+                if (charge(stack, ammo, !creative)){
                     stack.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.CHARGING);
                     loadingSounds.end()
-                            .ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), sound.value(), SoundCategory.PLAYERS, 1.0F, 0.5F + (f/2)));
+                            .ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), sound.value(), SoundSource.PLAYERS, 1.0F, 0.5F + (f/2)));
                 }
             }
 
-            if (f < 0.1F) {
-                this.charged = false;
-                this.loaded = false;
-            }
-
-            if (f >= 0.1F && !this.charged) {
-                this.charged = true;
+            // Threshold crossings are derived from the use time, so no state is shared between players.
+            if (prev < 0.1F && f >= 0.1F) {
                 loadingSounds.start()
-                        .ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), sound.value(), SoundCategory.PLAYERS, 0.5F, 1.0F));
+                        .ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), sound.value(), SoundSource.PLAYERS, 0.5F, 1.0F));
             }
 
-            if (f >= 0.5F && !this.loaded) {
-                this.loaded = true;
+            if (prev < 0.5F && f >= 0.5F) {
                 loadingSounds.mid()
-                        .ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), sound.value(), SoundCategory.PLAYERS, 0.5F, 1.0F));
+                        .ifPresent(sound -> world.playSound(null, user.getX(), user.getY(), user.getZ(), sound.value(), SoundSource.PLAYERS, 0.5F, 1.0F));
             }
         }
     }
 
+    //? if >=1.21.2 {
     @Override
-    public boolean onStoppedUsing(ItemStack stack, World world, LivingEntity user, int remainingUseTicks) {
-        int i = this.getMaxUseTime(stack, user) - remainingUseTicks;
+    public boolean releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
+        return this.releaseCrossbow(stack, user, remainingUseTicks);
+    }
+    //?} else {
+    /*@Override
+    public void releaseUsing(ItemStack stack, Level world, LivingEntity user, int remainingUseTicks) {
+        this.releaseCrossbow(stack, user, remainingUseTicks);
+    }
+    *///?}
+
+    private boolean releaseCrossbow(ItemStack stack, LivingEntity user, int remainingUseTicks) {
+        int i = this.getUseDuration(stack, user) - remainingUseTicks;
         float f = getPullProgress(i, stack, user);
         float s = (float) stack.getOrDefault(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT).points();
         // Testing if it can charge the crossbow
@@ -396,24 +449,13 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         {
             // Creating cooldown with each ammo loaded
             float cooldown = 0.1F;
-            ArrayList<ItemStack> list = new ArrayList<>(List.copyOf((Objects.requireNonNull(stack.get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles())));
-
-            for (ItemStack st : list){
-
-                Projectiles selected = getProjectileData(st);
-                cooldown += selected.cooldown;
+            for (ItemStack st : stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems()){
+                cooldown += getProjectileData(st).cooldown;
             }
             if (cooldown > 8.0F)
                 cooldown = 8.0F;
 
-            ItemEnchantmentsComponent itemEnchantmentsComponent = stack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-            for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : itemEnchantmentsComponent.getEnchantmentEntries()){
-                if (entry.getKey().matchesKey(ModEnchantments.FAST_BALL)){
-                    cooldown += 0.5F + (0.4F * entry.getIntValue());
-                } else if (entry.getKey().matchesKey(ModEnchantments.SLOW_BALL)){
-                    cooldown *= Math.max(0.1F ,0.5F - (0.01F * entry.getIntValue()));
-                }
-            }
+            cooldown = applyCooldownEnchantments(stack, cooldown);
 
             stack.set(ModDataComponentTypes.ARBALEST_COOLDOWN,new ArbalestCooldown(cooldown));
             // - - -
@@ -433,9 +475,9 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     // - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - //
 
     public boolean beggarsShoot(ItemStack crossbow){
-        ArrayList<RegistryEntry<Enchantment>> enchants = new ArrayList<>(crossbow.getEnchantments().getEnchantments());
-        for (RegistryEntry<Enchantment> echantment : enchants){
-            if (echantment.matchesKey(ModEnchantments.BEGGARS_BACKFIRE)){
+        ArrayList<Holder<Enchantment>> enchants = new ArrayList<>(crossbow.getEnchantments().keySet());
+        for (Holder<Enchantment> echantment : enchants){
+            if (echantment.is(ModEnchantments.BEGGARS_BACKFIRE)){
                 return true;
             }
         }
@@ -443,37 +485,37 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     }
 
     @Override
-    protected void shoot(LivingEntity shooter, ProjectileEntity projectile, int index, float speed, float divergence, float yaw, @Nullable LivingEntity target) {
+    protected void shootProjectile(LivingEntity shooter, Projectile projectile, int index, float speed, float divergence, float yaw, @Nullable LivingEntity target) {
         Vector3f vector3f;
         if (target != null) {
             double d = target.getX() - shooter.getX();
             double e = target.getZ() - shooter.getZ();
             double f = Math.sqrt(d * d + e * e);
-            double g = target.getBodyY(0.3333333333333333) - projectile.getY() + f * 0.2F;
-            vector3f = calcVelocity(shooter, new Vec3d(d, g, e), yaw);
+            double g = target.getY(0.3333333333333333) - projectile.getY() + f * 0.2F;
+            vector3f = calcVelocity(shooter, new Vec3(d, g, e), yaw);
         } else {
-            Vec3d vec3d = shooter.getOppositeRotationVector(1.0F);
+            Vec3 vec3d = shooter.getUpVector(1.0F);
             Quaternionf quaternionf = new Quaternionf().setAngleAxis(yaw * (float) (Math.PI / 180.0), vec3d.x, vec3d.y, vec3d.z);
-            Vec3d vec3d2 = shooter.getRotationVec(1.0F);
+            Vec3 vec3d2 = shooter.getViewVector(1.0F);
             vector3f = vec3d2.toVector3f().rotate(quaternionf);
         }
 
-        projectile.setVelocity(vector3f.x(), vector3f.y(), vector3f.z(), speed, divergence);
+        projectile.shoot(vector3f.x(), vector3f.y(), vector3f.z(), speed, divergence);
         float h = getSoundPitch(shooter.getRandom(), index);
-        shooter.getWorld().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), SoundEvents.ITEM_CROSSBOW_SHOOT, shooter.getSoundCategory(), 1.0F, h);
+        shooter.level().playSound(null, shooter.getX(), shooter.getY(), shooter.getZ(), SoundEvents.CROSSBOW_SHOOT, shooter.getSoundSource(), 1.0F, h);
     }
 
     public void beggarsShootAll(
-            World world,
+            Level world,
             LivingEntity shooter,
-            Hand hand,
+            InteractionHand hand,
             ItemStack crossbow,
             float divergence,
             @Nullable LivingEntity target
     ){
-        if (world instanceof ServerWorld serverWorld){
+        if (world instanceof ServerLevel serverWorld){
 
-            ArrayList<ItemStack> projectilesList = new ArrayList<>(crossbow.getOrDefault(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.DEFAULT).getProjectiles());
+            ArrayList<ItemStack> projectilesList = new ArrayList<>(crossbow.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY).getItems());
             for (ItemStack proj : projectilesList){
 
                 Projectiles selected = getProjectileData(proj);
@@ -486,53 +528,47 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
                         proj,
                         projectileSpeed,
                         divergence,
-                        shooter instanceof PlayerEntity,
+                        shooter instanceof Player,
                         target
                 );
             }
         }
-        ArbalestCooldown arbalestCooldown = crossbow.get(ModDataComponentTypes.ARBALEST_COOLDOWN);
-        assert arbalestCooldown != null;
-        crossbow.set(DataComponentTypes.USE_COOLDOWN,new UseCooldownComponent(arbalestCooldown.seconds() * 2));
-        UseCooldownComponent useCooldownComponent = crossbow.get(DataComponentTypes.USE_COOLDOWN);
-        assert useCooldownComponent != null;
-        useCooldownComponent.set(crossbow,shooter);
+        applyCooldown(crossbow, shooter, crossbow.getOrDefault(ModDataComponentTypes.ARBALEST_COOLDOWN, DEFAULT_COOLDOWN).seconds() * 2);
 
         crossbow.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.DEFAULT);
         crossbow.set(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT);
         crossbow.set(ModDataComponentTypes.DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE, DeadbeatCrossbowCharging.DEFAULT);
 
-        crossbow.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(List.of()));
+        crossbow.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(List.of()));
     }
 
 
-    public void shootAll(World world,
+    public void shootAll(Level world,
                          LivingEntity shooter,
-                         Hand hand,
+                         InteractionHand hand,
                          ItemStack stack,
                          float speed,
                          float divergence,
                          @Nullable LivingEntity target)
     {
-        ChargedProjectilesComponent temp = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
-        if (world instanceof ServerWorld serverWorld) {
-            ChargeValueComponent chargeValueComponent = stack.get(ModDataComponentTypes.CHARGE_VALUE);
-            assert chargeValueComponent != null;
+        ChargedProjectiles temp = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
+        if (temp.isEmpty()) return;
+        if (world instanceof ServerLevel serverWorld) {
+            ChargeValueComponent chargeValueComponent = stack.getOrDefault(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT);
 
-            assert temp != null;
-            ArrayList<ItemStack> tList = new ArrayList<>(temp.getProjectiles());
+            ArrayList<ItemStack> tList = new ArrayList<>(temp.getItems());
 
             ItemStack projStack = tList.removeFirst();
             if (tList.isEmpty()){
-                stack.set(DataComponentTypes.CHARGED_PROJECTILES,ChargedProjectilesComponent.DEFAULT);
+                stack.set(DataComponents.CHARGED_PROJECTILES,ChargedProjectiles.EMPTY);
                 stack.set(ModDataComponentTypes.CHARGE_VALUE, ChargeValueComponent.DEFAULT);
             }
             else
             {
-                stack.set(DataComponentTypes.CHARGED_PROJECTILES,ChargedProjectilesComponent.of(tList));
+                stack.set(DataComponents.CHARGED_PROJECTILES,Compat.chargedProjectiles(tList));
                 stack.set(ModDataComponentTypes.CHARGE_VALUE, new ChargeValueComponent(
                         Math.max(chargeValueComponent.value() - 1, 0),
-                        Math.max(chargeValueComponent.points() - getProjectileData(tList.getFirst()).slots, 0)
+                        Math.max(chargeValueComponent.points() - getProjectileData(projStack).slots, 0)
                 ));
             }
 
@@ -546,18 +582,17 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
                         projStack, // Component stack of projectiles
                         speed,
                         divergence,
-                        shooter instanceof PlayerEntity,
+                        shooter instanceof Player,
                         target);
-                if (shooter instanceof ServerPlayerEntity serverPlayerEntity) {
+                if (shooter instanceof ServerPlayer serverPlayerEntity) {
                     // Triggers Criteria and Stat Increment
-                    Criteria.SHOT_CROSSBOW.trigger(serverPlayerEntity, stack);
-                    serverPlayerEntity.incrementStat(Stats.USED.getOrCreateStat(stack.getItem()));
+                    CriteriaTriggers.SHOT_CROSSBOW.trigger(serverPlayerEntity, stack);
+                    serverPlayerEntity.awardStat(Stats.ITEM_USED.get(stack.getItem()));
                 }
             }
         }
         else {
-            assert temp != null;
-            ItemStack projStack = temp.getProjectiles().getFirst();
+            ItemStack projStack = temp.getItems().getFirst();
 
             if (!projStack.isEmpty()) {
                 Projectiles projectiles = getProjectileData(projStack);
@@ -568,9 +603,9 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     }
 
     protected void shootRound(
-            ServerWorld world,
+            ServerLevel world,
             LivingEntity shooter,
-            Hand hand,
+            InteractionHand hand,
             ItemStack stack,
             ItemStack projectileStack, // get the projectile stack
             float speed,
@@ -579,12 +614,12 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
             @Nullable LivingEntity target
     ){
         int s = 0;
-        float f = EnchantmentHelper.getProjectileSpread(world, stack, shooter, 0.0F);
-        s += (shooter.getWorld() instanceof ServerWorld serverWorld ? EnchantmentHelper.getProjectileCount(serverWorld, stack, shooter, ROUND) : ROUND); // shoots amount based on enchantment
-        if (stack.hasEnchantments() ){
-            ArrayList<RegistryEntry<Enchantment>> enchants = new ArrayList<>(stack.getEnchantments().getEnchantments());
-            for (RegistryEntry<Enchantment> echantment : enchants){
-                if (echantment.matchesKey(Enchantments.MULTISHOT)){
+        float f = EnchantmentHelper.processProjectileSpread(world, stack, shooter, 0.0F);
+        s += (shooter.level() instanceof ServerLevel serverWorld ? EnchantmentHelper.processProjectileCount(serverWorld, stack, shooter, ROUND) : ROUND); // shoots amount based on enchantment
+        if (stack.isEnchanted() ){
+            ArrayList<Holder<Enchantment>> enchants = new ArrayList<>(stack.getEnchantments().keySet());
+            for (Holder<Enchantment> echantment : enchants){
+                if (echantment.is(Enchantments.MULTISHOT)){
                     s--;
                     f -= 5F;
                 }
@@ -602,11 +637,11 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         float h = (float)((projectiles.size() - 1) % 2) * g / 2.0F;
         float i = 1.0F;
 
-        ItemEnchantmentsComponent itemEnchantmentsComponent = stack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : itemEnchantmentsComponent.getEnchantmentEntries()){
-            if (entry.getKey().matchesKey(ModEnchantments.FAST_BALL)){
+        ItemEnchantments itemEnchantmentsComponent = stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : itemEnchantmentsComponent.entrySet()){
+            if (entry.getKey().is(ModEnchantments.FAST_BALL)){
                 speed += 0.5F + (0.1F * entry.getIntValue());
-            } else if (entry.getKey().matchesKey(ModEnchantments.SLOW_BALL)){
+            } else if (entry.getKey().is(ModEnchantments.SLOW_BALL)){
                 speed *= Math.max(0.1F ,0.5F - (0.01F * entry.getIntValue()));
             }
         }
@@ -618,20 +653,20 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
                 i = -i;
                 int l = j;
 
-                ProjectileEntity projectileEntity;
+                Projectile projectileEntity;
 
                 Projectiles proj = getProjectileData(itemStack);
                 projectileEntity = proj.projectileBuilder.create(world,shooter,stack,itemStack,critical);
                 float finalSpeed = speed;
-                ProjectileEntity.spawn(
+                Compat.spawnProjectile(
                         projectileEntity,
                         world,
                         itemStack,
-                        projectile -> this.shoot(shooter, projectile, l, finalSpeed, divergence, k, target)
+                        projectile -> this.shootProjectile(shooter, projectile, l, finalSpeed, divergence, k, target)
                 );
 
 
-                stack.damage(this.getWeaponStackDamage(itemStack), shooter, LivingEntity.getSlotForHand(hand));
+                stack.hurtAndBreak(this.getDurabilityUse(itemStack), shooter, Compat.slot(hand));
                 if (stack.isEmpty()) {
                     break;
                 }
@@ -640,11 +675,11 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     }
 
 
-    private static Vector3f calcVelocity(LivingEntity shooter, Vec3d direction, float yaw) {
+    private static Vector3f calcVelocity(LivingEntity shooter, Vec3 direction, float yaw) {
         Vector3f vector3f = direction.toVector3f().normalize();
         Vector3f vector3f2 = new Vector3f(vector3f).cross(new Vector3f(0.0F, 1.0F, 0.0F));
         if ((double)vector3f2.lengthSquared() <= 1.0E-7) {
-            Vec3d vec3d = shooter.getOppositeRotationVector(1.0F);
+            Vec3 vec3d = shooter.getUpVector(1.0F);
             vector3f2 = new Vector3f(vector3f).cross(vec3d.toVector3f());
         }
 
@@ -652,37 +687,49 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         return new Vector3f(vector3f).rotateAxis(yaw * (float) (Math.PI / 180.0), vector3f3.x, vector3f3.y, vector3f3.z);
     }
 
+    //? if >=1.21.11 {
+    /*@Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> consumer, TooltipFlag type) {
+        List<Component> tooltip = new java.util.ArrayList<>();
+        this.addTooltip(stack, context, tooltip, type);
+        tooltip.forEach(consumer);
+    }
+    *///?} else {
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        ChargedProjectilesComponent chargedProjectilesComponent = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+        this.addTooltip(stack, context, tooltip, type);
+    }
+    //?}
+
+    private void addTooltip(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+        ChargedProjectiles chargedProjectilesComponent = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.EMPTY);
         if (!isFullyCharged(stack) && isNotLoaded(stack)){
 
-            assert chargedProjectilesComponent != null;
-            List<ItemStack> list = new ArrayList<>(List.copyOf(chargedProjectilesComponent.getProjectiles()));
+            List<ItemStack> list = chargedProjectilesComponent.getItems();
             int slots = getAmmo(stack);
             for (ItemStack stack1 : list){
                 slots -= getProjectileData(stack1).slots;
             }
             if (slots > 0){
-                tooltip.add(Text.translatable("item.arbalests.deadbeat_crossbow.right_click_request").formatted(Formatting.GRAY));
+                tooltip.add(Component.translatable("item.arbalests.deadbeat_crossbow.right_click_request").withStyle(ChatFormatting.GRAY));
 
-                if (!chargedProjectilesComponent.getProjectiles().isEmpty())
-                    tooltip.add(ScreenTexts.SPACE);
+                if (!chargedProjectilesComponent.getItems().isEmpty())
+                    tooltip.add(CommonComponents.SPACE);
             }
 
         }
 
-        if (chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty()) {
-            List<ItemStack> itemList = chargedProjectilesComponent.getProjectiles();
-            tooltip.add(Text.translatable("item.arbalests.deadbeat_crossbow.projectile").formatted(Formatting.DARK_PURPLE));
+        if (!chargedProjectilesComponent.isEmpty()) {
+            List<ItemStack> itemList = chargedProjectilesComponent.getItems();
+            tooltip.add(Component.translatable("item.arbalests.deadbeat_crossbow.projectile").withStyle(ChatFormatting.DARK_PURPLE));
 
             for (ItemStack itemStack : itemList){
-                tooltip.add((itemStack.toHoverableText().copy().formatted(Formatting.BLUE)));
-                if (type.isAdvanced() && itemStack.isOf(Items.FIREWORK_ROCKET)) {
-                    List<Text> list = Lists.newArrayList();
-                    Items.FIREWORK_ROCKET.appendTooltip(itemStack, context, list, type);
+                tooltip.add((itemStack.getDisplayName().copy().withStyle(ChatFormatting.BLUE)));
+                if (type.isAdvanced() && itemStack.is(Items.FIREWORK_ROCKET)) {
+                    List<Component> list = Lists.newArrayList();
+                    Compat.addStackDetails(itemStack, context, list, type);
                     if (!list.isEmpty()) {
-                        list.replaceAll(text -> Text.literal("  ").append(text).formatted(Formatting.GRAY));
+                        list.replaceAll(text -> Component.literal("  ").append(text).withStyle(ChatFormatting.GRAY));
                         tooltip.addAll(list);
                     }
                 }
@@ -693,52 +740,52 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
 
     // - - - - - - PROJECTILES - - - - - - //
     // Arrow
-    protected static ProjectileEntity createArrow(World world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
+    protected static Projectile createArrow(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
         ArrowItem arrowItem2 = projectileStack.getItem() instanceof ArrowItem arrowItem ? arrowItem : (ArrowItem)Items.ARROW;
-        PersistentProjectileEntity persistentProjectileEntity = arrowItem2.createArrow(world, projectileStack, shooter, weaponStack);
+        AbstractArrow persistentProjectileEntity = arrowItem2.createArrow(world, projectileStack, shooter, weaponStack);
         if (critical) {
-            persistentProjectileEntity.setCritical(true);
+            persistentProjectileEntity.setCritArrow(true);
         }
-        persistentProjectileEntity.setSound(SoundEvents.ITEM_CROSSBOW_HIT);
+        persistentProjectileEntity.setSoundEvent(SoundEvents.CROSSBOW_HIT);
 
         return persistentProjectileEntity;
     }
     // Disc
-    public static MusicDiscEntity spawnDisc(World world, LivingEntity shooter, ItemStack stack, ItemStack projectileStack, boolean critical){
+    public static MusicDiscEntity spawnDisc(Level world, LivingEntity shooter, ItemStack stack, ItemStack projectileStack, boolean critical){
 
         return new MusicDiscEntity(world,shooter,projectileStack,4,false,true);
     }
     // Sonic Boom
-    public static ProjectileEntity spawnSonicBoom(World world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
+    public static Projectile spawnSonicBoom(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
 
-        shooter.addStatusEffect(new StatusEffectInstance(ModEffects.STRAFE,1,0,true,true,false));
+        shooter.addEffect(new MobEffectInstance(ModEffects.STRAFE,1,0,true,true,false));
 
-        return new SonicBoomProjectile(world, shooter, 5F, true, getProjectileData(projectileStack).speed, shooter.getRotationVector());
+        return new SonicBoomProjectile(world, shooter, 5F, true, getProjectileData(projectileStack).speed, shooter.getLookAngle());
     }
     public static void clientShootSonicBoom(LivingEntity shooter){
-        Vec3d vec3d = shooter.getRotationVec(1.0F).normalize();
-        Vec3d vel = shooter.getVelocity();
-        vel = new Vec3d(vel.x,vel.y < 0 && vec3d.y < 0? 0: vel.y , vel.z);
+        Vec3 vec3d = shooter.getViewVector(1.0F).normalize();
+        Vec3 vel = shooter.getDeltaMovement();
+        vel = new Vec3(vel.x,vel.y < 0 && vec3d.y < 0? 0: vel.y , vel.z);
 
         float strength = 1;
 
-        shooter.setVelocity((-vec3d.x * strength) + vel.x, (-vec3d.y * strength) + vel.y, (-vec3d.z * strength) + vel.z);
+        shooter.setDeltaMovement((-vec3d.x * strength) + vel.x, (-vec3d.y * strength) + vel.y, (-vec3d.z * strength) + vel.z);
         //shooter.addStatusEffect(new StatusEffectInstance(ModEffects.STRAFE,5,0,true,true,true));
     }
     // EXPERIMENTAL FEATURE
     // Nether Star
-    public static void netherStarTick(World world, LivingEntity shooter, ItemStack weaponStack, int slot){
-        if (shooter instanceof PlayerEntity){
+    public static void netherStarTick(Level world, LivingEntity shooter, ItemStack weaponStack, int slot){
+        if (shooter instanceof Player){
 
             ArrayList<Entity> entityList = new ArrayList<>();
             ArrayList<Float> angleList = new ArrayList<>();
 
             // List all entities in Range
-            for (Entity entity : world.getOtherEntities(shooter, shooter.getBoundingBox().expand(50F), entity -> entity instanceof LivingEntity)){
-                Vec3d angle = entity.getPos().add(entity.getEyePos()).multiply(0.5).subtract(shooter.getEyePos()).normalize().subtract(shooter.getRotationVec(1F));
+            for (Entity entity : world.getEntities(shooter, shooter.getBoundingBox().inflate(50F), entity -> entity instanceof LivingEntity)){
+                Vec3 angle = entity.position().add(entity.getEyePosition()).scale(0.5).subtract(shooter.getEyePosition()).normalize().subtract(shooter.getViewVector(1F));
                 float ang = (float) angle.length();
                 if (ang < 0.2F){
-                    if (shooter.canSee(entity)){
+                    if (shooter.hasLineOfSight(entity)){
                         entityList.add(entity);
                         angleList.add(ang);
                     }
@@ -784,25 +831,25 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         }
     }
 
-    public static ProjectileEntity spawnWindCharge(World world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
+    public static Projectile spawnWindCharge(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical){
         float knockback = 1.3F;
 
-        ItemEnchantmentsComponent itemEnchantmentsComponent = weaponStack.getOrDefault(DataComponentTypes.ENCHANTMENTS, ItemEnchantmentsComponent.DEFAULT);
-        for (Object2IntMap.Entry<RegistryEntry<Enchantment>> entry : itemEnchantmentsComponent.getEnchantmentEntries()){
-            if ((entry.getKey().matchesKey(Enchantments.MULTISHOT) || entry.getKey().matchesKey(ModEnchantments.BEGGARS_BACKFIRE)) && entry.getIntValue() > 1){
+        ItemEnchantments itemEnchantmentsComponent = weaponStack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        for (Object2IntMap.Entry<Holder<Enchantment>> entry : itemEnchantmentsComponent.entrySet()){
+            if ((entry.getKey().is(Enchantments.MULTISHOT) || entry.getKey().is(ModEnchantments.BEGGARS_BACKFIRE)) && entry.getIntValue() > 1){
                 knockback -= 0.5F + Math.min((entry.getIntValue() - 1) * 0.05F, 0.7F);
             }
         }
 
-        return new WindGaleEntity(shooter,world,shooter.getX(),shooter.getEyeY() - 0.15F,shooter.getZ(),shooter.getVelocity(),knockback,3F);
+        return new WindGaleEntity(shooter,world,shooter.getX(),shooter.getEyeY() - 0.15F,shooter.getZ(),shooter.getDeltaMovement(),knockback,3F);
     }
 
 
     // Get Data
     public static Projectiles getProjectileData(ItemStack stack){
-        if (stack.isIn(ModItemTypeTags.DEADBEAT_PROJECTILE)){
+        if (stack.is(ModItemTypeTags.DEADBEAT_PROJECTILE)){
             for (Projectiles projectile : Projectiles.values()){
-                if (stack.isOf(projectile.getItem())){
+                if (stack.is(projectile.getItem())){
                     return projectile;
                 }
             }
@@ -811,7 +858,7 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
     }
 
 
-    public enum Projectiles implements StringIdentifiable {
+    public enum Projectiles implements StringRepresentable {
         NONE(null,1.0F,3.0F, 1, 3,DeadbeatCrossbowItem::createArrow),
         ARROW(Items.ARROW, 0.9F, 2.0F,1, 3,DeadbeatCrossbowItem::createArrow),
         TIPPED_ARROW(Items.TIPPED_ARROW, 1.0F, 2.0F,1,5, DeadbeatCrossbowItem::createArrow, "POTION", "head", "base"),
@@ -840,7 +887,7 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         ),
         FIREBALL(Items.FIRE_CHARGE, 1.0F, 3.2F,1,2,
                 (world,shooter,weaponStack, projectileStack, critical) -> new CustomFireBallEntity(
-                        shooter,world,shooter.getX() ,shooter.getEyeY() - 0.15F, shooter.getZ(),shooter.getVelocity(),2.8F,2F
+                        shooter,world,shooter.getX() ,shooter.getEyeY() - 0.15F, shooter.getZ(),shooter.getDeltaMovement(),2.8F,2F
                 )
         ),
         COPPER_DISC(ModItems.COPPER_DISC, 0.5F, 4.0F, 1,2,
@@ -856,7 +903,7 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
         NETHER_STAR(Items.NETHER_STAR, 1F,1F,3,10,DeadbeatCrossbowItem::createArrow, DeadbeatCrossbowItem::netherStarTick);
 
 
-        public static final EnumCodec<Projectiles> CODEC = StringIdentifiable.createCodec(Projectiles::values);
+        public static final EnumCodec<Projectiles> CODEC = StringRepresentable.fromEnum(Projectiles::values);
         final Item item;
         final TagKey<Item> tagKey = null;
         String enumName;
@@ -986,7 +1033,7 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
 
         // - - - - - Stringfy - - - - - //
         @Override
-        public String asString() {
+        public String getSerializedName() {
             if (this.item == null) {
                 return "none";
             }
@@ -999,30 +1046,30 @@ public class DeadbeatCrossbowItem extends RangedWeaponItem {
 
     @FunctionalInterface
     interface ProjectileInterface {
-        ProjectileEntity create(World world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical);
+        Projectile create(Level world, LivingEntity shooter, ItemStack weaponStack, ItemStack projectileStack, boolean critical);
     }
 
     @FunctionalInterface
     interface ClientShootingInterface {
-        void create(World world, LivingEntity shooter, ItemStack weapon, ItemStack projectile, Entity target, float speed, float divergence);
+        void create(Level world, LivingEntity shooter, ItemStack weapon, ItemStack projectile, Entity target, float speed, float divergence);
     }
 
     @FunctionalInterface
     interface TickInterface {
-        void tick(World world, LivingEntity shooter, ItemStack stack, int slot);
+        void tick(Level world, LivingEntity shooter, ItemStack stack, int slot);
     }
 
 
-    public static final Predicate<ItemStack> DEADBEAT_CROSSBOW_HELD_PROJECTILES = stack -> stack.isIn(ModItemTypeTags.DEADBEAT_PROJECTILE);
+    public static final Predicate<ItemStack> DEADBEAT_CROSSBOW_HELD_PROJECTILES = stack -> stack.is(ModItemTypeTags.DEADBEAT_PROJECTILE);
 
-    public record LoadingSounds(Optional<RegistryEntry<SoundEvent>> start, Optional<RegistryEntry<SoundEvent>> mid, Optional<RegistryEntry<SoundEvent>> end) {
-        public static final Codec<CrossbowItem.LoadingSounds> CODEC = RecordCodecBuilder.create(
+    public record LoadingSounds(Optional<Holder<SoundEvent>> start, Optional<Holder<SoundEvent>> mid, Optional<Holder<SoundEvent>> end) {
+        public static final Codec<CrossbowItem.ChargingSounds> CODEC = RecordCodecBuilder.create(
                 instance -> instance.group(
-                                SoundEvent.ENTRY_CODEC.optionalFieldOf("start").forGetter(CrossbowItem.LoadingSounds::start),
-                                SoundEvent.ENTRY_CODEC.optionalFieldOf("mid").forGetter(CrossbowItem.LoadingSounds::mid),
-                                SoundEvent.ENTRY_CODEC.optionalFieldOf("end").forGetter(CrossbowItem.LoadingSounds::end)
+                                SoundEvent.CODEC.optionalFieldOf("start").forGetter(CrossbowItem.ChargingSounds::start),
+                                SoundEvent.CODEC.optionalFieldOf("mid").forGetter(CrossbowItem.ChargingSounds::mid),
+                                SoundEvent.CODEC.optionalFieldOf("end").forGetter(CrossbowItem.ChargingSounds::end)
                         )
-                        .apply(instance, CrossbowItem.LoadingSounds::new)
+                        .apply(instance, CrossbowItem.ChargingSounds::new)
         );
     }
 }

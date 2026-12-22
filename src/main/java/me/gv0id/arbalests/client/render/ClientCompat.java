@@ -1,0 +1,156 @@
+package me.gv0id.arbalests.client.render;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.model.Model;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+//? if >=1.21.11 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.rendertype.RenderSetup;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.util.Util;
+import java.util.function.Function;
+*///?} else {
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+//?}
+
+/// Client rendering helpers for code shared between the old (MultiBufferSource) and new (SubmitNodeCollector) render APIs.
+/// Draw methods are overloaded on the buffer type, so callers stay identical and only their method signatures change.
+public final class ClientCompat {
+    private ClientCompat() {
+    }
+
+    public static Camera camera() {
+        return Minecraft.getInstance().gameRenderer.getMainCamera();
+    }
+
+    public static float yRot(Camera camera) {
+        //? if >=1.21.11 {
+        /*return camera.yRot();
+        *///?} else {
+        return camera.getYRot();
+        //?}
+    }
+
+    public static float xRot(Camera camera) {
+        //? if >=1.21.11 {
+        /*return camera.xRot();
+        *///?} else {
+        return camera.getXRot();
+        //?}
+    }
+
+    public static Vec3 position(Camera camera) {
+        //? if >=1.21.11 {
+        /*return camera.position();
+        *///?} else {
+        return camera.getPosition();
+        //?}
+    }
+
+    //? if >=1.21.11 {
+    /*private static final Function<ResourceLocation, RenderType> TRANSLUCENT_BILLBOARD = Util.memoize(texture -> RenderType.create(
+            "arbalests_translucent_billboard",
+            RenderSetup.builder(RenderPipelines.TRANSLUCENT_PARTICLE).withTexture("Sampler0", texture).useLightmap().sortOnUpload().createRenderSetup()
+    ));
+    *///?}
+
+    /// Full-bright, translucent, unlit texture (what RenderType.translucentParticle used to be).
+    public static RenderType translucent(ResourceLocation texture) {
+        //? if >=1.21.11 {
+        /*return TRANSLUCENT_BILLBOARD.apply(texture);
+        *///?} else if >=1.21.2 {
+        return RenderType.translucentParticle(texture);
+        //?} else {
+        /*return RenderType.entityTranslucentEmissive(texture);
+        *///?}
+    }
+
+    public static RenderType entityCutoutNoCull(ResourceLocation texture) {
+        //? if >=26.1 {
+        /*// 26.1 made plain entity cutout double sided (the culled one is entityCutoutCull)
+        return net.minecraft.client.renderer.rendertype.RenderTypes.entityCutout(texture);
+        *///?} else if >=1.21.11 {
+        /*return net.minecraft.client.renderer.rendertype.RenderTypes.entityCutoutNoCull(texture);
+        *///?} else {
+        return RenderType.entityCutoutNoCull(texture);
+        //?}
+    }
+
+    //? if >=1.21.11 {
+    /*public static void part(SubmitNodeCollector out, ModelPart part, PoseStack poseStack, RenderType renderType, int light, int color) {
+        //? if >=26.1 {
+        /^out.submitModelPart(part, poseStack, renderType, light, OverlayTexture.NO_OVERLAY, null, color, null, 0);
+        ^///?} else {
+        out.submitModelPart(part, poseStack, renderType, light, OverlayTexture.NO_OVERLAY, null, false, false, color, null, 0);
+        //?}
+    }
+
+    public static <S> void model(SubmitNodeCollector out, Model<? super S> model, S state, PoseStack poseStack, RenderType renderType, int light) {
+        out.submitModel(model, state, poseStack, renderType, light, OverlayTexture.NO_OVERLAY, 0, null);
+    }
+
+    public static void item(SubmitNodeCollector out, ItemStackRenderState item, PoseStack poseStack, int light) {
+        item.submit(poseStack, out, light, OverlayTexture.NO_OVERLAY, 0);
+    }
+    *///?} else {
+    public static void part(MultiBufferSource out, ModelPart part, PoseStack poseStack, RenderType renderType, int light, int color) {
+        part.render(poseStack, out.getBuffer(renderType), light, OverlayTexture.NO_OVERLAY, color);
+    }
+
+    public static <S> void model(MultiBufferSource out, Model model, S state, PoseStack poseStack, RenderType renderType, int light) {
+        //? if >=1.21.2 {
+        if (model instanceof net.minecraft.client.model.EntityModel<?> entityModel) {
+            setup(entityModel, state);
+        }
+        //?} else {
+        /*if (model instanceof me.gv0id.arbalests.client.render.legacy.EntityModel<?> entityModel) {
+            setup(entityModel, state);
+        } else if (model instanceof net.minecraft.client.model.EntityModel<?> vanillaModel) {
+            // Vanilla 1.21.1 models animate from the entity; the ones used here only read the age.
+            // (EntityRenderState is the 1.21.1 shim here: the build swaps the vanilla name for it.)
+            float age = ((net.minecraft.client.renderer.entity.state.EntityRenderState) state).ageInTicks;
+            ((net.minecraft.client.model.EntityModel<net.minecraft.world.entity.Entity>) vanillaModel).setupAnim(null, 0.0F, 0.0F, age, 0.0F, 0.0F);
+        }
+        *///?}
+        model.renderToBuffer(poseStack, out.getBuffer(renderType), light, OverlayTexture.NO_OVERLAY);
+    }
+
+    @SuppressWarnings("unchecked")
+    //? if >=1.21.2 {
+    private static <S> void setup(net.minecraft.client.model.EntityModel<?> model, S state) {
+        ((net.minecraft.client.model.EntityModel<net.minecraft.client.renderer.entity.state.EntityRenderState>) model)
+                .setupAnim((net.minecraft.client.renderer.entity.state.EntityRenderState) state);
+    }
+    //?} else {
+    /*private static <S> void setup(me.gv0id.arbalests.client.render.legacy.EntityModel<?> model, S state) {
+        ((me.gv0id.arbalests.client.render.legacy.EntityModel<net.minecraft.client.renderer.entity.state.EntityRenderState>) model)
+                .setupAnim((net.minecraft.client.renderer.entity.state.EntityRenderState) state);
+    }
+    *///?}
+
+
+    public static void item(MultiBufferSource out, ItemStackRenderState item, PoseStack poseStack, int light) {
+        item.render(poseStack, out, light, OverlayTexture.NO_OVERLAY);
+    }
+    //?}
+
+    /// ModelPart#rotateBy (1.21.2+): applies a rotation on top of the part's current one.
+    public static void rotateBy(ModelPart part, org.joml.Quaternionf rotation) {
+        //? if >=1.21.2 {
+        part.rotateBy(rotation);
+        //?} else {
+        /*org.joml.Vector3f euler = new org.joml.Matrix3f().rotationZYX(part.zRot, part.yRot, part.xRot).rotate(rotation)
+                .getEulerAnglesZYX(new org.joml.Vector3f());
+        part.setRotation(euler.x, euler.y, euler.z);
+        *///?}
+    }
+}

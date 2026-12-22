@@ -1,16 +1,16 @@
 package me.gv0id.arbalests.mixin;
 
 import me.gv0id.arbalests.entity.ModEntityType;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.ProjectileDeflection;
-import net.minecraft.entity.projectile.PersistentProjectileEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.item.ItemStack;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,10 +19,10 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.Objects;
 
-@Mixin(PersistentProjectileEntity.class)
-public abstract class PersistentProjectileEntityMixin extends ProjectileEntity {
+@Mixin(AbstractArrow.class)
+public abstract class PersistentProjectileEntityMixin extends Projectile {
 
-    public PersistentProjectileEntityMixin(EntityType<? extends ProjectileEntity> entityType, World world) {
+    public PersistentProjectileEntityMixin(EntityType<? extends Projectile> entityType, Level world) {
         super(entityType, world);
     }
 
@@ -35,45 +35,54 @@ public abstract class PersistentProjectileEntityMixin extends ProjectileEntity {
     }
 
     @Shadow
-    protected EntityHitResult getEntityCollision(Vec3d currentPosition, Vec3d nextPosition) {
+    protected EntityHitResult findHitEntity(Vec3 currentPosition, Vec3 nextPosition) {
         return null;
     }
 
 
-    @Inject(method = "Lnet/minecraft/entity/projectile/PersistentProjectileEntity;<init>(Lnet/minecraft/entity/EntityType;DDDLnet/minecraft/world/World;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemStack;)V", at = @At("TAIL"))
-    private void arbalests$init(EntityType type, double x, double y, double z, World world, ItemStack stack, ItemStack weapon, CallbackInfo ci) {
+    @Inject(method = "Lnet/minecraft/world/entity/projectile/AbstractArrow;<init>(Lnet/minecraft/world/entity/EntityType;DDDLnet/minecraft/world/level/Level;Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/ItemStack;)V", at = @At("TAIL"))
+    private void arbalests$init(EntityType type, double x, double y, double z, Level world, ItemStack stack, ItemStack weapon, CallbackInfo ci) {
         if (type == ModEntityType.SONIC_BOOM_PROJECTILE) {
             setPierceLevel((byte) 50);
         }
     }
 
 
-    @Inject( method = "Lnet/minecraft/entity/projectile/PersistentProjectileEntity;applyCollision(Lnet/minecraft/util/hit/BlockHitResult;)V", at = @At("HEAD"), cancellable = true)
+    //? if >=1.21.2 {
+    @Inject( method = "Lnet/minecraft/world/entity/projectile/AbstractArrow;stepMoveAndHit(Lnet/minecraft/world/phys/BlockHitResult;)V", at = @At("HEAD"), cancellable = true)
     private void arbalests$onBlockCollision(BlockHitResult blockHitResult, CallbackInfo ci) {
-        if (((Object) this) instanceof PersistentProjectileEntity) {
-            if (((PersistentProjectileEntity) (Object) this).getType() == ModEntityType.SONIC_BOOM_PROJECTILE) {
+        if (((Object) this) instanceof AbstractArrow) {
+            if (((AbstractArrow) (Object) this).getType() == ModEntityType.SONIC_BOOM_PROJECTILE) {
                 ci.cancel();
 
-                Vec3d endPos = this.getPos().add(this.getVelocity());
+                Vec3 endPos = this.position().add(this.getDeltaMovement());
                 while (this.isAlive()) {
-                    Vec3d vec3d = this.getPos();
-                    EntityHitResult entityHitResult = this.getEntityCollision(vec3d, endPos);
-                    Vec3d vec3d2 = ((HitResult) Objects.requireNonNullElse(entityHitResult, blockHitResult)).getPos();
-                    this.setPosition(vec3d2);
-                    this.tickBlockCollision(vec3d, vec3d2);
-                    if (this.portalManager != null && this.portalManager.isInPortal()) {
-                        this.tickPortalTeleportation();
+                    Vec3 vec3d = this.position();
+                    EntityHitResult entityHitResult = this.findHitEntity(vec3d, endPos);
+                    Vec3 vec3d2 = ((HitResult) Objects.requireNonNullElse(entityHitResult, blockHitResult)).getLocation();
+                    this.setPos(vec3d2);
+                    this.applyEffectsFromBlocks(vec3d, vec3d2);
+                    if (this.portalProcess != null && this.portalProcess.isInsidePortalThisTick()) {
+                        this.handlePortal();
                     }
 
                     if (entityHitResult == null) {
                         if (this.isAlive() && blockHitResult.getType() != HitResult.Type.MISS) {
-                            this.hitOrDeflect(blockHitResult);
-                            this.velocityDirty = true;
+                            this.hitTargetOrDeflectSelf(blockHitResult);
+                            //? if >=1.21.11 {
+                            /*this.needsSync = true;
+                            *///?} else {
+                            this.hasImpulse = true;
+                            //?}
                         }
                         break;
-                    } else if (this.isAlive() && !this.noClip) {
-                        ProjectileDeflection projectileDeflection = this.hitOrDeflect(entityHitResult);
-                        this.velocityDirty = true;
+                    } else if (this.isAlive() && !this.noPhysics) {
+                        ProjectileDeflection projectileDeflection = this.hitTargetOrDeflectSelf(entityHitResult);
+                        //? if >=1.21.11 {
+                        /*this.needsSync = true;
+                        *///?} else {
+                        this.hasImpulse = true;
+                        //?}
                         if (this.getPierceLevel() > 0 && projectileDeflection == ProjectileDeflection.NONE) {
                             continue;
                         }
@@ -83,4 +92,25 @@ public abstract class PersistentProjectileEntityMixin extends ProjectileEntity {
             }
         }
     }
+    //?} else {
+    /*// 1.21.1 moves arrows inside tick(): the sonic boom ignores block collisions there.
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;clip(Lnet/minecraft/world/level/ClipContext;)Lnet/minecraft/world/phys/BlockHitResult;"))
+    private BlockHitResult arbalests$passThroughBlocks(Level level, net.minecraft.world.level.ClipContext context,
+                                                      com.llamalad7.mixinextras.injector.wrapoperation.Operation<BlockHitResult> original) {
+        if (this.getType() == ModEntityType.SONIC_BOOM_PROJECTILE) {
+            Vec3 end = context.getTo();
+            return BlockHitResult.miss(end, net.minecraft.core.Direction.getNearest(end.x, end.y, end.z), net.minecraft.core.BlockPos.containing(end));
+        }
+        return original.call(level, context);
+    }
+
+    @com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/block/state/BlockState;getCollisionShape(Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/phys/shapes/VoxelShape;"))
+    private net.minecraft.world.phys.shapes.VoxelShape arbalests$neverInGround(net.minecraft.world.level.block.state.BlockState state,
+                                                                              net.minecraft.world.level.BlockGetter level, net.minecraft.core.BlockPos pos,
+                                                                              com.llamalad7.mixinextras.injector.wrapoperation.Operation<net.minecraft.world.phys.shapes.VoxelShape> original) {
+        return this.getType() == ModEntityType.SONIC_BOOM_PROJECTILE ? net.minecraft.world.phys.shapes.Shapes.empty() : original.call(state, level, pos);
+    }
+    *///?}
 }

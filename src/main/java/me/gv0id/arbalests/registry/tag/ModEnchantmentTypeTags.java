@@ -1,9 +1,9 @@
 package me.gv0id.arbalests.registry.tag;
 
 import me.gv0id.arbalests.Arbalests;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.enchantment.Enchantment;
 
 public interface ModEnchantmentTypeTags {
     TagKey<Enchantment> DEADBEAT_CHARGE_ENCHANTMENTS = of("deadbeat_charge_enchantments");
@@ -12,6 +12,6 @@ public interface ModEnchantmentTypeTags {
 
 
     private static TagKey<Enchantment> of(String id) {
-        return TagKey.of(RegistryKeys.ENCHANTMENT, Arbalests.identifierOf(id));
+        return TagKey.create(Registries.ENCHANTMENT, Arbalests.identifierOf(id));
     }
 }

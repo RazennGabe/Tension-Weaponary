@@ -1,27 +1,27 @@
 package me.gv0id.arbalests.effect;
 
 import me.gv0id.arbalests.Arbalests;
-import net.minecraft.entity.attribute.EntityAttributeModifier;
-import net.minecraft.entity.attribute.EntityAttributes;
-import net.minecraft.entity.effect.StatusEffect;
-import net.minecraft.entity.effect.StatusEffectCategory;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-import net.minecraft.registry.entry.RegistryEntry;
-import net.minecraft.util.Identifier;
+import net.minecraft.core.Holder;
+import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 
 public class ModEffects {
 
 
-    public static final RegistryEntry<StatusEffect> STRAFE = registerStatusEffect(
-            "strafe", new StrafeEffect(StatusEffectCategory.BENEFICIAL,0x29ffa9).addAttributeModifier(EntityAttributes.SAFE_FALL_DISTANCE, Identifier.of(Arbalests.MOD_ID,"effect.strafe"), 10.0, EntityAttributeModifier.Operation.ADD_VALUE)
+    public static final Holder<MobEffect> STRAFE = registerStatusEffect(
+            "strafe", new StrafeEffect(MobEffectCategory.BENEFICIAL,0x29ffa9).addAttributeModifier(Attributes.SAFE_FALL_DISTANCE, ResourceLocation.fromNamespaceAndPath(Arbalests.MOD_ID,"effect.strafe"), 10.0, AttributeModifier.Operation.ADD_VALUE)
     );
-    public static final RegistryEntry<StatusEffect> UNSTABLE_STRAFE_EXPLOSION = registerStatusEffect(
-            "unstable_strafe_explosion", new InstantExplosionStatusEffect(StatusEffectCategory.NEUTRAL, 0xe5ff8f)
+    public static final Holder<MobEffect> UNSTABLE_STRAFE_EXPLOSION = registerStatusEffect(
+            "unstable_strafe_explosion", new InstantExplosionStatusEffect(MobEffectCategory.NEUTRAL, 0xe5ff8f)
     );
 
-    private static RegistryEntry<StatusEffect> registerStatusEffect(String name, StatusEffect statusEffect){
-        return Registry.registerReference(Registries.STATUS_EFFECT, Identifier.of(Arbalests.MOD_ID,name),statusEffect);
+    private static Holder<MobEffect> registerStatusEffect(String name, MobEffect statusEffect){
+        return Registry.registerForHolder(BuiltInRegistries.MOB_EFFECT, ResourceLocation.fromNamespaceAndPath(Arbalests.MOD_ID,name),statusEffect);
     }
 
     public static void registerEffects(){

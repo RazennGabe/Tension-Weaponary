@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "package": "me.gv0id.arbalests.mixin.client",
+  "compatibilityLevel": "${java}",
+  "client": [
+    "ClientPlayerEntityMixin",
+    "CompositeItemModelMixin",
+    "EntityRenderStateMixin",
+    "EntityRendererMixin",
+    "HeldItemRendererMixin",
+    "ItemRendererMixin",
+    "ParticleEngineMixin",
+    "ShaderProgramKeysMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

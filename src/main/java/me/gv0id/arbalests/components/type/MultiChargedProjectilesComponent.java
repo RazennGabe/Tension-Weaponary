@@ -3,17 +3,13 @@ package me.gv0id.arbalests.components.type;
 import com.google.common.collect.Lists;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
-import net.minecraft.component.ComponentChanges;
-import net.minecraft.component.type.ChargedProjectilesComponent;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.network.RegistryByteBuf;
-import net.minecraft.network.codec.PacketCodec;
-import net.minecraft.network.codec.PacketCodecs;
-import net.minecraft.util.dynamic.Codecs;
-
 import java.util.ArrayList;
 import java.util.List;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.ByteBufCodecs;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 public final class MultiChargedProjectilesComponent {
     public static final MultiChargedProjectilesComponent DEFAULT = new MultiChargedProjectilesComponent(List.of());
@@ -25,9 +21,9 @@ public final class MultiChargedProjectilesComponent {
 
 
     // Packet Codec (WTF IS A PACKET CODEC)
-    public static final PacketCodec<RegistryByteBuf, MultiChargedProjectilesComponent> PACKET_CODEC = ItemStack.PACKET_CODEC
-            .collect(PacketCodecs.toList())
-            .xmap(MultiChargedProjectilesComponent::new, MultiChargedProjectilesComponent::RetList);
+    public static final StreamCodec<RegistryFriendlyByteBuf, MultiChargedProjectilesComponent> PACKET_CODEC = ItemStack.STREAM_CODEC
+            .apply(ByteBufCodecs.list())
+            .map(MultiChargedProjectilesComponent::new, MultiChargedProjectilesComponent::RetList);
 
     private final List<List<ItemStack>> projectileChamber;
 
@@ -71,7 +67,7 @@ public final class MultiChargedProjectilesComponent {
 
     public boolean contains(Item item) {
         for (ItemStack itemStack : this.projectiles) {
-            if (itemStack.isOf(item)) {
+            if (itemStack.is(item)) {
                 return true;
             }
         }
@@ -92,12 +88,12 @@ public final class MultiChargedProjectilesComponent {
         if (this == o) {
             return true;
         } else {
-            return o instanceof MultiChargedProjectilesComponent multiChargedProjectilesComponent && ItemStack.stacksEqual(this.projectiles, multiChargedProjectilesComponent.projectiles);
+            return o instanceof MultiChargedProjectilesComponent multiChargedProjectilesComponent && ItemStack.listMatches(this.projectiles, multiChargedProjectilesComponent.projectiles);
         }
     }
 
     public int hashCode() {
-        return ItemStack.listHashCode(this.projectiles);
+        return ItemStack.hashStackList(this.projectiles);
     }
 
     public String toString() {

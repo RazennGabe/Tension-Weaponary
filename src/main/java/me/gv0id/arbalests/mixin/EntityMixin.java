@@ -1,14 +1,12 @@
 package me.gv0id.arbalests.mixin;
 
-
 import me.gv0id.arbalests.entity.projectile.SnowProjectileEntity;
 import me.gv0id.arbalests.helper.EntityInterface;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.util.math.*;
-import net.minecraft.world.World;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import org.jetbrains.annotations.Nullable;
-import org.spongepowered.asm.mixin.Debug;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -16,7 +14,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-@Debug(export = true)
 @Mixin(Entity.class)
 public abstract class EntityMixin implements EntityInterface {
 
@@ -28,7 +25,7 @@ public abstract class EntityMixin implements EntityInterface {
 
     @Override
     public boolean arbalests$isTagged(){
-        if (this.world.isClient) {
+        if (this.level.isClientSide()) {
             return this.tagged;
         }
         return false;
@@ -36,7 +33,7 @@ public abstract class EntityMixin implements EntityInterface {
 
     @Override
     public void arbalests$setTag(boolean b){
-        if (this.world.isClient) {
+        if (this.level.isClientSide()) {
             this.tagged = b;
             this.justTagged = b;
         }
@@ -51,27 +48,34 @@ public abstract class EntityMixin implements EntityInterface {
         }
     }
 
-    @Shadow public abstract boolean isOnGround();
+    @Shadow public abstract boolean onGround();
 
-    @Shadow private World world;
+    @Shadow private Level level;
 
-    @Shadow public abstract Vec3d getPos();
+    @Shadow public abstract Vec3 position();
 
-    @Shadow public abstract Vec3d getVelocity();
+    @Shadow public abstract Vec3 getDeltaMovement();
 
-    @Shadow public abstract World getWorld();
+    @Shadow public abstract Level level();
 
-    @Shadow public abstract Vec3d getEyePos();
+    @Shadow public abstract Vec3 getEyePosition();
 
     @Unique
     public int arbalests_coyoteTime;
     @Unique
     public boolean Arbalest_JumpI;
 
-    @Inject(method = "setMovement(ZZLnet/minecraft/util/math/Vec3d;)V",
+    //? if >=1.21.2 {
+    @Inject(method = "setOnGroundWithMovement(ZZLnet/minecraft/world/phys/Vec3;)V",
             at = @At("TAIL")
     )
-    void setMovementInject(boolean onGround, boolean horizontalCollision, Vec3d movement, CallbackInfo ci){
+    void setMovementInject(boolean onGround, boolean horizontalCollision, Vec3 movement, CallbackInfo ci){
+    //?} else {
+    /*@Inject(method = "setOnGroundWithMovement(ZLnet/minecraft/world/phys/Vec3;)V",
+            at = @At("TAIL")
+    )
+    void setMovementInject(boolean onGround, Vec3 movement, CallbackInfo ci){
+    *///?}
 
         if (onGround) {
             arbalests_coyoteTime = 0;
@@ -81,11 +85,11 @@ public abstract class EntityMixin implements EntityInterface {
         }
     }
 
-    @Inject(method = "onExplodedBy", at = @At("TAIL"))
+    @Inject(method = "onExplosionHit", at = @At("TAIL"))
     public void onExplodedBy(@Nullable Entity entity, CallbackInfo ci){
         if ((Entity)(Object)this instanceof LivingEntity livingEntity){
             if (entity instanceof SnowProjectileEntity){
-                livingEntity.setFrozenTicks(300);
+                livingEntity.setTicksFrozen(300);
             }
         }
     }

@@ -2,33 +2,26 @@ package me.gv0id.arbalests.enchantment;
 
 import me.gv0id.arbalests.Arbalests;
 import me.gv0id.arbalests.registry.tag.ModItemTypeTags;
-import net.fabricmc.fabric.api.item.v1.EnchantmentEvents;
-import net.fabricmc.fabric.api.util.TriState;
-import net.minecraft.enchantment.Enchantment;
-import net.minecraft.enchantment.Enchantments;
-import net.minecraft.registry.*;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.core.Holder;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 
 public class ModEnchantments {
 
-    public static final RegistryKey<Enchantment> BEGGARS_BACKFIRE = RegistryKey.of(RegistryKeys.ENCHANTMENT, Arbalests.identifierOf("beggars_backfire"));
-    public static final RegistryKey<Enchantment> FAST_BALL = RegistryKey.of(RegistryKeys.ENCHANTMENT, Arbalests.identifierOf("fast_ball"));
-    public static final RegistryKey<Enchantment> SLOW_BALL = RegistryKey.of(RegistryKeys.ENCHANTMENT, Arbalests.identifierOf("slow_ball"));
-    public static final RegistryKey<Enchantment> STRAFE_CHARGE = RegistryKey.of(RegistryKeys.ENCHANTMENT, Arbalests.identifierOf("strafe_charge"));
+    public static final ResourceKey<Enchantment> BEGGARS_BACKFIRE = ResourceKey.create(Registries.ENCHANTMENT, Arbalests.identifierOf("beggars_backfire"));
+    public static final ResourceKey<Enchantment> FAST_BALL = ResourceKey.create(Registries.ENCHANTMENT, Arbalests.identifierOf("fast_ball"));
+    public static final ResourceKey<Enchantment> SLOW_BALL = ResourceKey.create(Registries.ENCHANTMENT, Arbalests.identifierOf("slow_ball"));
+    public static final ResourceKey<Enchantment> STRAFE_CHARGE = ResourceKey.create(Registries.ENCHANTMENT, Arbalests.identifierOf("strafe_charge"));
 
     public static void init(){
-        EnchantmentEvents.ALLOW_ENCHANTING.register(((enchantment, target, enchantingContext) -> {
-            if (target.isIn(ModItemTypeTags.DEADBEAT_ENCHANTABLE)){
-                if (enchantment.matchesKey(Enchantments.QUICK_CHARGE)){
-
-                    return TriState.TRUE;
-                }
-                if (enchantment.matchesKey(Enchantments.MULTISHOT)){
-                    return TriState.TRUE;
-                }
-            }
-            return TriState.DEFAULT;
-        }));
-
     }
 
+    /// Vanilla enchantments that may also go on the deadbeat crossbow (its crossbow tag is not used, so
+    /// Piercing etc. stay excluded). Hooked through Fabric's ALLOW_ENCHANTING event and NeoForge's
+    /// IItemExtension#supportsEnchantment.
+    public static boolean isExtraDeadbeatEnchantment(Holder<Enchantment> enchantment) {
+        return enchantment.is(Enchantments.QUICK_CHARGE) || enchantment.is(Enchantments.MULTISHOT);
+    }
 }

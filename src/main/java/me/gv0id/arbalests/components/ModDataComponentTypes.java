@@ -5,39 +5,42 @@ import me.gv0id.arbalests.components.type.ArbalestCooldown;
 import me.gv0id.arbalests.components.type.ChargeValueComponent;
 import me.gv0id.arbalests.components.type.DeadbeatCrossbowCharging;
 import me.gv0id.arbalests.components.type.MultiChargedProjectilesComponent;
-import net.minecraft.component.ComponentType;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.Registry;
-
+import net.minecraft.core.Registry;
+import net.minecraft.core.component.DataComponentType;
+import net.minecraft.core.registries.BuiltInRegistries;
 import java.util.function.UnaryOperator;
 
 public class ModDataComponentTypes {
-    public static final ComponentType<MultiChargedProjectilesComponent> MULTI_CHARGED_PROJECTILES = register(
+    public static final DataComponentType<MultiChargedProjectilesComponent> MULTI_CHARGED_PROJECTILES = register(
             "multi_charged_projectiles",
             builder -> builder
-                    .codec(MultiChargedProjectilesComponent.CODEC)
-                    .packetCodec(MultiChargedProjectilesComponent.PACKET_CODEC)
-                    .cache()
+                    .persistent(MultiChargedProjectilesComponent.CODEC)
+                    .networkSynchronized(MultiChargedProjectilesComponent.PACKET_CODEC)
+                    .cacheEncoding()
     );
 
-    public static final ComponentType<ChargeValueComponent> CHARGE_VALUE = register(
+    public static final DataComponentType<ChargeValueComponent> CHARGE_VALUE = register(
             "charge_value",
-            builder -> builder.codec(ChargeValueComponent.CODEC).packetCodec(ChargeValueComponent.PACKET_CODEC).cache()
+            builder -> builder.persistent(ChargeValueComponent.CODEC).networkSynchronized(ChargeValueComponent.PACKET_CODEC).cacheEncoding()
     );
 
-    public static final ComponentType<ArbalestCooldown> ARBALEST_COOLDOWN = register(
+    public static final DataComponentType<ArbalestCooldown> ARBALEST_COOLDOWN = register(
             "arbalests:arbalest_cooldown",
-            builder -> builder.codec(ArbalestCooldown.CODEC).packetCodec(ArbalestCooldown.PACKET_CODEC).cache()
+            builder -> builder.persistent(ArbalestCooldown.CODEC).networkSynchronized(ArbalestCooldown.PACKET_CODEC).cacheEncoding()
     );
 
-    public static final ComponentType<DeadbeatCrossbowCharging> DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE = register(
+    public static final DataComponentType<DeadbeatCrossbowCharging> DEADBEAT_CROSSBOW_CHARGING_COMPONENT_TYPE = register(
             "arbalest:deadbeat_crossbow_charging",
-            builder -> builder.codec(DeadbeatCrossbowCharging.CODEC).packetCodec(DeadbeatCrossbowCharging.PACKET_CODEC).cache()
+            builder -> builder.persistent(DeadbeatCrossbowCharging.CODEC).networkSynchronized(DeadbeatCrossbowCharging.PACKET_CODEC).cacheEncoding()
     );
 
-    private static <T> ComponentType<T> register(String id, UnaryOperator<ComponentType.Builder<T>> builderOperator) {
-        return Registry.register(Registries.DATA_COMPONENT_TYPE, id, (builderOperator.apply(ComponentType.builder())).build());
+    private static <T> DataComponentType<T> register(String id, UnaryOperator<DataComponentType.Builder<T>> builderOperator) {
+        return Registry.register(BuiltInRegistries.DATA_COMPONENT_TYPE, id, (builderOperator.apply(DataComponentType.builder())).build());
     }
 
 
+
+    /// Forces class loading so every entry is registered during mod init (before registries freeze).
+    public static void init() {
+    }
 }

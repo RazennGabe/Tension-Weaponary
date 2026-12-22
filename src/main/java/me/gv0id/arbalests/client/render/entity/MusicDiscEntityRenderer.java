@@ -1,0 +1,150 @@
+package me.gv0id.arbalests.client.render.entity;
+
+import me.gv0id.arbalests.client.render.ClientCompat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import me.gv0id.arbalests.Arbalests;
+import me.gv0id.arbalests.client.particles.HighlightParticle;
+import me.gv0id.arbalests.client.render.entity.model.HighlightModels;
+import me.gv0id.arbalests.client.render.entity.state.MusicDiscEntityState;
+import me.gv0id.arbalests.entity.projectile.MusicDiscEntity;
+import net.minecraft.client.Camera;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.client.player.LocalPlayer;
+//? if <26.1 {
+import net.minecraft.client.renderer.MultiBufferSource;
+//?}
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.item.ItemModelResolver;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.ARGB;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Quaternionf;
+
+public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,MusicDiscEntityState> {
+    public static final int GLOW_FRAME_BLOCK_LIGHT = 5;
+    private final ItemModelResolver itemModelManager;
+
+    private static ResourceLocation TEXTURE = Arbalests.identifierOf("textures/entity/highlight.png");
+
+
+    private final EntityRenderDispatcher renderDispatcher;
+    private final ModelPart highlight;
+    private final ModelPart lightCircle;
+
+    public MusicDiscEntityRenderer(EntityRendererProvider.Context context) {
+        super(context);
+        this.itemModelManager = context.getItemModelResolver();
+        this.renderDispatcher = context.getEntityRenderDispatcher();
+        this.highlight = getHighlightTexturedModelData().bakeRoot();
+        this.lightCircle = HighlightModels.getCircleTexturedModelData();
+    }
+
+
+    @Override
+    //? if >=1.21.11 {
+    /*public void submit(MusicDiscEntityState musicDiscEntityState, PoseStack matrixStack, net.minecraft.client.renderer.SubmitNodeCollector vertexConsumerProvider, net.minecraft.client.renderer.state.CameraRenderState cameraState) {
+        int i = musicDiscEntityState.lightCoords;
+    *///?} else {
+    public void render(MusicDiscEntityState musicDiscEntityState, PoseStack matrixStack, MultiBufferSource vertexConsumerProvider, int i) {
+    //?}
+        //? if >=1.21.11 {
+        /*super.submit(musicDiscEntityState, matrixStack, vertexConsumerProvider, cameraState);
+        *///?} else {
+        super.render(musicDiscEntityState, matrixStack, vertexConsumerProvider, i);
+        //?}
+        matrixStack.pushPose();
+
+        matrixStack.translate(0,0.15,0);
+
+        matrixStack.mulPose(Axis.YP.rotationDegrees(musicDiscEntityState.yaw - 90.0F));
+        matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.pitch + 90.0F));
+        matrixStack.mulPose(Axis.YP.rotationDegrees(90.0F));
+
+        if (!musicDiscEntityState.itemRenderState.isEmpty()) {
+            matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.rotation));
+            int j = this.getLight(musicDiscEntityState.glow, 15728880, i);
+            matrixStack.scale(0.5F, 0.5F, 0.5F);
+            ClientCompat.item(vertexConsumerProvider, musicDiscEntityState.itemRenderState, matrixStack, j);
+        }
+        matrixStack.popPose();
+
+
+        if (!musicDiscEntityState.onGround){
+            Camera camera = ClientCompat.camera();
+            float mod = 0.8f;
+            float p = (float) Math.sin(musicDiscEntityState.ageInTicks * mod);
+            p *= 0.1F;
+            float m = -ClientCompat.yRot(camera);
+
+            int col;
+            if (musicDiscEntityState.owner instanceof LocalPlayer){
+                col = ARGB.colorFromFloat(0.2f,1F,1F,1F);
+            }
+            else {
+                col = ARGB.colorFromFloat(0.6f,1F,0.180F,0.180F);
+            }
+            matrixStack.pushPose();
+            matrixStack.translate(0,0.15,0);
+            matrixStack.scale(1.4F , 1.4F, 1.4F);
+            matrixStack.mulPose(new Quaternionf().rotationYXZ(m * (float) (Math.PI / 180.0), ClientCompat.xRot(camera) * (float) (Math.PI / 180.0), (float)Math.PI));
+            ClientCompat.part(vertexConsumerProvider, this.highlight, matrixStack, ClientCompat.translucent(HighlightModels.CIRCLE_HIGHLIGHT_TEXTURE), 15728880, col);
+            matrixStack.popPose();
+        }
+    }
+
+
+
+    public static LayerDefinition getHighlightTexturedModelData() {
+        MeshDefinition modelData = new MeshDefinition();
+        PartDefinition modelPartData = modelData.getRoot();
+        modelPartData.addOrReplaceChild("highlight", CubeListBuilder.create().texOffs(0, 16).addBox(-8.0F, -8.0F, 0.0F, 16.0F, 16.0F, 0.0F, new CubeDeformation(1F)), PartPose.ZERO);
+        return LayerDefinition.create(modelData, 16, 16);
+    }
+
+    private int getLight(boolean glow, int glowLight, int regularLight) {
+        return glow ? glowLight : regularLight;
+    }
+
+
+
+
+    @Override
+    public Vec3 getRenderOffset(MusicDiscEntityState itemFrameEntityRenderState) {
+        return Vec3.ZERO;
+    }
+
+
+    @Override
+    public MusicDiscEntityState createRenderState() {
+        return new MusicDiscEntityState();
+    }
+
+    @Override
+    public void extractRenderState(MusicDiscEntity musicDiscEntity, MusicDiscEntityState musicDiscEntityState, float f) {
+        super.extractRenderState(musicDiscEntity, musicDiscEntityState, f);
+        musicDiscEntityState.yaw = musicDiscEntity.getYRot(f);
+        musicDiscEntityState.pitch = musicDiscEntity.getXRot(f);
+        musicDiscEntityState.direction = musicDiscEntity.getDeltaMovement().normalize();
+        ItemStack itemStack = musicDiscEntity.getStack();
+        this.itemModelManager.updateForNonLiving(musicDiscEntityState.itemRenderState, itemStack, ItemDisplayContext.FIXED, musicDiscEntity);
+        musicDiscEntityState.rotation = musicDiscEntity.getRotation();
+        musicDiscEntityState.glow = musicDiscEntity.getType() == EntityType.GLOW_ITEM_FRAME;
+        musicDiscEntityState.owner = musicDiscEntity.getOwner();
+        musicDiscEntityState.onGround = musicDiscEntity.ground;
+    }
+}

@@ -1,0 +1,33 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "CC0-1.0"
+issueTrackerURL = "https://github.com/gv01d/Tension-Weaponary/issues"
+
+[[mods]]
+modId = "${id}"
+displayName = "${name}"
+version = "${version}"
+authors = "RazennGabe"
+description = "New tension based weapons for minecraft"
+${icon_key} = "assets/arbalests/icon.png"
+displayURL = "https://modrinth.com/project/razens-tension-weaponary"
+
+[[mixins]]
+config = "arbalests.mixins.json"
+
+[[mixins]]
+config = "arbalests.client.mixins.json"
+
+[[dependencies.${id}]]
+modId = "neoforge"
+type = "required"
+versionRange = "${neoforge}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "BOTH"

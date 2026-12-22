@@ -1,142 +1,156 @@
 package me.gv0id.arbalests.entity.projectile;
 
+import me.gv0id.arbalests.util.Compat;
 import me.gv0id.arbalests.entity.ModEntityType;
 import me.gv0id.arbalests.particle.ModParticles;
 import me.gv0id.arbalests.particle.RecisableTrailParticleEffect;
 import me.gv0id.arbalests.particle.TrailParticleEffect;
-import net.minecraft.entity.*;
-import net.minecraft.entity.mob.BlazeEntity;
-import net.minecraft.entity.projectile.WindChargeEntity;
-import net.minecraft.entity.projectile.thrown.ThrownItemEntity;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.item.Items;
-import net.minecraft.particle.ItemStackParticleEffect;
-import net.minecraft.particle.ParticleEffect;
-import net.minecraft.particle.ParticleTypes;
-import net.minecraft.registry.Registries;
-import net.minecraft.registry.tag.BlockTags;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.util.hit.BlockHitResult;
-import net.minecraft.util.hit.EntityHitResult;
-import net.minecraft.util.hit.HitResult;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.Vec3d;
-import net.minecraft.world.World;
-import net.minecraft.world.explosion.AdvancedExplosionBehavior;
-
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.monster.Blaze;
+import net.minecraft.world.entity.projectile.ProjectileDeflection;
+import net.minecraft.world.entity.projectile.ThrowableItemProjectile;
+import net.minecraft.world.entity.projectile.windcharge.WindCharge;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SimpleExplosionDamageCalculator;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import java.util.Optional;
 import java.util.function.Function;
 
-public class SnowProjectileEntity extends ThrownItemEntity {
+public class SnowProjectileEntity extends ThrowableItemProjectile {
     private static final float ICE_KNOCKBACK_POWER = 3.0F;
     private final float ICE_EXPLOSION_POWER = 2.0F;
-    private static AdvancedExplosionBehavior EXPLOSION_BEHAVIOR = new AdvancedExplosionBehavior(
-                false, true, Optional.of(ICE_KNOCKBACK_POWER), Registries.BLOCK.getOptional(BlockTags.BLOCKS_WIND_CHARGE_EXPLOSIONS).map(Function.identity())
+    private static SimpleExplosionDamageCalculator EXPLOSION_BEHAVIOR = new SimpleExplosionDamageCalculator(
+                false, true, Optional.of(ICE_KNOCKBACK_POWER), BuiltInRegistries.BLOCK.get(BlockTags.BLOCKS_WIND_CHARGE_EXPLOSIONS).map(Function.identity())
             );
     private Entity lastDeflectedEntity;
-    private Vec3d previousEyePos;
-    private Vec3d previousPreviousEyePos;
+    private Vec3 previousEyePos;
+    private Vec3 previousPreviousEyePos;
     private int trailIndex = 0;
 
-    public SnowProjectileEntity(EntityType<? extends SnowProjectileEntity> entityType, World world) {
+    public SnowProjectileEntity(EntityType<? extends SnowProjectileEntity> entityType, Level world) {
         super(entityType, world);
     }
 
-    public SnowProjectileEntity(World world, LivingEntity owner, ItemStack stack) {
+    public SnowProjectileEntity(Level world, LivingEntity owner, ItemStack stack) {
+        //? if >=1.21.2 {
         super(ModEntityType.CUSTOM_SNOWBALL, owner, world, stack);
+        //?} else {
+        /*super(ModEntityType.CUSTOM_SNOWBALL, owner, world);
+        this.setItem(stack);
+        *///?}
     }
 
-    public SnowProjectileEntity(World world, double x, double y, double z, ItemStack stack) {
+    public SnowProjectileEntity(Level world, double x, double y, double z, ItemStack stack) {
+        //? if >=1.21.2 {
         super(ModEntityType.CUSTOM_SNOWBALL, x, y, z, world, stack);
+        //?} else {
+        /*super(ModEntityType.CUSTOM_SNOWBALL, x, y, z, world);
+        this.setItem(stack);
+        *///?}
     }
 
     @Override
     public void tick() {
         super.tick();
-        Vec3d p = this.getEyePos();
+        Vec3 p = this.getEyePosition();
         for (int i = 0; i < 3; i++) {
-            Vec3d r = new Vec3d(
-                    MathHelper.lerp(this.random.nextDouble(), -0.6, 0.6),
-                    MathHelper.lerp(this.random.nextDouble(), -0.6, 0.6),
-                    MathHelper.lerp(this.random.nextDouble(), -0.6, 0.6)
+            Vec3 r = new Vec3(
+                    Mth.lerp(this.random.nextDouble(), -0.6, 0.6),
+                    Mth.lerp(this.random.nextDouble(), -0.6, 0.6),
+                    Mth.lerp(this.random.nextDouble(), -0.6, 0.6)
             );
-            float velR = (float) MathHelper.lerp(this.random.nextDouble(), -2F, 0F);
-            Vec3d velocity = this.getVelocity().multiply(velR);
-            this.getWorld().addParticle(ModParticles.SNOW_FLAKE, p.x + (r.x * 0.5) + velocity.x  , p.y + (r.y * 0.5) + velocity.y, p.z + (r.z * 0.5) + velocity.z,r.x * 0.5,r.y * 0.5,r.z * 0.5);
+            float velR = (float) Mth.lerp(this.random.nextDouble(), -2F, 0F);
+            Vec3 velocity = this.getDeltaMovement().scale(velR);
+            this.level().addParticle(ModParticles.SNOW_FLAKE, p.x + (r.x * 0.5) + velocity.x  , p.y + (r.y * 0.5) + velocity.y, p.z + (r.z * 0.5) + velocity.z,r.x * 0.5,r.y * 0.5,r.z * 0.5);
         }
 
         if (this.previousEyePos == null){
-            previousEyePos = this.getEyePos().subtract(this.getVelocity().normalize());
+            previousEyePos = this.getEyePosition().subtract(this.getDeltaMovement().normalize());
         }
         if (this.previousPreviousEyePos == null){
-            previousPreviousEyePos = this.previousEyePos.subtract(this.getVelocity().normalize());
+            previousPreviousEyePos = this.previousEyePos.subtract(this.getDeltaMovement().normalize());
         }
 
-        if (this.age > 1){
-            this.getWorld().addParticle(
+        if (this.tickCount > 1){
+            this.level().addParticle(
                     RecisableTrailParticleEffect.create(
-                            ModParticles.EXPERIMENTAL_TRAIL, ColorHelper.fromFloats(1F,0.9F,0.9F,1F),
+                            ModParticles.EXPERIMENTAL_TRAIL, ARGB.colorFromFloat(1F,0.9F,0.9F,1F),
                             10, 1F,
                             this.previousEyePos, this.previousPreviousEyePos,
                             trailIndex++
-                    ), this.getEyePos().x, this.getEyePos().y,this.getEyePos().z,0,0,0
+                    ), this.getEyePosition().x, this.getEyePosition().y,this.getEyePosition().z,0,0,0
             );
         }
 
         this.previousPreviousEyePos = this.previousEyePos;
-        this.previousEyePos = this.getEyePos();
+        this.previousEyePos = this.getEyePosition();
     }
 
     @Override
-    protected ProjectileDeflection hitOrDeflect(HitResult hitResult) {
+    protected ProjectileDeflection hitTargetOrDeflectSelf(HitResult hitResult) {
         if (hitResult.getType() == HitResult.Type.ENTITY) {
             EntityHitResult entityHitResult = (EntityHitResult)hitResult;
             Entity entity = entityHitResult.getEntity();
 
 
 
-            if (entity instanceof WindGaleEntity|| entity instanceof WindChargeEntity){
-                iceExplosion(entity.getPos(),this);
+            if (entity instanceof WindGaleEntity|| entity instanceof WindCharge){
+                iceExplosion(entity.position(),this);
                 entity.discard();
             }
 
-            ProjectileDeflection projectileDeflection = entity.getProjectileDeflection(this);
+            ProjectileDeflection projectileDeflection = entity.deflection(this);
             if (projectileDeflection != ProjectileDeflection.NONE) {
-                if (entity != this.lastDeflectedEntity && this.deflect(projectileDeflection, entity, this.getOwner(), false)) {
+                if (entity != this.lastDeflectedEntity && Compat.deflect(this, projectileDeflection, entity, this.getOwner(), false)) {
                     this.lastDeflectedEntity = entity;
                 }
 
                 return projectileDeflection;
             }
-        } else if (this.deflectsAgainstWorldBorder() && hitResult instanceof BlockHitResult blockHitResult && blockHitResult.isAgainstWorldBorder()) {
-            ProjectileDeflection projectileDeflection2 = ProjectileDeflection.SIMPLE;
-            if (this.deflect(projectileDeflection2, null, this.getOwner(), false)) {
-                this.setVelocity(this.getVelocity().multiply(0.2));
+        } else if (this.shouldBounceOnWorldBorder() && hitResult instanceof BlockHitResult blockHitResult && blockHitResult.isWorldBorderHit()) {
+            ProjectileDeflection projectileDeflection2 = ProjectileDeflection.REVERSE;
+            if (Compat.deflect(this, projectileDeflection2, null, this.getOwner(), false)) {
+                this.setDeltaMovement(this.getDeltaMovement().scale(0.2));
                 return projectileDeflection2;
             }
         }
 
-        this.onCollision(hitResult);
+        this.onHit(hitResult);
         return ProjectileDeflection.NONE;
     }
 
-    public void iceExplosion(Vec3d pos, Entity entity){
-        this.getWorld()
-                .createExplosion(
+    public void iceExplosion(Vec3 pos, Entity entity){
+        Compat.explode(
+                        this.level(),
                         entity,
                         null,
                         EXPLOSION_BEHAVIOR,
-                        pos.getX(),
-                        pos.getY(),
-                        pos.getZ(),
+                        pos.x(),
+                        pos.y(),
+                        pos.z(),
                         ICE_EXPLOSION_POWER,
                         false,
-                        World.ExplosionSourceType.TRIGGER,
+                        Level.ExplosionInteraction.TRIGGER,
                         ModParticles.SNOW_GUST_EMITTER,
                         ModParticles.SNOW_GUST_EMITTER,
-                        SoundEvents.ENTITY_WIND_CHARGE_WIND_BURST
+                        SoundEvents.WIND_CHARGE_BURST
                 );
         entity.discard();
     }
@@ -147,43 +161,43 @@ public class SnowProjectileEntity extends ThrownItemEntity {
         return Items.SNOWBALL;
     }
 
-    private ParticleEffect getParticleParameters() {
-        ItemStack itemStack = this.getStack();
-        return (ParticleEffect)(itemStack.isEmpty() ? ParticleTypes.ITEM_SNOWBALL : new ItemStackParticleEffect(ParticleTypes.ITEM, itemStack));
+    private ParticleOptions getParticleParameters() {
+        ItemStack itemStack = this.getItem();
+        return (ParticleOptions)(itemStack.isEmpty() ? ParticleTypes.ITEM_SNOWBALL : Compat.itemParticle(itemStack));
     }
 
     @Override
-    public void handleStatus(byte status) {
-        if (status == EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES) {
-            ParticleEffect particleEffect = this.getParticleParameters();
+    public void handleEntityEvent(byte status) {
+        if (status == EntityEvent.DEATH) {
+            ParticleOptions particleEffect = this.getParticleParameters();
 
             for (int i = 0; i < 8; i++) {
-                this.getWorld().addParticle(particleEffect, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
+                this.level().addParticle(particleEffect, this.getX(), this.getY(), this.getZ(), 0.0, 0.0, 0.0);
             }
         }
     }
 
     @Override
-    protected void onEntityHit(EntityHitResult entityHitResult) {
-        super.onEntityHit(entityHitResult);
+    protected void onHitEntity(EntityHitResult entityHitResult) {
+        super.onHitEntity(entityHitResult);
         Entity entity = entityHitResult.getEntity();
 
         if (entity != this.getOwner()){
-            int f = entity.isFrozen() ? (int) Math.min(400, entity.getFrozenTicks() * 2) : 200;
-            int i = (entity.isFrozen() ? 2 : 1 ) * (entity instanceof BlazeEntity ? 5 : 2);
-            entity.extinguish();
-            entity.addVelocity(this.getVelocity().multiply(0.2));
-            entity.setFrozenTicks(f);
-            entity.serverDamage(this.getDamageSources().thrown(this, this.getOwner()), (float)i);
+            int f = entity.isFullyFrozen() ? (int) Math.min(400, entity.getTicksFrozen() * 2) : 200;
+            int i = (entity.isFullyFrozen() ? 2 : 1 ) * (entity instanceof Blaze ? 5 : 2);
+            entity.clearFire();
+            entity.push(this.getDeltaMovement().scale(0.2));
+            entity.setTicksFrozen(f);
+            entity.hurt(this.damageSources().thrown(this, this.getOwner()), (float)i);
         }
 
     }
 
     @Override
-    protected void onCollision(HitResult hitResult) {
-        super.onCollision(hitResult);
-        if (!this.getWorld().isClient) {
-            this.getWorld().sendEntityStatus(this, EntityStatuses.PLAY_DEATH_SOUND_OR_ADD_PROJECTILE_HIT_PARTICLES);
+    protected void onHit(HitResult hitResult) {
+        super.onHit(hitResult);
+        if (!this.level().isClientSide()) {
+            this.level().broadcastEntityEvent(this, EntityEvent.DEATH);
             this.discard();
         }
     }

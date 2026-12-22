@@ -1,10 +1,9 @@
 {
   "required": true,
   "package": "me.gv0id.arbalests.mixin",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "${java}",
   "mixins": [
     "EntityMixin",
-    "ExampleMixin",
     "ExplosionImplMixin",
     "LivingEntityMixin",
     "PersistentProjectileEntityMixin",

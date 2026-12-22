@@ -1,35 +1,43 @@
 package me.gv0id.arbalests.item.custom;
 
+import me.gv0id.arbalests.util.Compat;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
+import net.minecraft.util.ARGB;
+import net.minecraft.util.StringRepresentable;
+import net.minecraft.util.Unit;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.SlotAccess;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.inventory.ClickAction;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.JukeboxPlayable;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.JukeboxBlock;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import com.google.common.collect.Lists;
 import me.gv0id.arbalests.entity.projectile.MusicDiscEntity;
 import me.gv0id.arbalests.item.ModItems;
 import me.gv0id.arbalests.particle.ModParticles;
 import me.gv0id.arbalests.particle.TrailParticleEffect;
 import me.gv0id.arbalests.registry.tag.ModItemTypeTags;
-import net.minecraft.block.Block;
-import net.minecraft.block.JukeboxBlock;
-import net.minecraft.block.entity.JukeboxBlockEntity;
-import net.minecraft.component.DataComponentTypes;
-import net.minecraft.component.type.ChargedProjectilesComponent;
-import net.minecraft.component.type.JukeboxPlayableComponent;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.projectile.ProjectileEntity;
-import net.minecraft.inventory.StackReference;
-import net.minecraft.item.*;
-import net.minecraft.item.tooltip.TooltipType;
-import net.minecraft.particle.ParticleType;
-import net.minecraft.screen.ScreenTexts;
-import net.minecraft.screen.slot.Slot;
-import net.minecraft.server.world.ServerWorld;
-import net.minecraft.sound.SoundCategory;
-import net.minecraft.sound.SoundEvents;
-import net.minecraft.stat.Stats;
-import net.minecraft.text.Text;
-import net.minecraft.util.*;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.ColorHelper;
-import net.minecraft.world.World;
-
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -37,58 +45,58 @@ import java.util.function.Consumer;
 import java.util.function.Predicate;
 
 public class CopperDiscItem extends Item {
-    public static Predicate<ItemStack> DISCS = stack -> stack.isIn(ModItemTypeTags.DISCS);
+    public static Predicate<ItemStack> DISCS = stack -> stack.is(ModItemTypeTags.DISCS);
     public float POWER = 1.0F;
     public final int AMOUNT = 1;
 
 
-    public CopperDiscItem(Settings settings) {
+    public CopperDiscItem(Properties settings) {
         super(settings);
     }
 
     public static boolean isCharged(ItemStack stack) {
-        return !Objects.requireNonNull(stack.get(DataComponentTypes.CHARGED_PROJECTILES)).isEmpty();
+        return !Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES)).isEmpty();
     }
 
     @Override
-    public boolean onStackClicked(ItemStack stack, Slot slot, ClickType clickType, PlayerEntity player){
-        ChargedProjectilesComponent chargedProjectilesComponent = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
-        ItemStack slotStack = slot.getStack();
+    public boolean overrideStackedOnOther(ItemStack stack, Slot slot, ClickAction clickType, Player player){
+        ChargedProjectiles chargedProjectilesComponent = stack.get(DataComponents.CHARGED_PROJECTILES);
+        ItemStack slotStack = slot.getItem();
         if (chargedProjectilesComponent == null || chargedProjectilesComponent.isEmpty()) {
 
-            if (clickType.equals(ClickType.RIGHT) && !slotStack.isEmpty() && DISCS.test(slotStack)){
-                stack.set(DataComponentTypes.CHARGED_PROJECTILES,ChargedProjectilesComponent.of(slot.takeStack(1)));
+            if (clickType.equals(ClickAction.SECONDARY) && !slotStack.isEmpty() && DISCS.test(slotStack)){
+                stack.set(DataComponents.CHARGED_PROJECTILES,Compat.chargedProjectiles(slot.remove(1)));
                 return true;
             }
 
-            return super.onStackClicked(stack,slot,clickType,player);
+            return super.overrideStackedOnOther(stack,slot,clickType,player);
         }
 
-        if (!slotStack.isEmpty()) return super.onStackClicked(stack,slot,clickType,player);
+        if (!slotStack.isEmpty()) return super.overrideStackedOnOther(stack,slot,clickType,player);
 
-        if (clickType.equals(ClickType.RIGHT)){
-            ArrayList<ItemStack> stackList = new ArrayList<>(chargedProjectilesComponent.getProjectiles());
-            slot.insertStack(stackList.removeFirst());
+        if (clickType.equals(ClickAction.SECONDARY)){
+            ArrayList<ItemStack> stackList = new ArrayList<>(chargedProjectilesComponent.getItems());
+            slot.safeInsert(stackList.removeFirst());
 
-            stack.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(stackList));
+            stack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(stackList));
 
             return true;
         }
-        return super.onStackClicked(stack,slot,clickType,player);
+        return super.overrideStackedOnOther(stack,slot,clickType,player);
     }
 
     @Override
-    public boolean onClicked(ItemStack stack, ItemStack otherStack, Slot slot, ClickType clickType, PlayerEntity player, StackReference cursorStackReference){
-        if ((clickType == ClickType.LEFT) || otherStack.isEmpty()) return false;
+    public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack otherStack, Slot slot, ClickAction clickType, Player player, SlotAccess cursorStackReference){
+        if ((clickType == ClickAction.PRIMARY) || otherStack.isEmpty()) return false;
 
         if (DISCS.test(otherStack)) {
-            int siz = Objects.requireNonNull(stack.get(DataComponentTypes.CHARGED_PROJECTILES)).getProjectiles().size();
+            int siz = Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES)).getItems().size();
             if (siz < AMOUNT) {
-                ChargedProjectilesComponent chargedProjectilesComponent = stack.getOrDefault(DataComponentTypes.CHARGED_PROJECTILES,ChargedProjectilesComponent.DEFAULT);
-                List<ItemStack> list = new ArrayList<>(List.copyOf(chargedProjectilesComponent.getProjectiles()));
+                ChargedProjectiles chargedProjectilesComponent = stack.getOrDefault(DataComponents.CHARGED_PROJECTILES,ChargedProjectiles.EMPTY);
+                List<ItemStack> list = new ArrayList<>(List.copyOf(chargedProjectilesComponent.getItems()));
                 
                 list.add(otherStack.split(1));
-                stack.set(DataComponentTypes.CHARGED_PROJECTILES,ChargedProjectilesComponent.of(list));
+                stack.set(DataComponents.CHARGED_PROJECTILES,Compat.chargedProjectiles(list));
 
                 return true;
             }
@@ -96,105 +104,125 @@ public class CopperDiscItem extends Item {
         return false;
     }
 
+    //? if >=1.21.2 {
     @Override
-    public ActionResult use(World world, PlayerEntity user, Hand hand) {
-        ItemStack itemStack = user.getStackInHand(hand);
+    public InteractionResult use(Level world, Player user, InteractionHand hand) {
+        return this.throwDisc(world, user, hand);
+    }
+    //?} else {
+    /*@Override
+    public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level world, Player user, InteractionHand hand) {
+        return new net.minecraft.world.InteractionResultHolder<>(this.throwDisc(world, user, hand), user.getItemInHand(hand));
+    }
+    *///?}
+
+    private InteractionResult throwDisc(Level world, Player user, InteractionHand hand) {
+        ItemStack itemStack = user.getItemInHand(hand);
         if (user.isCreative()){
-            itemStack.set(DataComponentTypes.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
+            itemStack.set(DataComponents.INTANGIBLE_PROJECTILE, Unit.INSTANCE);
         }
         world.playSound(
-                null, user.getX(), user.getY(), user.getZ(), SoundEvents.ITEM_TRIDENT_THROW, SoundCategory.PLAYERS, 0.5F, 0.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F)
+                null, user.getX(), user.getY(), user.getZ(), SoundEvents.TRIDENT_THROW, SoundSource.PLAYERS, 0.5F, 0.4F / (world.getRandom().nextFloat() * 0.4F + 0.8F)
         );
-        if (world instanceof ServerWorld serverWorld) {
-            ProjectileEntity.spawnWithVelocity((world1, owner, stack) -> new MusicDiscEntity(world1, owner, stack, 3, true, false ),
-                    serverWorld, user.isCreative() ? itemStack : itemStack.copy(), user, 0.0F, POWER, 2.0F);
+        if (world instanceof ServerLevel serverWorld) {
+            ItemStack thrown = user.isCreative() ? itemStack : itemStack.copy();
+            Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, true, false), serverWorld, thrown,
+                    disc -> disc.shootFromRotation(user, user.getXRot(), user.getYRot(), 0.0F, POWER, 2.0F));
         }
 
-        user.incrementStat(Stats.USED.getOrCreateStat(this));
-        itemStack.decrementUnlessCreative(1, user);
-        return ActionResult.CONSUME;
+        user.awardStat(Stats.ITEM_USED.get(this));
+        itemStack.consume(1, user);
+        return InteractionResult.CONSUME;
     }
 
     @Override
-    public ActionResult useOnBlock(ItemUsageContext context) {
-        World world = context.getWorld();
-        BlockPos blockPos = context.getBlockPos();
-        ItemStack itemStack = context.getStack();
+    public InteractionResult useOn(UseOnContext context) {
+        Level world = context.getLevel();
+        BlockPos blockPos = context.getClickedPos();
+        ItemStack itemStack = context.getItemInHand();
         Block block = world.getBlockState(blockPos).getBlock();
 
         if (!(block instanceof JukeboxBlock) || !(world.getBlockEntity(blockPos) instanceof JukeboxBlockEntity jukeboxBlockEntity)) {
-            return ActionResult.PASS;
+            return InteractionResult.PASS;
         }
-        ChargedProjectilesComponent chargedProjectilesComponent = itemStack.get(DataComponentTypes.CHARGED_PROJECTILES);
-        if ( world.getBlockState(blockPos).get(JukeboxBlock.HAS_RECORD) ){
+        ChargedProjectiles chargedProjectilesComponent = itemStack.get(DataComponents.CHARGED_PROJECTILES);
+        if ( world.getBlockState(blockPos).getValue(JukeboxBlock.HAS_RECORD) ){
             assert chargedProjectilesComponent != null;
             if (chargedProjectilesComponent.isEmpty()){
-                ItemStack stack = jukeboxBlockEntity.getStack();
+                ItemStack stack = jukeboxBlockEntity.getTheItem();
                 ArrayList<ItemStack> list = new ArrayList<>();
                 list.add(stack);
-                itemStack.set(DataComponentTypes.CHARGED_PROJECTILES,ChargedProjectilesComponent.of(list));
-                jukeboxBlockEntity.emptyStack();
-                world.setBlockState(
+                itemStack.set(DataComponents.CHARGED_PROJECTILES,Compat.chargedProjectiles(list));
+                jukeboxBlockEntity.removeTheItem();
+                world.setBlock(
                         blockPos,
-                        world.getBlockState(blockPos).with(JukeboxBlock.HAS_RECORD, Boolean.FALSE),
-                        Block.NOTIFY_LISTENERS
+                        world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.FALSE),
+                        Block.UPDATE_CLIENTS
                 );
-                return ActionResult.SUCCESS;
+                return InteractionResult.SUCCESS;
             }
             else {
-                jukeboxBlockEntity.dropRecord();
+                jukeboxBlockEntity.popOutTheItem();
             }
         }
-        if (itemStack.isOf(ModItems.COPPER_DISC)) {
+        if (itemStack.is(ModItems.COPPER_DISC)) {
             if (chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty()){
-                ArrayList<ItemStack> list = new ArrayList<>(chargedProjectilesComponent.getProjectiles());
-                jukeboxBlockEntity.setDisc(list.removeFirst());
-                jukeboxBlockEntity.reloadDisc();
-                world.setBlockState(
+                ArrayList<ItemStack> list = new ArrayList<>(chargedProjectilesComponent.getItems());
+                jukeboxBlockEntity.setSongItemWithoutPlaying(list.removeFirst());
+                jukeboxBlockEntity.tryForcePlaySong();
+                world.setBlock(
                         blockPos,
-                        world.getBlockState(blockPos).with(JukeboxBlock.HAS_RECORD, Boolean.TRUE),
-                        Block.NOTIFY_LISTENERS
+                        world.getBlockState(blockPos).setValue(JukeboxBlock.HAS_RECORD, Boolean.TRUE),
+                        Block.UPDATE_CLIENTS
                 );
-                itemStack.set(DataComponentTypes.CHARGED_PROJECTILES, ChargedProjectilesComponent.of(list));
-                return ActionResult.SUCCESS;
+                itemStack.set(DataComponents.CHARGED_PROJECTILES, Compat.chargedProjectiles(list));
+                return InteractionResult.SUCCESS;
             }
         }
-        return ActionResult.PASS;
+        return InteractionResult.PASS;
     }
 
+    //? if >=1.21.11 {
+    /*@Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, net.minecraft.world.item.component.TooltipDisplay display, java.util.function.Consumer<Component> consumer, TooltipFlag type) {
+        List<Component> tooltip = new java.util.ArrayList<>();
+        this.addTooltip(stack, context, tooltip, type);
+        tooltip.forEach(consumer);
+    }
+    *///?} else {
     @Override
-    public void appendTooltip(ItemStack stack, TooltipContext context, List<Text> tooltip, TooltipType type) {
-        ChargedProjectilesComponent chargedProjectilesComponent = stack.get(DataComponentTypes.CHARGED_PROJECTILES);
+    public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+        this.addTooltip(stack, context, tooltip, type);
+    }
+    //?}
+
+    private void addTooltip(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+        ChargedProjectiles chargedProjectilesComponent = stack.get(DataComponents.CHARGED_PROJECTILES);
         if (!isCharged(stack)){
-            tooltip.add(Text.translatable("item.arbalests.copper_disc.right_click_request").formatted(Formatting.GRAY));
+            tooltip.add(Component.translatable("item.arbalests.copper_disc.right_click_request").withStyle(ChatFormatting.GRAY));
 
             assert chargedProjectilesComponent != null;
-            if (!chargedProjectilesComponent.getProjectiles().isEmpty())
-                tooltip.add(ScreenTexts.SPACE);
+            if (!chargedProjectilesComponent.getItems().isEmpty())
+                tooltip.add(CommonComponents.SPACE);
         }
 
         if (chargedProjectilesComponent != null && !chargedProjectilesComponent.isEmpty()) {
-            List<ItemStack> itemList = chargedProjectilesComponent.getProjectiles();
+            List<ItemStack> itemList = chargedProjectilesComponent.getItems();
             if (AMOUNT > 1){
-                tooltip.add(Text.translatable("item.arbalests.copper_disc.music").formatted(Formatting.DARK_PURPLE));
+                tooltip.add(Component.translatable("item.arbalests.copper_disc.music").withStyle(ChatFormatting.DARK_PURPLE));
             }
 
             for (ItemStack itemStack : itemList){
                 if (type.isAdvanced()) {
-                    JukeboxPlayableComponent jukeboxPlayableComponent = itemStack.get(DataComponentTypes.JUKEBOX_PLAYABLE);
-                    List<Text> list = Lists.newArrayList();
-                    Consumer<Text> textConsumer = list::add;
-                    if (jukeboxPlayableComponent != null){
-                        jukeboxPlayableComponent.appendTooltip(context, textConsumer,type);
-                    }
-                    itemStack.getItem().appendTooltip(itemStack, context, list, type);
+                    List<Component> list = Lists.newArrayList();
+                    Compat.addStackDetails(itemStack, context, list, type);
                     if (!list.isEmpty()) {
-                        list.replaceAll(text -> Text.literal("").append(text).formatted(Formatting.GRAY));
+                        list.replaceAll(text -> Component.literal("").append(text).withStyle(ChatFormatting.GRAY));
                         tooltip.addAll(list);
                     }
                 }
                 else {
-                    tooltip.add((itemStack.toHoverableText().copy().formatted(Formatting.BLUE)));
+                    tooltip.add((itemStack.getDisplayName().copy().withStyle(ChatFormatting.BLUE)));
                 }
             }
         }
@@ -205,40 +233,40 @@ public class CopperDiscItem extends Item {
     public static Music getMusic(ItemStack stack){
         if (stack == null) return Music.NONE;
         for (Music music : Music.values()){
-            if (stack.isOf(music.getItem())){
+            if (stack.is(music.getItem())){
                 return music;
             }
         }
         return Music.NONE;
     }
 
-    public enum Music implements StringIdentifiable {
+    public enum Music implements StringRepresentable {
         NONE(null, ModParticles.COPPER_DISC_TRAIL),
         D13(Items.MUSIC_DISC_13, ModParticles.D13_TRAIL),
-        D11(Items.MUSIC_DISC_11, ColorHelper.fromFloats(1F,0.533F,0.533F,0.533F)),
-        D_BLOCKS(Items.MUSIC_DISC_BLOCKS, ColorHelper.fromFloats(1F,0.886F,0.329F,0.231F)),
-        D_CAT(Items.MUSIC_DISC_CAT, ColorHelper.fromFloats(1F,0.298F,1F,0F)),
+        D11(Items.MUSIC_DISC_11, ARGB.colorFromFloat(1F,0.533F,0.533F,0.533F)),
+        D_BLOCKS(Items.MUSIC_DISC_BLOCKS, ARGB.colorFromFloat(1F,0.886F,0.329F,0.231F)),
+        D_CAT(Items.MUSIC_DISC_CAT, ARGB.colorFromFloat(1F,0.298F,1F,0F)),
         D_5(Items.MUSIC_DISC_5, ModParticles.D5_TRAIL),
         D_CHIRP(Items.MUSIC_DISC_CHIRP, ModParticles.CHIRP_TRAIL),
         D_CREATOR(Items.MUSIC_DISC_CREATOR, ModParticles.CREATOR_TRAIL),
         D_CREATOR_MUSIC_BOX(Items.MUSIC_DISC_CREATOR_MUSIC_BOX, ModParticles.CREATOR_MUSIC_BOX_TRAIL),
         D_FAR(Items.MUSIC_DISC_FAR, ModParticles.FAR_TRAIL),
-        D_MALL(Items.MUSIC_DISC_MALL, ColorHelper.fromFloats(1F,0.603F,0.458F,1F)),
+        D_MALL(Items.MUSIC_DISC_MALL, ARGB.colorFromFloat(1F,0.603F,0.458F,1F)),
         D_MELLOHI(Items.MUSIC_DISC_MELLOHI, ModParticles.MELLOHI_TRAIL),
         D_OTHERSIDE(Items.MUSIC_DISC_OTHERSIDE, ModParticles.OTHERSIDE_TRAIL),
         D_PIGSTEP(Items.MUSIC_DISC_PIGSTEP, ModParticles.PIGSTEP_TRAIL),
         D_PRECIPICE(Items.MUSIC_DISC_PRECIPICE, ModParticles.PRECIPICE_TRAIL),
         D_RELIC(Items.MUSIC_DISC_RELIC, ModParticles.RELIC_TRAIL),
-        D_STAL(Items.MUSIC_DISC_STAL, ColorHelper.fromFloats(1F,0F,0F,0F)),
-        D_STRAD(Items.MUSIC_DISC_STRAD, ColorHelper.fromFloats(1F,1F,1F,1F)),
-        D_WAIT(Items.MUSIC_DISC_WAIT, ColorHelper.fromFloats(1F,0.282F,0.454F,0.701F)),
+        D_STAL(Items.MUSIC_DISC_STAL, ARGB.colorFromFloat(1F,0F,0F,0F)),
+        D_STRAD(Items.MUSIC_DISC_STRAD, ARGB.colorFromFloat(1F,1F,1F,1F)),
+        D_WAIT(Items.MUSIC_DISC_WAIT, ARGB.colorFromFloat(1F,0.282F,0.454F,0.701F)),
         D_WARD(Items.MUSIC_DISC_WARD, ModParticles.WARD_TRAIL);
 
-        public static final EnumCodec<Music> CODEC = StringIdentifiable.createCodec(Music::values);
+        public static final EnumCodec<Music> CODEC = StringRepresentable.fromEnum(Music::values);
 
         final Item item;
         ParticleType<me.gv0id.arbalests.particle.TrailParticleEffect> particleType = ModParticles.GENERIC_DISC_TRAIL;
-        int color = ColorHelper.fromFloats(1F,1F, 1F, 1F);
+        int color = ARGB.colorFromFloat(1F,1F, 1F, 1F);
 
         Music(Item item){
             this.item = item;
@@ -267,7 +295,7 @@ public class CopperDiscItem extends Item {
         public int getColor() { return color; }
 
         @Override
-        public String asString() {
+        public String getSerializedName() {
             if (this.item == null) {
                 return "none";
             }

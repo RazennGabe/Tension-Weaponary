@@ -1,9 +1,9 @@
 package me.gv0id.arbalests.registry.tag;
 
 import me.gv0id.arbalests.Arbalests;
-import net.minecraft.item.Item;
-import net.minecraft.registry.RegistryKeys;
-import net.minecraft.registry.tag.TagKey;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.Item;
 
 public interface ModItemTypeTags {
     TagKey<Item> DEADBEAT_PROJECTILE = of("deadbeat_projectile");
@@ -14,6 +14,6 @@ public interface ModItemTypeTags {
 
     private static TagKey<Item> of(String id) {
 
-        return TagKey.of(RegistryKeys.ITEM, Arbalests.identifierOf(id));
+        return TagKey.create(Registries.ITEM, Arbalests.identifierOf(id));
     }
 }
