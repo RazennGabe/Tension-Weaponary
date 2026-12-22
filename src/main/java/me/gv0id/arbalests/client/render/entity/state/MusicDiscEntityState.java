@@ -19,4 +19,6 @@ public class MusicDiscEntityState extends EntityRenderState {
     public float instability;
     public boolean broken;
     public boolean special;
+    /// Drawn as the cosmic disc through the cosmic shader.
+    public boolean cosmicShader;
 }

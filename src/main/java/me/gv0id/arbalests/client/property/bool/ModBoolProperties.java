@@ -16,6 +16,8 @@ public class ModBoolProperties {
     public static void initialization(java.util.function.BiConsumer<ResourceLocation, com.mojang.serialization.MapCodec<? extends net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperty>> registrar){
         registrar.accept(ResourceLocation.fromNamespaceAndPath("arbalests","deadbeat_crossbow/charging"), DeadbeatCrossbowChargingProperty.CODEC);
         registrar.accept(Arbalests.identifierOf("copper_disc/charged"), CopperDiscChargedProperty.CODEC);
+        registrar.accept(Arbalests.identifierOf("copper_disc/cosmic"), CopperDiscCosmicProperty.CODEC);
+        registrar.accept(Arbalests.identifierOf("cosmic_baked"), CosmicBakedProperty.CODEC);
     }
 
 

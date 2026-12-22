@@ -9,6 +9,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import me.gv0id.arbalests.Arbalests;
 import me.gv0id.arbalests.client.property.bool.CopperDiscChargedProperty;
+import me.gv0id.arbalests.client.property.bool.CopperDiscCosmicProperty;
+import me.gv0id.arbalests.client.property.bool.CosmicBakedProperty;
 import me.gv0id.arbalests.client.property.bool.DeadbeatCrossbowChargedProperty;
 import me.gv0id.arbalests.client.property.bool.DeadbeatCrossbowChargingProperty;
 import me.gv0id.arbalests.client.property.numeric.DeadbeatCrossbowPullProperty;
@@ -292,6 +294,11 @@ public final class LegacyItemModels {
                 DeadbeatCrossbowChargedProperty property = new DeadbeatCrossbowChargedProperty();
                 yield ctx -> property.get(ctx.stack(), ctx.level(), ctx.entity(), ctx.seed(), ctx.display());
             }
+            case "arbalests:copper_disc/cosmic" -> {
+                CopperDiscCosmicProperty property = new CopperDiscCosmicProperty();
+                yield ctx -> property.get(ctx.stack(), ctx.level(), ctx.entity(), ctx.seed(), ctx.display());
+            }
+            case "arbalests:cosmic_baked" -> ctx -> CosmicBakedProperty.baked();
             case "arbalests:copper_disc/charged" -> {
                 CopperDiscChargedProperty property = new CopperDiscChargedProperty();
                 yield ctx -> property.get(ctx.stack(), ctx.level(), ctx.entity(), ctx.seed(), ctx.display());

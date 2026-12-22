@@ -22,6 +22,12 @@ from PIL import Image
 ASSETS = Path(__file__).resolve().parent.parent / "src/main/resources/assets/arbalests"
 PARTICLE_TEXTURES = ASSETS / "textures/particle"
 BAKED = PARTICLE_TEXTURES / "baked"
+ITEM_TEXTURES = ASSETS / "textures/item"
+
+# Item textures drawn with the cosmic shader (their baked copies go to textures/item/baked)
+COSMIC_ITEMS = [
+    "cosmic_disc",
+]
 
 # Particle definitions whose particles are "cosmic" (ArbParticle#isCosmic returns true for them)
 COSMIC_PARTICLES = [
@@ -115,6 +121,11 @@ def main():
     for name in sorted(set(names)):
         source = PARTICLE_TEXTURES / f"{name}.png"
         bake(Image.open(source).convert("RGBA"), stars).save(BAKED / f"{name}.png")
+        print(f"baked {source.relative_to(ASSETS)}")
+    (ITEM_TEXTURES / "baked").mkdir(exist_ok=True)
+    for name in COSMIC_ITEMS:
+        source = ITEM_TEXTURES / f"{name}.png"
+        bake(Image.open(source).convert("RGBA"), stars).save(ITEM_TEXTURES / "baked" / f"{name}.png")
         print(f"baked {source.relative_to(ASSETS)}")
 
 

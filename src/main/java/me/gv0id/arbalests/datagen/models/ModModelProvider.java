@@ -69,15 +69,24 @@ public class ModModelProvider extends FabricModelProvider {
                 );
         }
 
+        // A cosmic disc in flight draws as the cosmic disc (with its baked texture where the shader can't draw it)
         itemModelGenerator.itemModelOutput.accept(item,
                 ItemModelUtils.conditional(
-                        new CopperDiscChargedProperty(),
-                        ItemModelUtils.select(
-                                new CopperDiscVariationTypeProperty(),
-                                unbaked,
-                                varList
+                        new me.gv0id.arbalests.client.property.bool.CopperDiscCosmicProperty(),
+                        ItemModelUtils.conditional(
+                                new me.gv0id.arbalests.client.property.bool.CosmicBakedProperty(),
+                                ItemModelUtils.plainModel(me.gv0id.arbalests.Arbalests.identifierOf("item/cosmic_disc_baked")),
+                                ItemModelUtils.plainModel(me.gv0id.arbalests.Arbalests.identifierOf("item/cosmic_disc"))
                         ),
-                        unbaked
+                        ItemModelUtils.conditional(
+                                new CopperDiscChargedProperty(),
+                                ItemModelUtils.select(
+                                        new CopperDiscVariationTypeProperty(),
+                                        unbaked,
+                                        varList
+                                ),
+                                unbaked
+                        )
                 )
 
         );

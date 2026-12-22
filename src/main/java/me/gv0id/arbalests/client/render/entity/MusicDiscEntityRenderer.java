@@ -80,6 +80,14 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.rotation));
             int j = this.getLight(musicDiscEntityState.glow, 15728880, i);
             matrixStack.scale(0.5F, 0.5F, 0.5F);
+            //? if >=1.21.2 && <1.21.9 {
+            if (musicDiscEntityState.cosmicShader) {
+                // The cosmic disc through the cosmic shader: its black shows the end's starfield
+                RenderType cosmicType = ClientCompat.endCutout(net.minecraft.client.renderer.texture.TextureAtlas.LOCATION_BLOCKS);
+                MultiBufferSource base = vertexConsumerProvider;
+                ClientCompat.item(type -> base.getBuffer(cosmicType), musicDiscEntityState.itemRenderState, matrixStack, j);
+            } else
+            //?}
             ClientCompat.item(vertexConsumerProvider, musicDiscEntityState.itemRenderState, matrixStack, j);
         }
         matrixStack.popPose();
@@ -120,6 +128,18 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
 
 
+    /// The marked copy of each cosmic disc's stack (see CopperDiscCosmicProperty), kept while the stack stays the same.
+    private static final java.util.Map<MusicDiscEntity, ItemStack[]> COSMIC_STACKS = new java.util.WeakHashMap<>();
+
+    private static ItemStack cosmicStack(MusicDiscEntity disc, ItemStack stack) {
+        ItemStack[] cached = COSMIC_STACKS.get(disc);
+        if (cached == null || cached[0] != stack) {
+            cached = new ItemStack[] {stack, me.gv0id.arbalests.client.property.bool.CopperDiscCosmicProperty.mark(stack)};
+            COSMIC_STACKS.put(disc, cached);
+        }
+        return cached[1];
+    }
+
     public static LayerDefinition getHighlightTexturedModelData() {
         MeshDefinition modelData = new MeshDefinition();
         PartDefinition modelPartData = modelData.getRoot();
@@ -153,6 +173,10 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.normal = musicDiscEntity.getDiscNormal(f);
         musicDiscEntityState.direction = musicDiscEntity.getDeltaMovement().normalize();
         ItemStack itemStack = musicDiscEntity.getStack();
+        // A cosmic disc draws as the cosmic disc item model
+        boolean cosmic = musicDiscEntity.isCosmic();
+        if (cosmic) itemStack = cosmicStack(musicDiscEntity, itemStack);
+        musicDiscEntityState.cosmicShader = cosmic && !me.gv0id.arbalests.client.property.bool.CosmicBakedProperty.baked();
         this.itemModelManager.updateForNonLiving(musicDiscEntityState.itemRenderState, itemStack, ItemDisplayContext.FIXED, musicDiscEntity);
         musicDiscEntityState.rotation = musicDiscEntity.getSpin(f);
         musicDiscEntityState.glow = musicDiscEntity.getType() == EntityType.GLOW_ITEM_FRAME;
