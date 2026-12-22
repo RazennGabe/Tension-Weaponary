@@ -470,6 +470,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// With a recovery compass on its maker, the compass is bound to where it lands, and a small End island is raised
     /// there for it to land on (unless that is on or by a structure, where it lands on what is there). Returns where
     /// it lands, or null when there is none.
+    /// How far from the End's centre a Cosmic Disc made in the End lands (blocks; out among the outer islands).
+    private static final double END_RANDOM_MIN = 1500.0;
+    private static final double END_RANDOM_MAX = 6000.0;
+
     private @Nullable Vec3 becomeCosmicDisc(ServerLevel level) {
         Player maker = this.flicker != null ? this.flicker : this.getOwner() instanceof Player player ? player : null;
         // (one at a time: someone with a claimed Cosmic Disc can't make another, and the disc is lost as before)
@@ -477,15 +481,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         ItemStack stack = CosmicDiscs.make(this.getStack(), maker);
         ServerLevel to;
         Vec3 at;
+        int compass = CosmicDiscs.recoveryCompass(maker);
         if (level.dimension() == Level.END) {
+            // Made in the End itself: without a recovery compass it is lost; with one it lands somewhere at random out
+            // in the End
+            if (compass < 0) return null;
             to = level;
-            at = this.position();
+            double angle = this.random.nextDouble() * Mth.TWO_PI;
+            double distance = END_RANDOM_MIN + this.random.nextDouble() * (END_RANDOM_MAX - END_RANDOM_MIN);
+            at = new Vec3(Math.cos(angle) * distance, 64.0, Math.sin(angle) * distance);
         } else {
             to = me.gv0id.arbalests.util.CosmicPortal.end(level);
             at = me.gv0id.arbalests.util.CosmicPortal.endPos(level, this.position());
             if (to == null || at == null) return null;
         }
-        int compass = CosmicDiscs.recoveryCompass(maker);
         if (compass >= 0) {
             Vec3 safe = CosmicDiscs.landing(to, at);
             if (safe != null) at = safe;
