@@ -26,8 +26,19 @@ public class RibbonTrailParticle extends ArbParticle {
     /// Spans are split into pieces of about this length, in blocks, so curves stay smooth.
     private static final double STEP = 0.2;
     private static final int MAX_STEPS = 8;
+    /// How far a flat trail's middle bows out of its plane, relative to its half width.
+    private static final double BOW = 0.3;
 
-    private record Point(Vec3 pos, float time, float width) {}
+    /// `side` and `normal` are the entity's own axes, for trails that lie in the entity's plane; null for camera-facing ones.
+    private record Point(Vec3 pos, float time, float width, Vec3 side, Vec3 normal) {
+        Point(Vec3 pos, float time, float width) {
+            this(pos, time, width, null, null);
+        }
+
+        Point at(Vec3 pos, float time, float width) {
+            return new Point(pos, time, width, this.side, this.normal);
+        }
+    }
 
     private final List<Point> points = new ArrayList<>();
     private Entity target;
@@ -36,6 +47,7 @@ public class RibbonTrailParticle extends ArbParticle {
     private final float endWidth;
     private final float startAlpha;
     private final float endAlpha;
+    private final boolean flat;
 
     protected RibbonTrailParticle(ClientLevel level, Entity target, SpriteSet sprites, RibbonTrailEffect effect, Style style) {
         super(level, target.getX(), target.getY(), target.getZ(), sprites);
@@ -45,6 +57,7 @@ public class RibbonTrailParticle extends ArbParticle {
         this.endWidth = style.endWidth;
         this.startAlpha = style.startAlpha * effect.alpha();
         this.endAlpha = style.endAlpha * effect.alpha();
+        this.flat = style.flat;
         this.setColor(effect.red(), effect.green(), effect.blue());
         this.gravity = 0.0F;
         this.hasPhysics = false;
@@ -56,6 +69,19 @@ public class RibbonTrailParticle extends ArbParticle {
         return this.target.getEyePosition(partialTick);
     }
 
+    /// A point of the path; flat trails also take the entity's orientation (the same rotation its renderer uses).
+    private Point point(Vec3 pos, float time, float yaw, float pitch) {
+        float width = this.width * this.sourceWidth();
+        if (!this.flat) return new Point(pos, time, width);
+        org.joml.Quaternionf rotation = new org.joml.Quaternionf()
+                .rotationY((yaw - 90.0F) * Mth.DEG_TO_RAD)
+                .rotateZ((pitch + 90.0F) * Mth.DEG_TO_RAD)
+                .rotateY(90.0F * Mth.DEG_TO_RAD);
+        org.joml.Vector3f side = rotation.transform(new org.joml.Vector3f(1, 0, 0));
+        org.joml.Vector3f normal = rotation.transform(new org.joml.Vector3f(0, 0, 1));
+        return new Point(pos, time, width, new Vec3(side.x, side.y, side.z), new Vec3(normal.x, normal.y, normal.z));
+    }
+
     private float sourceWidth() {
         return this.target instanceof RibbonTrailEffect.Source source ? Math.max(0.0F, source.trailWidth()) : 1.0F;
     }
@@ -65,7 +91,7 @@ public class RibbonTrailParticle extends ArbParticle {
         if (!this.points.isEmpty() && this.points.getLast().pos.distanceToSqr(pos) < 1.0E-6) {
             return;
         }
-        this.points.add(new Point(pos, this.age, this.width * this.sourceWidth()));
+        this.points.add(this.point(pos, this.age, this.target.getYRot(), this.target.getXRot()));
         this.setPos(pos.x, pos.y, pos.z);
     }
 
@@ -96,7 +122,7 @@ public class RibbonTrailParticle extends ArbParticle {
             if (point.time <= now) path.add(point);
         }
         if (this.target != null) {
-            path.add(new Point(this.anchor(tickDelta), now, this.width * this.sourceWidth()));
+            path.add(this.point(this.anchor(tickDelta), now, this.target.getViewYRot(tickDelta), this.target.getViewXRot(tickDelta)));
         }
         // Clip the tail where its points reach the end of their life.
         while (path.size() > 1 && now - path.get(1).time >= this.length) {
@@ -107,46 +133,64 @@ public class RibbonTrailParticle extends ArbParticle {
         if (now - oldest.time > this.length) {
             Point next = path.get(1);
             float t = (now - this.length - oldest.time) / Math.max(1.0E-4F, next.time - oldest.time);
-            path.set(0, new Point(oldest.pos.lerp(next.pos, t), now - this.length, Mth.lerp(t, oldest.width, next.width)));
+            path.set(0, next.at(oldest.pos.lerp(next.pos, t), now - this.length, Mth.lerp(t, oldest.width, next.width)));
         }
 
         List<Point> curve = smooth(path);
         Vec3 cameraPos = ClientCompat.position(camera);
         int count = curve.size();
-        Vec3[] left = new Vec3[count];
-        Vec3[] right = new Vec3[count];
+        // Three rows across the trail: left edge, middle, right edge
+        Vec3[][] rows = new Vec3[3][count];
         float[] alpha = new float[count];
         float[] v = new float[count];
         Vec3 lastSide = null;
         for (int i = 0; i < count; i++) {
             Point point = curve.get(i);
-            Vec3 tangent = curve.get(Math.min(i + 1, count - 1)).pos.subtract(curve.get(Math.max(i - 1, 0)).pos);
-            Vec3 side = tangent.cross(cameraPos.subtract(point.pos));
-            if (side.lengthSqr() < 1.0E-10) {
-                side = lastSide != null ? lastSide : new Vec3(0, 1, 0);
-            } else {
-                side = side.normalize();
-            }
-            lastSide = side;
+            Vec3 side;
+            Vec3 bulge = Vec3.ZERO;
             float life = Mth.clamp((now - point.time) / this.length, 0.0F, 1.0F);
             double half = point.width * Mth.lerp(life, 1.0F, this.endWidth) * 0.5;
+            if (point.side != null) {
+                // Lies in the entity's plane, bowed slightly out of it so it still shows edge-on
+                side = point.side;
+                bulge = point.normal.scale(half * BOW);
+            } else {
+                Vec3 tangent = curve.get(Math.min(i + 1, count - 1)).pos.subtract(curve.get(Math.max(i - 1, 0)).pos);
+                side = tangent.cross(cameraPos.subtract(point.pos));
+                if (side.lengthSqr() < 1.0E-10) {
+                    side = lastSide != null ? lastSide : new Vec3(0, 1, 0);
+                } else {
+                    side = side.normalize();
+                }
+            }
+            lastSide = side;
             Vec3 pos = point.pos.subtract(cameraPos);
-            left[i] = pos.add(side.scale(half));
-            right[i] = pos.subtract(side.scale(half));
+            rows[0][i] = pos.add(side.scale(half));
+            rows[1][i] = pos.add(bulge);
+            rows[2][i] = pos.subtract(side.scale(half));
             alpha[i] = Mth.lerp(life, this.startAlpha, this.endAlpha);
             v[i] = Mth.lerp(life, this.getV0(), this.getV1());
         }
 
-        float u0 = this.getU0();
-        float u1 = this.getU1();
+        float[] u = {this.getU0(), (this.getU0() + this.getU1()) * 0.5F, this.getU1()};
         for (int i = 0; i < count - 1; i++) {
             if (alpha[i] <= 0.0F && alpha[i + 1] <= 0.0F) continue;
-            // Wound to face the camera, for render types that cull back faces
-            this.vertex(vertexConsumer, left[i], u0, v[i], alpha[i]);
-            this.vertex(vertexConsumer, left[i + 1], u0, v[i + 1], alpha[i + 1]);
-            this.vertex(vertexConsumer, right[i + 1], u1, v[i + 1], alpha[i + 1]);
-            this.vertex(vertexConsumer, right[i], u1, v[i], alpha[i]);
+            for (int r = 0; r < 2; r++) {
+                // Wound to face the camera (camera-facing trails), for render types that cull back faces
+                this.quad(vertexConsumer, rows[r][i], rows[r][i + 1], rows[r + 1][i + 1], rows[r + 1][i], u[r], u[r + 1], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                if (this.flat) {
+                    // A flat trail can be seen from both sides
+                    this.quad(vertexConsumer, rows[r + 1][i], rows[r + 1][i + 1], rows[r][i + 1], rows[r][i], u[r + 1], u[r], v[i], v[i + 1], alpha[i], alpha[i + 1]);
+                }
+            }
         }
+    }
+
+    private void quad(VertexConsumer consumer, Vec3 a0, Vec3 a1, Vec3 b1, Vec3 b0, float ua, float ub, float v0, float v1, float alpha0, float alpha1) {
+        this.vertex(consumer, a0, ua, v0, alpha0);
+        this.vertex(consumer, a1, ua, v1, alpha1);
+        this.vertex(consumer, b1, ub, v1, alpha1);
+        this.vertex(consumer, b0, ub, v0, alpha0);
     }
 
     /// Catmull-Rom through the points, so the trail curves instead of bending at each tick's position.
@@ -162,7 +206,7 @@ public class RibbonTrailParticle extends ArbParticle {
             out.add(p1);
             for (int s = 1; s < steps; s++) {
                 float t = (float) s / steps;
-                out.add(new Point(catmullRom(p0, p1.pos, p2.pos, p3, t), Mth.lerp(t, p1.time, p2.time), Mth.lerp(t, p1.width, p2.width)));
+                out.add(p2.at(catmullRom(p0, p1.pos, p2.pos, p3, t), Mth.lerp(t, p1.time, p2.time), Mth.lerp(t, p1.width, p2.width)));
             }
         }
         out.add(path.getLast());
@@ -188,8 +232,13 @@ public class RibbonTrailParticle extends ArbParticle {
         return FULL_BRIGHT;
     }
 
-    /// How a kind of trail narrows and fades from its head (start) to its tail (end).
-    public record Style(float endWidth, float startAlpha, float endAlpha) {}
+    /// How a kind of trail narrows and fades from its head (start) to its tail (end). A flat trail lies in its entity's
+    /// plane (as the disc's does) instead of facing the camera.
+    public record Style(float endWidth, float startAlpha, float endAlpha, boolean flat) {
+        public Style(float endWidth, float startAlpha, float endAlpha) {
+            this(endWidth, startAlpha, endAlpha, false);
+        }
+    }
 
     public static class Factory implements ParticleProvider<RibbonTrailEffect> {
         private final SpriteSet sprites;

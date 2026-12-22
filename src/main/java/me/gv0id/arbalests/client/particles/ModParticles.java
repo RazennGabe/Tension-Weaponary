@@ -14,9 +14,9 @@ import net.minecraft.core.particles.ParticleType;
 
 public class ModParticles {
 
-    /// Disc trails narrow to a point and fade out completely.
+    /// Disc trails lie in the disc's plane, narrow to a point and fade out completely.
     static RibbonTrailParticle.Factory defaultDiscFactory(SpriteSet spriteProvider){
-        return new RibbonTrailParticle.Factory(spriteProvider, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.0F));
+        return new RibbonTrailParticle.Factory(spriteProvider, new RibbonTrailParticle.Style(0.0F, 1.0F, 0.0F, true));
     }
 
 
