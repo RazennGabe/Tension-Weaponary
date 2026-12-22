@@ -1764,6 +1764,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.returning()) {
             this.countDown = Math.min(this.countDown + ticks, MAX_COUNTDOWN);
         }
+        // A curving disc's run is extended the same way, in proportion (its time left up to half again its length)
+        if (this.isTracking()) {
+            int max = this.trackMaxTicks();
+            int extend = Math.round(ticks * max / (LIFE_CYCLE * 2));
+            this.trackTicks = Math.max(this.trackTicks - extend, -max / 2);
+        }
     }
 
     /// Hit on the way back: damage and knockback, without turning the disc from its way home.
