@@ -327,6 +327,23 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         ).scale(bounceStrenght);
     }
 
+    /// Only struck straight on (a melee hit) redirects the disc: damage that only traces back to someone (their
+    /// explosion, their firework...) would otherwise send it where they are looking, with the strike effect, though
+    /// nobody hit it.
+    @Override
+    //? if >=1.21.2 {
+    public boolean hurtServer(net.minecraft.server.level.ServerLevel world, net.minecraft.world.damagesource.DamageSource source, float amount) {
+    //?} else {
+    /*public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
+    *///?}
+        if (source.getEntity() != null && source.getDirectEntity() != source.getEntity()) return false;
+        //? if >=1.21.2 {
+        return super.hurtServer(world, source, amount);
+        //?} else {
+        /*return super.hurt(source, amount);
+        *///?}
+    }
+
     //? if >=1.21.9 {
     /*private @Nullable Entity lastDeflector;
 
