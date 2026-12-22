@@ -573,6 +573,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private static final double REVENGE_RANGE = 24.0;
 
+    /// Moves a just-thrown disc out along the thrower's look by up to distance, short of any block in the way.
+    public void startAhead(LivingEntity thrower, double distance) {
+        Vec3 from = thrower.getEyePosition();
+        Vec3 to = from.add(thrower.getLookAngle().scale(distance));
+        BlockHitResult hit = this.level().clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, thrower));
+        Vec3 end = hit.getType() == HitResult.Type.BLOCK ? hit.getLocation().subtract(thrower.getLookAngle().scale(0.3)) : to;
+        if (end.distanceToSqr(from) < 1.0E-4) return;
+        Vec3 at = this.position().add(end.subtract(from));
+        this.setPos(at.x, at.y, at.z);
+        this.xo = at.x;
+        this.yo = at.y;
+        this.zo = at.z;
+    }
+
     /// Shot from a crossbow, a Cosmic Disc still comes back.
     public void comeBack() {
         this.BOOMERANG = true;

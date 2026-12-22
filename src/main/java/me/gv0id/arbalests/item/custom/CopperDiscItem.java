@@ -46,6 +46,8 @@ import java.util.function.Predicate;
 public class CopperDiscItem extends Item {
     public static Predicate<ItemStack> DISCS = stack -> stack.is(ModItemTypeTags.DISCS);
     public float POWER = 1.0F;
+    /// A thrown disc starts this far out in front of the thrower's eyes (blocks), clear of them and their swing.
+    public static final double THROW_AHEAD = 1.2;
     public final int AMOUNT = 1;
 
 
@@ -143,7 +145,10 @@ public class CopperDiscItem extends Item {
             // (a Revengeful Disc thrown by the one it was taken from doesn't come back: it stops where it lands)
             boolean comesBack = !user.getUUID().equals(me.gv0id.arbalests.entity.projectile.CosmicDiscs.previousOwner(thrown));
             Compat.spawnProjectile(new MusicDiscEntity(serverWorld, user, thrown, 3, comesBack, true), serverWorld, thrown,
-                    disc -> disc.shootFromRotation(user, user.getXRot(), user.getYRot(), 0.0F, POWER, 2.0F));
+                    disc -> {
+                        disc.shootFromRotation(user, user.getXRot(), user.getYRot(), 0.0F, POWER, 2.0F);
+                        disc.startAhead(user, THROW_AHEAD);
+                    });
         }
 
         user.awardStat(Stats.ITEM_USED.get(this));
