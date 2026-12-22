@@ -407,6 +407,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.discard();
     }
 
+    /// A snowball hitting a disc: it spins a lot slower, and a curving (rainbow or cosmic) one runs out sooner.
+    public void snowballed() {
+        this.setSpinAmount(this.spinAmount * SNOWBALL_SPIN_KEEP);
+        if (this.isTracking()) this.trackTicks += SNOWBALL_TRACK_COST;
+    }
+
+    public boolean isRainbow() {
+        return this.isTracking() || this.theme == THEME_RAINBOW;
+    }
+
+    private static final float SNOWBALL_SPIN_KEEP = 0.6F;
+    /// Ticks of its curve a snowball takes off a rainbow or cosmic disc (of TRACK_MAX_TICKS).
+    private static final int SNOWBALL_TRACK_COST = 25;
+
     /// An egg breaking on a cosmic disc turns it a little its way.
     public void eggNudge(Vec3 eggMotion) {
         Vec3 v = this.getDeltaMovement();

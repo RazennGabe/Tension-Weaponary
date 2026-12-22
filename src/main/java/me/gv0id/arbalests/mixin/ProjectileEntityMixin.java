@@ -27,6 +27,13 @@ public class ProjectileEntityMixin {
     *///?} else {
     boolean onColisionWrap(Projectile instance, ProjectileDeflection deflection, Entity deflector, Entity owner, boolean fromAttack, Operation<Boolean> original){
     //?}
+        // A snowball slows any disc's spin (and shortens a rainbow or cosmic one's run); it doesn't knock those off
+        // their course
+        if (instance instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity snowed
+                && (Object) this instanceof net.minecraft.world.entity.projectile.Snowball) {
+            if (!snowed.level().isClientSide()) snowed.snowballed();
+            if (snowed.isRainbow() || snowed.isCosmic() || snowed.isUnstable()) return false;
+        }
         // A cosmic disc pays other projectiles no mind (they go on to meet it as anything else); an egg turns it a
         // little, and an end crystal goes off in a cosmic boom
         // (the same for any disc whose halo has broken)
