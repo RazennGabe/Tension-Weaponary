@@ -259,7 +259,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                         this.setDeltaMovement(toOwner.normalize().scale(this.getDeltaMovement().length()));
                         this.markMoved();
                     }
-                    this.lockRing();
+                    this.lockRing(ModParticles.DISC_STRIKE_RING, RETURN_RING_SIZE);
                     // A disc with a record also plays its song's note (on the clients)
                     // Quietly, and always heard by the owner
                     this.ownerAlwaysHears(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_STRIKE, STRIKE_VOLUME, 1.0F + this.random.nextFloat() * 0.2F);
@@ -375,7 +375,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             double vel = this.getDeltaMovement().length();
             this.setDeltaMovement(targetPos.add(this.position().reverse()).normalize().scale(vel * 1));
             // Locking onto its first target: the small sonic boom ring
-            this.lockRing(ModParticles.DISC_LOCK_RING);
+            this.lockRing(ModParticles.DISC_LOCK_RING, REDIRECT_RING_SIZE);
         }
         else {
             this.setDeltaMovement(this.getDeltaMovement().scale(1.3));
@@ -552,14 +552,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// The ring for setting off toward a target or turning back: the player-strike sonic boom, right away, a little
     /// behind the disc, facing its new way.
-    private void lockRing() {
-        this.lockRing(ModParticles.DISC_STRIKE_RING);
-    }
-
-    private void lockRing(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type) {
+    private void lockRing(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, float size) {
         Vec3 d = this.getDeltaMovement();
         Vec3 behind = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(-LOCK_RING_BEHIND);
-        this.shockwave(type, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind));
+        this.shockwave(type, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind), size);
     }
 
     /// The strike animation, a little ahead of the disc along the way it now flies.
@@ -844,6 +840,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final double STRIKE_EFFECT_AHEAD = 0.4;
     /// How far behind the disc the ring for setting off toward a target appears.
     private static final double LOCK_RING_BEHIND = 0.2;
+    /// Size of the turning-back ring, and of the rings for redirecting toward a target, against their full size.
+    private static final float RETURN_RING_SIZE = 0.8F;
+    private static final float REDIRECT_RING_SIZE = 0.65F;
     /// Impact speeds (blocks per tick) at which the rings have their base size: two discs closing on each other,
     /// into a block's face, and down onto water.
     private static final double CLASH_REFERENCE_SPEED = 2.0;
@@ -934,7 +933,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
 
             this.setDeltaMovement(vec3d);
-            if (target != null) this.lockRing();
+            if (target != null) this.lockRing(ModParticles.DISC_STRIKE_RING, REDIRECT_RING_SIZE);
             this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
         }
         else {
