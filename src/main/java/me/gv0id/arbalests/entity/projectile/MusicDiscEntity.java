@@ -550,11 +550,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.strikeEffect(ModParticles.DISC_CLASH_BOOM);
     }
 
-    /// The ring for setting off toward a target: right away, a little behind the disc, facing its new way.
+    /// The ring for setting off toward a target or turning back: the player-strike sonic boom, right away, a little
+    /// behind the disc, facing its new way.
     private void lockRing() {
         Vec3 d = this.getDeltaMovement();
         Vec3 behind = d.lengthSqr() < 1.0E-6 ? Vec3.ZERO : d.normalize().scale(-LOCK_RING_BEHIND);
-        this.shockwave(ModParticles.DISC_LOCK_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind));
+        this.shockwave(ModParticles.DISC_STRIKE_RING, d, this.position().add(0.0, RENDER_HEIGHT, 0.0).add(behind));
     }
 
     /// The strike animation, a little ahead of the disc along the way it now flies.
