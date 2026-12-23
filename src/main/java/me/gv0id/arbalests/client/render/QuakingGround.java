@@ -353,7 +353,7 @@ public final class QuakingGround {
     }
 
     /// How far round the disc the starfield's sphere can reach (blocks).
-    private static final float STARFIELD_REACH = 8.0F;
+    private static final float STARFIELD_REACH = me.gv0id.arbalests.entity.projectile.CosmicClaim.CORE_MAX + 1.0F;
 
     /// Cracks running out through the ground from at: a few, wandering, branching now and then, each branch weaker.
     /// By column (see columnKey): how far along its crack it is from the middle (blocks) and how strong it is there.

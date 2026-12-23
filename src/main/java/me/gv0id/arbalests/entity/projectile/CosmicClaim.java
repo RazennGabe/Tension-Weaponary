@@ -19,8 +19,11 @@ public final class CosmicClaim {
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
     public static final int SECOND_GROW = 30;
-    /// (past the furthest layer, so it holds all of them until it closes in)
-    public static final float SECOND_MAX = 220.0F;
+    public static final float SECOND_MAX = 160.0F;
+    /// How far the Core (the starfield round the disc) spreads as it is claimed, the Veil close behind it (blocks), and
+    /// how far ahead of the Veil it keeps as they spread.
+    public static final float CORE_MAX = 24.0F;
+    public static final float CORE_AHEAD = 3.0F;
     /// How long each closes in for (ticks), and when each is closed (the second circle, then the layers out).
     public static final int CLOSING = 50;
     public static final int SECOND_CLOSED = LAND - 30;
@@ -69,9 +72,12 @@ public final class CosmicClaim {
     }
 
 
-    /// The first circle's radius, from what it was as the disc waited: closing in with the first layer.
+    /// The Core's radius, from what it was as the disc waited: spreading out just ahead of the Veil (which clears it
+    /// behind), then closing in with the first layer.
     public static float first(float t, float waiting) {
-        return Math.min(waiting, layer(t, 0));
+        float veil = t < SECOND_GROW ? SECOND_MAX * rising(Math.max(0.0F, t) / SECOND_GROW) : SECOND_MAX;
+        float core = Math.max(waiting, Math.min(CORE_MAX, veil + CORE_AHEAD));
+        return Math.min(core, layer(t, 0));
     }
 
     /// How high the disc is, from how high it floated as it waited: floating slowly down, then a little bounce.
