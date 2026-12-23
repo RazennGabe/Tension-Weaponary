@@ -25,7 +25,6 @@ public class MusicDiscEntityState extends EntityRenderState {
     /// The quaking ground round a waiting Cosmic Disc, and where the disc is drawn from (to place it).
     public java.util.List<me.gv0id.arbalests.client.render.QuakingGround.Drawn> quake = java.util.List.of();
     public net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.ZERO;
-    public int[] quakeLight = new int[0];
     /// How high a waiting Cosmic Disc floats off the ground (blocks).
     public float floatUp;
     /// Where the quaking ground shows the starfield.

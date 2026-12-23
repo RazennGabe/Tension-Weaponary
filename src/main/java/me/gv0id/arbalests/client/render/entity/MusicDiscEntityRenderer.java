@@ -259,17 +259,6 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.starfield = drawn ? null : me.gv0id.arbalests.client.render.QuakingGround.starfield(musicDiscEntity, f);
         musicDiscEntityState.open = drawn ? java.util.List.of() : me.gv0id.arbalests.client.render.QuakingGround.open(musicDiscEntity);
         musicDiscEntityState.at = musicDiscEntity.getPosition(f);
-        if (!musicDiscEntityState.quake.isEmpty()) {
-            int[] light = new int[musicDiscEntityState.quake.size()];
-            for (int k = 0; k < light.length; k++) {
-                net.minecraft.core.BlockPos above = musicDiscEntityState.quake.get(k).pos().above();
-                // (from 26.1 the block is lit from the level as it is drawn)
-                //? if <26.1 {
-                light[k] = net.minecraft.client.renderer.LevelRenderer.getLightColor(musicDiscEntity.level(), above);
-                //?}
-            }
-            musicDiscEntityState.quakeLight = light;
-        }
     }
 
     //? if >=26.3 {
@@ -309,9 +298,16 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             /^collector.submitMovingBlock(poseStack, moving);
             ^///?}
             *///?} else if >=1.21.9 {
-            /*collector.submitBlock(poseStack, block.state(), state.quakeLight[k], OverlayTexture.NO_OVERLAY, 0);
+            /*net.minecraft.client.renderer.block.MovingBlockRenderState moving = new net.minecraft.client.renderer.block.MovingBlockRenderState();
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            moving.randomSeedPos = block.pos();
+            moving.blockPos = block.pos().above();
+            moving.blockState = block.state();
+            moving.biome = level.getBiome(block.pos());
+            moving.level = level;
+            collector.submitMovingBlock(poseStack, moving);
             *///?} else {
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block.state(), poseStack, buffers, state.quakeLight[k], OverlayTexture.NO_OVERLAY);
+            me.gv0id.arbalests.client.render.LiftedBlock.draw(net.minecraft.client.Minecraft.getInstance().level, block.pos(), block.state(), poseStack, buffers);
             //?}
             poseStack.popPose();
         }

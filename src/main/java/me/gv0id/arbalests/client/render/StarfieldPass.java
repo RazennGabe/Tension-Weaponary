@@ -28,7 +28,9 @@ public final class StarfieldPass {
         if (!active) return;
         net.minecraft.world.phys.Vec3 eye = camera.getPosition();
         java.util.List<me.gv0id.arbalests.entity.projectile.MusicDiscEntity> discs = QuakingGround.discs(minecraft.level);
-        for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) quake(minecraft, eye, disc, partialTick);
+        java.util.List<QuakingGround.Drawn> lifted = new java.util.ArrayList<>();
+        for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) lifted.addAll(QuakingGround.drawn(disc, partialTick));
+        quake(minecraft, eye, lifted);
         // All of it in one go, as one shape: where stretches of it meet they are one, edged only round the outside
         java.util.List<Band> bands = new java.util.ArrayList<>();
         for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(minecraft.level)) {
@@ -45,7 +47,7 @@ public final class StarfieldPass {
             }
         }
         if (bands.isEmpty()) return;
-        begin(minecraft);
+        begin(minecraft, eye, lifted);
         draw(bands);
         end();
     }
@@ -57,24 +59,54 @@ public final class StarfieldPass {
     /// The most of them drawn (as the shader has).
     private static final int BANDS = 12;
 
-    /// The quaking ground round a disc, each block where it is, lifted.
-    private static void quake(net.minecraft.client.Minecraft minecraft, net.minecraft.world.phys.Vec3 eye, me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc, float partialTick) {
-        java.util.List<QuakingGround.Drawn> blocks = QuakingGround.drawn(disc, partialTick);
+    /// The quaking ground, each block where it is, lifted.
+    private static void quake(net.minecraft.client.Minecraft minecraft, net.minecraft.world.phys.Vec3 eye, java.util.List<QuakingGround.Drawn> blocks) {
         if (blocks.isEmpty()) return;
         net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers = minecraft.renderBuffers().bufferSource();
         com.mojang.blaze3d.vertex.PoseStack poseStack = new com.mojang.blaze3d.vertex.PoseStack();
         for (QuakingGround.Drawn block : blocks) {
             poseStack.pushPose();
             poseStack.translate(block.pos().getX() - eye.x, block.pos().getY() + block.lift() - eye.y, block.pos().getZ() - eye.z);
-            int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(minecraft.level, block.pos().above());
-            minecraft.getBlockRenderer().renderSingleBlock(block.state(), poseStack, buffers, light, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
+            LiftedBlock.draw(minecraft.level, block.pos(), block.state(), poseStack, buffers);
             poseStack.popPose();
         }
         // (drawn now: the starfield goes by their depth)
         buffers.endBatch();
     }
 
-    private static void begin(net.minecraft.client.Minecraft minecraft) {
+    /// How far off its place in the texture's grid each lifted block is, into the colour of the depth's copy: a pixel's
+    /// share (0 to 1) wherever one of them is what shows, so the shader can follow their own pixels.
+    private static void grid(net.minecraft.world.phys.Vec3 eye, java.util.List<QuakingGround.Drawn> lifted) {
+        depth.bindWrite(false);
+        com.mojang.blaze3d.systems.RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
+        com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT, net.minecraft.client.Minecraft.ON_OSX);
+        com.mojang.blaze3d.vertex.BufferBuilder boxes = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
+                com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        for (QuakingGround.Drawn block : lifted) {
+            if (block.lift() <= 0.0F) continue;
+            double x = block.pos().getX() - eye.x, y = block.pos().getY() + block.lift() - eye.y, z = block.pos().getZ() - eye.z;
+            // (just outside the block: further off, depth is told apart less finely)
+            float g = 0.002F + (float) ((x * x + y * y + z * z) * 2.0E-6);
+            float x0 = (float) x - g, y0 = (float) y - g, z0 = (float) z - g, x1 = (float) x + 1 + g, y1 = (float) y + 1 + g, z1 = (float) z + 1 + g;
+            float share = net.minecraft.util.Mth.frac(block.lift() * 16.0F);
+            float[][] corners = {
+                    {x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1},
+                    {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}, {x1, y0, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1},
+                    {x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {x1, y0, z1}};
+            for (float[] c : corners) boxes.addVertex(c[0], c[1], c[2]).setColor(share, 0.0F, 0.0F, 1.0F);
+        }
+        com.mojang.blaze3d.vertex.MeshData mesh = boxes.build();
+        if (mesh == null) return;
+        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+        com.mojang.blaze3d.systems.RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);
+        com.mojang.blaze3d.systems.RenderSystem.depthMask(false);
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.enableCull();
+        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(mesh);
+    }
+
+    private static void begin(net.minecraft.client.Minecraft minecraft, net.minecraft.world.phys.Vec3 eye, java.util.List<QuakingGround.Drawn> lifted) {
         com.mojang.blaze3d.pipeline.RenderTarget main = minecraft.getMainRenderTarget();
         // A copy of the depth: it can't be read from while it is being drawn into
         if (depth == null) depth = new com.mojang.blaze3d.pipeline.TextureTarget(main.width, main.height, true, net.minecraft.client.Minecraft.ON_OSX);
@@ -84,6 +116,7 @@ public final class StarfieldPass {
         if (main.isStencilEnabled() && !depth.isStencilEnabled()) depth.enableStencil();
         ^///?}
         depth.copyDepthFrom(main);
+        grid(eye, lifted);
         main.bindWrite(false);
 
         com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
@@ -97,8 +130,13 @@ public final class StarfieldPass {
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, depth.getDepthTextureId());
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, net.minecraft.client.renderer.blockentity.TheEndPortalRenderer.END_SKY_LOCATION);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, RenderLayer.STARS);
-        RenderLayer.starfieldShader.safeGetUniform("Inverse").set(new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix())
-                .mul(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).invert());
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(3, depth.getColorTextureId());
+        org.joml.Matrix4f forward = new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix())
+                .mul(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix());
+        RenderLayer.starfieldShader.safeGetUniform("Forward").set(forward);
+        RenderLayer.starfieldShader.safeGetUniform("Inverse").set(new org.joml.Matrix4f(forward).invert());
+        // (where the camera is in its block)
+        RenderLayer.starfieldShader.safeGetUniform("Eye").set((float) net.minecraft.util.Mth.frac(eye.x), (float) net.minecraft.util.Mth.frac(eye.y), (float) net.minecraft.util.Mth.frac(eye.z));
     }
 
     private static void draw(java.util.List<Band> bands) {
