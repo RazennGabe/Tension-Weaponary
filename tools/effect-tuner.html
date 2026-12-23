@@ -140,7 +140,6 @@ const P = [
   ['MAX_RADIUS','Max radius',4,500,1,300,'CosmicSphereEntity'],
   ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
-  ['EDGE','White edge depth (blocks, at most)',0.2,5,0.1,1.2,'CosmicSphereRenderer'],
   ['DARK','Umbra darkness (0-255)',0,255,1,150,'CosmicSphereRenderer'],
   ['DARK_PAST','Umbra past the rim',0,6,0.25,1,'CosmicSphereRenderer']]],
 ];
@@ -256,8 +255,8 @@ function pulses(tt, nearness) {
  return list.filter(([a]) => tt - a < 40);
 }
 
-// White edges of stretches of starfield [from, to, how white], only round the outside of all of them together: each
-// fades away before it meets another (as in starfield_legacy.fsh)
+// White edges of stretches of starfield [from, to, how white], only round the outside of all of them together: one
+// pixel of a block wide (as in starfield_legacy.fsh)
 const smooth = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
 // (their white a touch blue here, a touch purple there, drifting across)
 function edgeWhite(g, w, h, tt) {
@@ -266,13 +265,11 @@ function edgeWhite(g, w, h, tt) {
  return p;
 }
 function whiteEdges(fields) {
- const list = [];
+ const list = [], wide = 1 / 16;
  fields.forEach(([a, b, on], i) => {
-  const thick = b - a, wide = 0.75 * Math.min(V.EDGE, thick * 0.2);
-  for (const [r, at, hole] of [[b, b - wide / 2, 1], [a, a + wide / 2, smooth(0.3, 1.5, a)]]) {
-   let white = on * hole * smooth(0.3, 0.9, thick);
-   fields.forEach(([c, d], j) => { if (j !== i) white *= smooth(1, 3, -Math.min(d - r, c > 0 ? r - c : 1e9)); });
-   if (r > 0 && white > 0.01) list.push({at, wide, white, r});
+  if (b - a < 0.25 || on <= 0) return;
+  for (const r of a > 0.1 ? [a, b] : [b]) {
+   if (fields.every(([c, d], j) => j === i || -Math.min(d - r, c > 0 ? r - c : 1e9) > 0.2)) list.push({at: r === b ? r - wide / 2 : r + wide / 2, wide, white: on});
   }
  });
  return list;
@@ -334,7 +331,7 @@ function draw() {
   const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
   if (b < meet) {
    const out = Math.min(V.MAX_RADIUS, b * V.SPEED), inn = (b - V.CLEAR_AFTER) * V.MAX_RADIUS / (meet - V.CLEAR_AFTER), of = Math.max(0, Math.min(1, (meet - b) / V.FADING));
-   fields.push([Math.max(0, inn), out, of]);
+   fields.push([Math.max(0, inn), out, 1]);
    if (of > 0) { g.strokeStyle = `rgba(0,0,0,${V.DARK / 255 * of})`; g.lineWidth = Math.max(4, 3 * s); g.beginPath(); g.arc(cx, cy, (out + V.DARK_PAST) * s, 0, 7); g.stroke(); }
   }
  }

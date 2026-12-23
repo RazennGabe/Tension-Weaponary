@@ -37,8 +37,7 @@ public final class StarfieldPass {
         // All of it in one go, as one shape: where stretches of it meet they are one, edged only round the outside
         java.util.List<Band> bands = new java.util.ArrayList<>();
         for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(minecraft.level)) {
-            bands.add(new Band(sphere.position().subtract(eye), sphere.clearRadius(partialTick), sphere.radius(partialTick),
-                    sphere.innerShows(partialTick), sphere.outerShows(partialTick)));
+            bands.add(new Band(sphere.position().subtract(eye), sphere.clearRadius(partialTick), sphere.radius(partialTick), 1.0F, 1.0F));
         }
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) {
             QuakingGround.Starfield field = QuakingGround.starfield(disc, partialTick);

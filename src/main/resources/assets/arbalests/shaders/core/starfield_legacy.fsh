@@ -4,13 +4,11 @@
 // world is worked out from its depth, and it shows the starfield if that is within any band round a disc.
 
 #define PORTAL_LAYERS 15
-// How deep the white edges are (blocks), at most this much of how thick their band is
-#define EDGE 1.2
-#define EDGE_SHARE 0.2
-// How near another band an edge has faded all away by, and from how near it starts to (blocks): two edges never meet
-#define MERGED 1.0
-#define NEARING 3.0
-
+// How near each other two bands run together (blocks): they are one once half this apart, so no two edges ever lie side
+// by side, and the corners where they cross are rounded off
+#define JOIN 0.4
+// Thinner than this a band has no edges (blocks): there is no room for two with starfield between them
+#define THIN 0.25
 // Pixels a block's side is across, and how small one may look (blocks a screen pixel covers) before they are let go
 #define PIXELS 16.0
 #define SMALLEST 0.0625
@@ -114,8 +112,9 @@ vec3 along(ivec2 pixel, float depth, vec3 here, ivec2 step) {
 }
 
 // The middle of the pixel of a block's texture this is in: everything then comes out one colour over all of it.
-vec3 snapped(ivec2 pixel, float depth, vec3 here) {
-    vec3 facing = abs(cross(along(pixel, depth, here, ivec2(1, 0)), along(pixel, depth, here, ivec2(0, 1))));
+// (and which ways along the side of the block its pixels go: 1, or 0 for the way the side faces)
+vec3 snapped(ivec2 pixel, vec3 here, vec3 across, vec3 up, out vec3 ways) {
+    vec3 facing = abs(cross(across, up));
     vec3 lift = vec3(0.0, texelFetch(Sampler3, pixel, 0).r / PIXELS, 0.0);
     vec3 grid = (here + Eye - lift) * PIXELS;
     vec3 middle = floor(grid) + 0.5;
@@ -123,7 +122,33 @@ vec3 snapped(ivec2 pixel, float depth, vec3 here) {
     float most = max(facing.x, max(facing.y, facing.z));
     vec3 flat_on = step(vec3(most * 0.999), facing) * step(0.9 * length(facing), most);
     middle = mix(middle, floor(grid + 0.5), flat_on);
+    ways = 1.0 - flat_on;
     return middle / PIXELS - Eye + lift;
+}
+
+// How far inside the starfield a place is, all its bands as one shape (below 0: outside, about that far from it), and how
+// white the edge nearest it is.
+vec2 inside(vec3 place, float join) {
+    int count = int(Count + 0.5);
+    float all = -1.0e6, nearest = -1.0e6, white = 0.0;
+    for (int i = 0; i < count; i++) {
+        float from = Band[i].x, to = Band[i].y;
+        if (to <= from) continue;
+        float d = distance(place, Middle[i]);
+        float here = to - d, edge = Band[i].w;
+        // (a hole too small for an edge round it is closed)
+        if (from > join * 0.25 && d - from < here) {
+            here = d - from;
+            edge = Band[i].z;
+        }
+        if (here > nearest) {
+            nearest = here;
+            white = to - from < max(THIN, join * 0.6) ? 0.0 : edge;
+        }
+        float both = max(join - abs(all - here), 0.0) / join;
+        all = max(all, here) + both * both * join * 0.25;
+    }
+    return vec2(all, white);
 }
 
 void main() {
@@ -132,48 +157,43 @@ void main() {
     // (the sky and the void: nothing there)
     if (depth >= 1.0) discard;
     vec3 place = world(pixel, depth);
+    // (to the pixels of the screen beside it)
+    vec3 across = along(pixel, depth, place, ivec2(1, 0)), up = along(pixel, depth, place, ivec2(0, 1));
     vec2 seen = screen;
+    vec3 ways = vec3(0.0);
     bool whole = length(place) * 0.0015 < SMALLEST;
     if (whole) {
-        place = snapped(pixel, depth, place);
+        place = snapped(pixel, place, across, up, ways);
         vec4 middle = Forward * vec4(place, 1.0);
         if (middle.w > 0.01) seen = middle.xy / middle.w * 0.5 + 0.5;
     }
     // (about a pixel of the screen, there)
     float soft = max(0.01, length(place) * 0.0015);
+    float join = max(JOIN, soft * 8.0);
 
-    // How far inside each band this is (below 0: outside, that far from it)
-    int count = int(Count + 0.5);
-    float inside[BANDS];
-    float shows = 0.0;
-    for (int i = 0; i < count; i++) {
-        float d = distance(place, Middle[i]);
-        inside[i] = Band[i].y - d;
-        if (Band[i].x > 0.0) inside[i] = min(inside[i], d - Band[i].x);
-        if (Band[i].y <= Band[i].x) inside[i] = -1.0e6;
-        // (all of a block's pixel, or none of it)
-        shows = max(shows, whole ? step(0.0, inside[i]) : smoothstep(-soft, soft, inside[i]));
-    }
-    if (shows <= 0.0) discard;
+    // All of a pixel, or none of it
+    vec2 here = inside(place, join);
+    if (here.x < 0.0) discard;
 
-    // The white edges: only round the outside of all of them together
+    // The white edge, one pixel wide, all white or not at all: the pixels with one beside them, on the same side of the
+    // block, that the starfield doesn't cover (the block's pixels, or the screen's where those are the bigger)
     float white = 0.0;
-    for (int i = 0; i < count; i++) {
-        if (inside[i] < -soft) continue;
-        float d = distance(place, Middle[i]);
-        float thick = Band[i].y - Band[i].x;
-        float edge = min(EDGE, thick * EDGE_SHARE);
-        // (at least a block's pixel)
-        if (whole) edge = max(edge, 2.0 / PIXELS);
-        float here = Band[i].w * (1.0 - smoothstep(edge * 0.5, edge, Band[i].y - d));
-        // (gone before the hole in it closes up)
-        if (Band[i].x > 0.0) here = max(here, Band[i].z * smoothstep(0.3, 1.5, Band[i].x) * (1.0 - smoothstep(edge * 0.5, edge, d - Band[i].x)));
-        // (and before a thin one's two edges come together)
-        here *= smoothstep(max(0.3, soft * 4.0), max(0.9, soft * 12.0), thick);
-        for (int j = 0; j < count; j++) {
-            if (j != i) here *= smoothstep(max(MERGED, soft * 4.0), max(NEARING, soft * 12.0), -inside[j]);
+    if (here.y > 0.0) {
+        float least = here.x;
+        for (int k = 0; k < 3; k++) {
+            if (ways[k] < 0.5) continue;
+            vec3 beside = vec3(0.0);
+            beside[k] = 1.0 / PIXELS;
+            least = min(least, min(inside(place + beside, join).x, inside(place - beside, join).x));
         }
-        white = max(white, here);
+        for (int k = 0; k < 2; k++) {
+            vec3 beside = k == 0 ? across : up;
+            float far = length(beside);
+            // (a long way off: another block altogether, past the edge of this one)
+            if (far < 1.0 / PIXELS || far > soft * 60.0) continue;
+            least = min(least, min(inside(place + beside, join).x, inside(place - beside, join).x));
+        }
+        if (least < 0.0) white = 1.0;
     }
 
     vec4 projected = vec4(seen, 0.0, 1.0);
@@ -181,5 +201,5 @@ void main() {
     for (int i = 0; i < PORTAL_LAYERS; i++) {
         color += textureProj(Sampler2, projected * end_portal_layer(float(i + 1))).rgb * COLORS[i];
     }
-    fragColor = vec4(mix(color, edge_white(seen), white), shows);
+    fragColor = vec4(mix(color, edge_white(seen), white), 1.0);
 }
