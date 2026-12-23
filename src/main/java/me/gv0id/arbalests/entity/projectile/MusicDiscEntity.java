@@ -3184,6 +3184,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public void tickDespawn() {
+        // A Cosmic Disc never despawns (a new one waits for its owner as long as it takes)
+        if (this.isCosmicDisc()) return;
         if (this.pickup != Pickup.ALLOWED) {
             super.tickDespawn();
         }
