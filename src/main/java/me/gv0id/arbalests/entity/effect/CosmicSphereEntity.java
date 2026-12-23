@@ -22,13 +22,13 @@ import net.minecraft.nbt.CompoundTag;
 public class CosmicSphereEntity extends Entity {
     /// How fast the first sphere grows and how far (blocks a tick, blocks); when the second sets off after it (ticks)
     /// and how fast it grows.
-    public static final float SPEED = 1.9F;
-    public static final float MAX_RADIUS = 96.0F;
+    public static final float SPEED = 4.0F;
+    public static final float MAX_RADIUS = 200.0F;
     public static final int CLEAR_AFTER = 25;
-    public static final float CLEAR_SPEED = 1.5F;
+    public static final float CLEAR_SPEED = 3.2F;
     /// When the outer edge starts fading away, the inner, how long each takes, and when it is gone (ticks).
-    public static final int OUTER_FADES = 50;
-    public static final int INNER_FADES = 80;
+    public static final int OUTER_FADES = 55;
+    public static final int INNER_FADES = 85;
     public static final int FADING = 20;
     public static final int GONE = INNER_FADES + FADING;
     /// The blocks taken in so far (open to the air: the others can't be seen), nearest first; those before cleared
@@ -111,6 +111,8 @@ public class CosmicSphereEntity extends Entity {
             for (int dz = -reach; dz <= reach; dz++) {
                 double h2 = dx * (double) dx + dz * (double) dz;
                 if (h2 > out2) continue;
+                // (only where this client has the chunk: past its view the world isn't there)
+                if (!this.level().getChunkSource().hasChunk((centre.getX() + dx) >> 4, (centre.getZ() + dz) >> 4)) continue;
                 int high = (int) Math.floor(Math.sqrt(out2 - h2));
                 int low = in2 - h2 < 0.0 ? 0 : (int) Math.floor(Math.sqrt(in2 - h2)) + 1;
                 for (int dy = low; dy <= high; dy++) {
