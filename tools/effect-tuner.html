@@ -200,13 +200,11 @@ const P = [
   ['LURCHES','From far off: big flickers, by at most (share of its size)',0,0.6,0.01,0.32,'CosmicSphereEntity'],
   ['LURCH_EVERY','From far off: about one big flicker every (ticks)',4,60,1,13,'CosmicSphereEntity'],
   ['COLLAPSES','From far off: shrinks by in all as it flickers (share)',0,0.9,0.01,0.25,'CosmicSphereEntity'],
-  ['LINGER_FADES','From far off: then bursts out over (ticks)',1,60,1,28,'CosmicSphereEntity'],
   ['BURST_FLUTTERS','From far off: tiny flickers as it bursts, by at most (share of its size)',0,0.3,0.005,0.03,'CosmicSphereEntity'],
   ['BURST_FLUTTER_TIME','From far off: a tiny flicker every, about, as it bursts (ticks)',0.5,15,0.1,2.8,'CosmicSphereEntity'],
-  ['BURN_TIME','From far off: dissolves from when it bursts, over (ticks)',1,60,1,14,'CosmicSphereEntity'],
-  ['STRAINS','From far off: loses its push, straining, after (share of the burst)',0.05,0.9,0.01,0.28,'CosmicSphereEntity'],
-  ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.005,1.005,'CosmicSphereEntity'],
-  ['EXCEEDS','From far off: the most it ever goes past its full size (share)',0.001,0.5,0.001,0.01,'CosmicSphereEntity'],
+  ['BURN_TIME','From far off: bursts out and dissolves over (ticks)',1,60,1,14,'CosmicSphereEntity'],
+  ['BURSTS','From far off: bursts out to (times its full size)',0.3,1,0.005,1,'CosmicSphereEntity'],
+  ['HELD','From far off: held back under its full size over the last (share)',0.001,0.2,0.001,0.01,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
   ['FAR_FIRST','Far shockwave sets off at (blocks/tick)',0.2,10,0.1,2.1,'CosmicSphereEntity'],
@@ -259,12 +257,12 @@ const lurch = at => { at += chance(0, 7); const k = Math.floor(at); if (chance(k
  const lasts = 0.35 + 0.6 * chance(k, 2), s = (at - k - (1 - lasts) * chance(k, 3)) / lasts; if (s <= 0 || s >= 1) return 0;
  return (chance(k, 4) < 0.7 ? -1 : 0.7) * (0.4 + 0.6 * chance(k, 5)) * Math.sin(Math.PI * s ** (0.65 + 0.8 * chance(k, 8))) ** 2; };
 // (the end of the preview: long enough to see all of the Bloom from far off)
-const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.LINGER_FADES + 10 : 0));
+const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.BURN_TIME + 10 : 0));
 const burning = since => Math.max(0, Math.min(1, since / V.BURN_TIME));
 const farShows = since => 1 - burning(since) ** 1.5;
-const collapse = (p, age) => { const grown = bloom(age) / V.MAX_RADIUS, size = grown * unheld(p, age), over = size - 1; return over <= 0 || grown <= 0 ? size / Math.max(1e-4, grown) : (1 + V.EXCEEDS * (1 - Math.exp(-over / V.EXCEEDS))) / grown; };
+const collapse = (p, age) => { const grown = bloom(age) / V.MAX_RADIUS, size = grown * unheld(p, age), over = size - 1 + V.HELD; return over <= 0 || grown <= 0 ? size / Math.max(1e-4, grown) : (1 - V.HELD * Math.exp(-over / V.HELD)) / grown; };
 const unheld = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * (flutter(age / V.RIPPLE_TIME, 6) - 0.35 * easing(age / meetAt()));
- if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * (1 - Math.exp(-(((p - V.LINGERS) / V.LINGER_FADES / V.STRAINS) ** 1.6))) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
+ if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * Math.min(1, (p - V.LINGERS) / V.BURN_TIME) ** 1.4 + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
  return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (ripple + V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME, 0) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.SHOCK_TIME, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
@@ -539,7 +537,7 @@ function draw() {
  // (the Bloom's wall: the starfield from outside, black from within; made more of from far off, here with 12 chunks seen)
  const since = tt - EXPAND, off = V.TUNER_AWAY || yd;
  const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), late = past - V.HOLDS, flicker = farOff && since > 0 ? collapse(late, since) : 1;
- if (since > 0 && (past < 0 || farOff && late < V.LINGERS + V.LINGER_FADES)) {
+ if (since > 0 && (past < 0 || farOff && late < V.LINGERS + V.BURN_TIME)) {
   const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * flicker * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
   else {

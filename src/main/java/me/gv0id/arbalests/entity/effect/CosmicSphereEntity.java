@@ -56,7 +56,7 @@ public class CosmicSphereEntity extends Entity {
     /// along (LINGERS ticks), getting smaller, as if about to collapse on itself: lots of small flutters (how much of its
     /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
     /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
-    /// out to BURSTS times its full size (LINGER_FADES ticks), burning away as it does.
+    /// out to BURSTS times its full size, never slowing, burning away as it does (BURN_TIME ticks).
     /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
     public static final float RIPPLES = 0.07F;
     public static final float RIPPLE_TIME = 6.0F;
@@ -67,18 +67,15 @@ public class CosmicSphereEntity extends Entity {
     public static final float LURCHES = 0.32F;
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
-    public static final float LINGER_FADES = 28.0F;
-    public static final float BURSTS = 1.005F;
-    /// The most it ever goes past its full size, whatever its flickers (share of it).
-    public static final float EXCEEDS = 0.01F;
-    /// The burst pushes out hard, then strains, creeping, as if it couldn't get any bigger: how soon (share of its time).
-    public static final float STRAINS = 0.28F;
+    public static final float BURSTS = 1.0F;
+    /// It never gets past its full size, whatever its flickers: held back over the last of it (share).
+    public static final float HELD = 0.01F;
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
     /// Its wall burns away from when it bursts, quicker and quicker, all gone after this many ticks.
     public static final float BURN_TIME = 14.0F;
-    public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
+    public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + BURN_TIME, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
     /// Its middle. The entity itself stays by the camera: it runs and is drawn wherever that is, however far off its
@@ -194,9 +191,9 @@ public class CosmicSphereEntity extends Entity {
     }
 
     public float flicker(float partialTick) {
-        float grown = this.radius(partialTick) / MAX_RADIUS, size = grown * this.unheld(partialTick), over = size - 1.0F;
-        // (held back harder and harder past its full size)
-        return over <= 0.0F || grown <= 0.0F ? size / Math.max(1.0E-4F, grown) : (1.0F + EXCEEDS * (1.0F - (float) Math.exp(-over / EXCEEDS))) / grown;
+        float grown = this.radius(partialTick) / MAX_RADIUS, size = grown * this.unheld(partialTick), over = size - 1.0F + HELD;
+        // (held back harder and harder as it gets there)
+        return over <= 0.0F || grown <= 0.0F ? size / Math.max(1.0E-4F, grown) : (1.0F - HELD * (float) Math.exp(-over / HELD)) / grown;
     }
 
     private float unheld(float partialTick) {
@@ -206,7 +203,7 @@ public class CosmicSphereEntity extends Entity {
         float ripple = RIPPLES * smooth(age / 12.0F) * (this.flutter(age / RIPPLE_TIME, 6) - 0.35F * smooth(age / MEET));
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
-        if (since >= LINGERS) return left + (BURSTS - left) * (1.0F - (float) Math.exp(-Math.pow((since - LINGERS) / LINGER_FADES / STRAINS, 1.6)))
+        if (since >= LINGERS) return left + (BURSTS - left) * (float) Math.pow(Math.min(1.0F, (since - LINGERS) / BURN_TIME), 1.4)
                 + BURST_FLUTTERS * smooth((since - LINGERS) / 3.0F) * this.flutter(since / BURST_FLUTTER_TIME, 9);
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
