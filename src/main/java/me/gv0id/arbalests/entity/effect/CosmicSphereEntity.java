@@ -54,7 +54,7 @@ public class CosmicSphereEntity extends Entity {
     public static final float FLICKER_TIME = 7.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 14.0F;
-    public static final float BURSTS = 1.6F;
+    public static final float BURSTS = 1.2F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
