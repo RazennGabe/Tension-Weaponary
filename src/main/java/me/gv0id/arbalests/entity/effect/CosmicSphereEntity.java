@@ -18,7 +18,8 @@ import net.minecraft.nbt.CompoundTag;
 /// outside and black from within: its
 /// outer edge grows out first, every block it takes in showing the starfield, then its inner edge sets off after it,
 /// faster, putting everything back, and catches it up just as it gets as far as it goes: the band closes, and it is gone.
-/// Drawn by CosmicSphereRenderer. Never saved, never sent.
+/// Drawn by CosmicSphereRenderer. Never saved, never sent. A dedicated server loads this class too, without any of the
+/// client's: none of those may be in what its methods take or return, nor be handed on as something they extend.
 public class CosmicSphereEntity extends Entity {
     /// How fast the first sphere grows over all of it (slow while small, faster the bigger) and how far (blocks a tick, blocks); when the second sets off after it (ticks).
     public static final float SPEED = 4.0F;
@@ -155,13 +156,13 @@ public class CosmicSphereEntity extends Entity {
     private static final double FAR_HEARD = 60.0;
 
     /// Adds a sphere growing from (x, y, z) to the client's world.
-    public static void spawn(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z) {
+    public static void spawn(Level level, double x, double y, double z) {
         CosmicSphereEntity entity = new CosmicSphereEntity(ModEntityType.COSMIC_SPHERE, level);
         entity.setId(nextId--);
         if (nextId > -1_000_100) nextId = -2_000_000;
         entity.centre = new net.minecraft.world.phys.Vec3(x, y, z);
         entity.follow();
-        level.addEntity(entity);
+        ((net.minecraft.client.multiplayer.ClientLevel) level).addEntity(entity);
         ALIVE.add(entity);
         // (not right by it: the whole boom is there within a second)
         if (me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(entity.centre) > FAR_HEARD) me.gv0id.arbalests.client.sound.ClaimBoomSound.far(x, y, z);
@@ -174,7 +175,7 @@ public class CosmicSphereEntity extends Entity {
     private boolean sounds;
     private static final List<CosmicSphereEntity> TOLD = new ArrayList<>();
 
-    public static void tell(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z, boolean sounds) {
+    public static void tell(Level level, double x, double y, double z, boolean sounds) {
         CosmicSphereEntity entity = new CosmicSphereEntity(ModEntityType.COSMIC_SPHERE, level);
         entity.setId(nextId--);
         if (nextId > -1_000_100) nextId = -2_000_000;
@@ -182,7 +183,7 @@ public class CosmicSphereEntity extends Entity {
         entity.sounds = sounds;
         entity.centre = new net.minecraft.world.phys.Vec3(x, y, z);
         entity.follow();
-        level.addEntity(entity);
+        ((net.minecraft.client.multiplayer.ClientLevel) level).addEntity(entity);
         if (!sounds) TOLD.add(entity);
     }
 
@@ -306,9 +307,9 @@ public class CosmicSphereEntity extends Entity {
     /// What it sounds like from far off (a client's only: a StareSound.Watch).
     private Object watch;
 
-    private me.gv0id.arbalests.client.sound.StareSound.Watch watch() {
+    private void watch(float on) {
         if (this.watch == null) this.watch = new me.gv0id.arbalests.client.sound.StareSound.Watch();
-        return (me.gv0id.arbalests.client.sound.StareSound.Watch) this.watch;
+        ((me.gv0id.arbalests.client.sound.StareSound.Watch) this.watch).tick(this.centre, this.tickCount, on);
     }
 
     /// Whether the far shockwave has shoved this client's player.
@@ -319,7 +320,7 @@ public class CosmicSphereEntity extends Entity {
 
     /// Flings this client's player up and back from when its border touches them, and shoves them as its far shockwave gets to them (see CosmicForces).
     private void move() {
-        net.minecraft.world.entity.player.Player player = net.minecraft.client.Minecraft.getInstance().player;
+        net.minecraft.world.entity.player.Player player = me.gv0id.arbalests.client.render.CameraShake.player();
         if (player == null) return;
         boolean moves = me.gv0id.arbalests.util.CosmicForces.moves(player);
         if (!this.shoved && this.farRadius(0.0F) >= player.position().distanceTo(this.centre)) {
@@ -341,7 +342,7 @@ public class CosmicSphereEntity extends Entity {
         float lasts = distance > MAX_RADIUS + sight() ? GONE : MEET;
         if (this.tickCount < lasts) {
             if (this.tickCount % 4 == 0) me.gv0id.arbalests.client.render.ExplosionShakes.claimLooked(this.centre, distance);
-            if (distance > Math.max(FAR_HEARD, MAX_RADIUS)) this.watch().tick(this.centre, this.tickCount, this.tickCount / lasts);
+            if (distance > Math.max(FAR_HEARD, MAX_RADIUS)) this.watch(this.tickCount / lasts);
         }
         if (this.heard || distance > this.farRadius(0.0F)) return;
         this.heard = true;
@@ -353,7 +354,7 @@ public class CosmicSphereEntity extends Entity {
     public void tick() {
         if (this.tells) {
             this.follow();
-            if (this.sounds) this.watch().tick(this.centre, this.tickCount, this.tickCount / (float) GONE);
+            if (this.sounds) this.watch(this.tickCount / (float) GONE);
             if (this.tickCount >= (this.sounds ? GONE : me.gv0id.arbalests.entity.projectile.CosmicClaim.FLASH_OVER)) this.discard();
             return;
         }

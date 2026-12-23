@@ -28,14 +28,15 @@ public class WakeRingEntity extends Entity {
     }
 
     /// Adds a ring at (x, y, z) to the client's world.
-    public static void spawn(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z, Object ring) {
+    public static void spawn(Level level, double x, double y, double z, Object ring) {
         WakeRingEntity entity = new WakeRingEntity(ModEntityType.WAKE_RING, level);
         entity.setId(nextId--);
         if (nextId > -1000) nextId = -1_000_000;
         // (its box, which decides when it's on screen, is centred on the ring: the ring draws itself where it is)
         entity.setPos(x, y - ModEntityType.WAKE_RING.getHeight() / 2.0, z);
         entity.ring = ring;
-        level.addEntity(entity);
+        // (a dedicated server loads this class too, without any of the client's: none of those in what it says it takes)
+        ((net.minecraft.client.multiplayer.ClientLevel) level).addEntity(entity);
     }
 
     @Override

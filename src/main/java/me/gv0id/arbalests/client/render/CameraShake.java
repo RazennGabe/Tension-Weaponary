@@ -29,6 +29,11 @@ public final class CameraShake {
         if (degrees > remaining()) start(degrees, seconds);
     }
 
+    /// This client's player (null: none).
+    public static net.minecraft.world.entity.player.Player player() {
+        return net.minecraft.client.Minecraft.getInstance().player;
+    }
+
     public static net.minecraft.world.phys.Vec3 eye() {
         net.minecraft.client.Camera camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
         //? if >=1.21.11 {

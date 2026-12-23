@@ -35,7 +35,7 @@ import java.util.WeakHashMap;
 /// - `shader`: always the custom shader, even with a shader pack.
 /// - `baked`: always the baked textures.
 ///
-/// The custom shader exists on 1.21.2 - 1.21.10 so far (the other versions are being ported); elsewhere the baked textures are drawn.
+/// The custom shader exists on every version; the baked textures are only for shader packs, or when asked for.
 public final class CosmicParticles {
     public enum Mode { AUTO, SHADER, BAKED }
 
