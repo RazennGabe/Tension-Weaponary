@@ -147,6 +147,9 @@ public class CosmicSphereEntity extends Entity {
         this.noPhysics = true;
     }
 
+    /// From this far off (blocks) it is heard going off, softly, before its boom gets there.
+    private static final double FAR_HEARD = 60.0;
+
     /// Adds a sphere growing from (x, y, z) to the client's world.
     public static void spawn(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z) {
         CosmicSphereEntity entity = new CosmicSphereEntity(ModEntityType.COSMIC_SPHERE, level);
@@ -156,6 +159,8 @@ public class CosmicSphereEntity extends Entity {
         entity.follow();
         level.addEntity(entity);
         ALIVE.add(entity);
+        // (not right by it: the whole boom is there within a second)
+        if (me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(entity.centre) > FAR_HEARD) me.gv0id.arbalests.client.sound.ClaimBoomSound.far(x, y, z);
     }
 
     /// Those there are now.

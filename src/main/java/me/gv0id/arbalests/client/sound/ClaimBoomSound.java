@@ -29,6 +29,12 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
         Minecraft.getInstance().getSoundManager().play(sound);
     }
 
+    /// Just as it goes off, long before its shockwave gets there: a small flash from its way, the same from any distance, for
+    /// whoever is far off to look round at it.
+    public static void far(double x, double y, double z) {
+        Minecraft.getInstance().getSoundManager().play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 0.35F, 1.2F, x, y, z));
+    }
+
     public static void play(double x, double y, double z) {
         var sounds = Minecraft.getInstance().getSoundManager();
         sounds.play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 1.0F, 1.0F, x, y, z));
