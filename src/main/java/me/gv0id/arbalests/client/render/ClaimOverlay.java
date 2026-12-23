@@ -166,12 +166,12 @@ public final class ClaimOverlay {
             double cx = width / 2.0 * (1.0 + across / ahead / tanX), cy = height / 2.0 * (1.0 - high / ahead / tanY);
             // (blocks there to GUI pixels)
             double scale = height / 2.0 / tanY / ahead;
-            double hole = second * scale;
+            double hole = second * scale, away = Math.sqrt(ox * ox + oz * oz);
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
-            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole));
+            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole, away));
             *///?} else {
-            shells(graphics, width, height, cx, cy, t, scale, hole);
+            shells(graphics, width, height, cx, cy, t, scale, hole, away);
             //?}
             //? if >=1.21.2 && <1.21.6 {
             graphics.flush();
@@ -180,12 +180,12 @@ public final class ClaimOverlay {
     }
 
     //? if >=26.1 {
-    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
+    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, double hole, double away) {
     *///?} else {
-    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
+    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, double hole, double away) {
     //?}
         for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
-            float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer);
+            float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer, away);
             if (shows <= 0.0F) continue;
             // (each only outside the ones within it: they never add up)
             double r = CosmicClaim.layer(t, layer) * scale;

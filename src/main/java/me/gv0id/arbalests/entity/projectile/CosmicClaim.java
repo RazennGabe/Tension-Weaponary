@@ -28,11 +28,13 @@ public final class CosmicClaim {
     public static final int CORE_CLOSING = 90;
     public static final double CLOSE_K = 2.0;
     /// The shells, inside out (green, really dark purple, really dark green): each starts closing in from 2X as the
-    /// one inside it gets down to X, the last meeting the disc as it lands; unseen at 2X, fully there by X (and never
-    /// from inside it). Their colour (RGB: what is seen through
+    /// one inside it gets down to X, the last meeting the disc as it lands; each fading in
+    /// by itself. Their colour (RGB: what is seen through
     /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
     public static final int LAYERS = 3;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0x2A7A42};
+    /// How long each takes to fade in (ticks).
+    public static final float LAYER_FADE = 12.0F;
     public static final float LAYER_STRENGTH = 0.9F;
     public static final int EXPAND = LAND + 2;
     public static final int FADE = EXPAND + 60;
@@ -76,11 +78,19 @@ public final class CosmicClaim {
         return 2.0F * SIZE * closing((t - shellCloses(k)) / CLOSING);
     }
 
-    /// How much of a shell shows at its size now (0 at 2X, 1 by X).
-    public static float layerShows(float t, int k) {
-        float r = layer(t, k);
-        if (r <= 0.0F) return 0.0F;
-        return Math.max(0.0F, Math.min(1.0F, (2.0F * SIZE - r) / SIZE));
+    /// When the Veil, closing in, passes someone this far from the disc (ticks; blocks across): they see no shell before.
+    private static float veilPasses(double distance) {
+        double end = Math.exp(-CLOSE_K);
+        double size = Math.min(1.0, distance / SIZE);
+        return shellCloses(0) + CLOSING * (float) (-Math.log(size * (1.0 - end) + end) / CLOSE_K);
+    }
+
+    /// How much of a shell shows (0 to 1) to someone this far from the disc: each fades in by itself as it starts
+    /// closing in, or, if the Veil only passes them later, from then on, one after the other.
+    public static float layerShows(float t, int k, double distance) {
+        if (layer(t, k) <= 0.0F) return 0.0F;
+        float from = Math.max(shellCloses(k), veilPasses(distance) + k * LAYER_FADE);
+        return Math.max(0.0F, Math.min(1.0F, (t - from) / LAYER_FADE));
     }
 
     /// The Core's radius, from what it was as the disc waited: spreading out to X just ahead of the Veil (which
