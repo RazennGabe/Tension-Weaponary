@@ -850,6 +850,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_FLICK_CHIME, 0.8F, 1.2F + this.random.nextFloat() * 0.2F);
             // It curves onto its target, or with none onto the way the player ended up looking
             this.trackTarget = target;
+            this.overshootTurns = 0;
             this.trackHeading = target == null ? endLook.normalize() : null;
             this.trackClosest = Double.MAX_VALUE;
             this.trackTicks = 0;
@@ -1059,6 +1060,20 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         Vec3 to = target.getBoundingBox().getCenter().subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
         double distance = to.length();
+        if (distance > this.trackClosest + TRACK_MISS_MARGIN && !chasing && this.isCosmic()
+                && this.overshootTurns < COSMIC_OVERSHOOT_TURNS && this.sharpTurnCooldown <= 0) {
+            // A cosmic disc that overshot its target cuts straight back round onto it, with a cosmic strike
+            this.overshootTurns++;
+            this.sharpTurnCooldown = COSMIC_SHARP_COOLDOWN;
+            Vec3 back = to.normalize();
+            this.sendShockwave(ModParticles.COSMIC_STRIKE, back,
+                    this.position().add(0.0, RENDER_HEIGHT, 0.0).subtract(back.scale(COSMIC_SHARP_STRIKE_BEHIND)), 0.0F, 0xFFFFFF);
+            this.cueShake();
+            this.setDeltaMovement(back.scale(Math.max(this.getDeltaMovement().length(), TRACK_MIN_SPEED)));
+            this.trackClosest = distance;
+            this.markMoved();
+            return;
+        }
         if (distance > this.trackClosest + TRACK_MISS_MARGIN && !chasing) {
             // Missed: a cosmic disc goes on to the next one, anything else stops curving
             this.chain.add(target.getId());
@@ -1069,6 +1084,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 return;
             }
             this.trackTarget = next;
+            this.overshootTurns = 0;
             this.trackClosest = Double.MAX_VALUE;
             return;
         }
@@ -1155,6 +1171,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (target == null && this.isCosmic()) target = this.crystalInLook(player, look);
         if (target == null) target = this.flickTarget(player, look);
         this.trackTarget = target;
+        this.overshootTurns = 0;
         this.trackHeading = target == null ? look.normalize() : null;
         this.trackClosest = Double.MAX_VALUE;
         this.lockRing(ModParticles.DISC_STRIKE_RING, REDIRECT_RING_SIZE);
@@ -1201,11 +1218,30 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// The sound of a cosmic boom: the End's sky flash (the mod's own copy, so it plays on every version).
     private void endFlashSound(float volume) {
         if (this.level().isClientSide()) return;
+        if (this.isCosmicDisc()) {
+            // A true Cosmic Disc's is heard much further off (a sound reaches 16 blocks a point of volume past 1), and
+            // further still by its owner
+            float pitch = 0.9F + this.random.nextFloat() * 0.3F;
+            Player owner = this.getOwner() instanceof Player player ? player : null;
+            this.level().playSound(owner, this.getX(), this.getY(), this.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_COSMIC_BOOM,
+                    net.minecraft.sounds.SoundSource.NEUTRAL, Math.max(volume, COSMIC_DISC_SOUND_RANGE / 16.0F), pitch);
+            if (owner instanceof net.minecraft.server.level.ServerPlayer player && player.level() == this.level()
+                    && player.distanceToSqr(this) < COSMIC_DISC_OWNER_SOUND_RANGE * COSMIC_DISC_OWNER_SOUND_RANGE) {
+                player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+                        net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_COSMIC_BOOM),
+                        net.minecraft.sounds.SoundSource.NEUTRAL, this.getX(), this.getY(), this.getZ(),
+                        Math.max(volume, COSMIC_DISC_OWNER_SOUND_RANGE / 16.0F), pitch, this.random.nextLong()));
+            }
+            return;
+        }
         this.level().playSound(null, this.getX(), this.getY(), this.getZ(), me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_COSMIC_BOOM,
                 net.minecraft.sounds.SoundSource.NEUTRAL,
                 volume, 0.9F + this.random.nextFloat() * 0.3F);
     }
 
+    /// How far a true Cosmic Disc's cosmic sound is heard (blocks), and by its owner.
+    private static final float COSMIC_DISC_SOUND_RANGE = 64.0F;
+    private static final float COSMIC_DISC_OWNER_SOUND_RANGE = 128.0F;
     private static final int COSMIC_BOOM_EVERY = 8;
     private static final float COSMIC_BOOM_SIZE = 0.9F;
     private static final float COSMIC_BOOM_VOLUME = 0.6F;
@@ -1296,6 +1332,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// then not again for COSMIC_SHARP_COOLDOWN ticks; its strike is left this far behind the disc.
     private static final double COSMIC_SHARP_NEEDED_COS = 0.9;
     private static final int COSMIC_SHARP_COOLDOWN = 20;
+    /// Times a cosmic disc cuts back onto a target it overshot before it gives it up (for the next).
+    private static final int COSMIC_OVERSHOOT_TURNS = 2;
+    private int overshootTurns;
     private static final double COSMIC_SHARP_STRIKE_BEHIND = 0.6;
     private int sharpTurnCooldown;
 
@@ -2511,6 +2550,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 }
                 // (a cosmic disc pierces on, curving to the next)
                 this.trackTarget = next;
+                this.overshootTurns = 0;
                 this.trackHeading = null;
                 this.trackClosest = Double.MAX_VALUE;
                 if (cosmic) this.getEntityData().set(COSMIC, true);
