@@ -207,15 +207,19 @@ public final class QuakingGround {
     /// A wave running along a crack: how far along it is (blocks), how strong, how many times higher than others, and a number
     /// of its own.
     private record Wave(float at, float strength, float big, int id) {
-        /// How strong it is where the crack is this strong: the big one hardly weaker far out, so it is seen coming from there.
-        private float along(float crack) {
-            return this.big > 1.0F ? (float) Math.sqrt(crack) : crack;
+        /// How strong it is this far along where the crack is this strong: the big one less weak far out, so it is seen coming
+        /// from there, and low in the branches.
+        private float along(float crack, float along) {
+            if (this.big <= 1.0F) return crack;
+            float far = (float) Math.exp(-along / CRACK_FADE), branch = crack / far;
+            return (float) Math.sqrt(far) * branch * branch * branch;
         }
 
         /// How much of it there is this far along (0 to 1).
         private float here(float along, float width, float tail) {
             float off = along - this.at;
-            off /= off > 0.0F ? tail : width;
+            if (this.big > 1.0F) off /= off > 0.0F ? me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_BIG_TAIL : CRACK_WIDTH;
+            else off /= off > 0.0F ? tail : width;
             return this.strength * (float) Math.exp(-off * off);
         }
     }
@@ -704,10 +708,10 @@ public final class QuakingGround {
         else {
             // (new ones open up for the big wave)
             if (quake.fresh == null) {
-                quake.fresh = new Crack[CRACKS];
-                for (int k = 0; k < CRACKS; k++) {
+                quake.fresh = new Crack[FRESH];
+                for (int k = 0; k < FRESH; k++) {
                     long own = -1L - k - CRACKS * (long) Math.floor(time - claim);
-                    Map<Long, float[]> columns = columns(disc.blockPosition(), k, RandomSource.create(disc.getId() * 7919L + own * 15485863L));
+                    Map<Long, float[]> columns = columns(disc.blockPosition(), k * CRACKS / FRESH, RandomSource.create(disc.getId() * 7919L + own * 15485863L));
                     quake.fresh[k] = new Crack(own, columns, cracked(disc.level(), disc.blockPosition(), columns));
                 }
             }
@@ -736,7 +740,7 @@ public final class QuakingGround {
                 for (Wave run : waves.get(k)) {
                     float reaches = reaches(block.pos(), block.distance(), run.id(), pullIn);
                     if (reaches <= 0.0F) continue;
-                    highest = Math.max(highest, risen(block.pos(), run, CRACK_LIFT * crackRamp * own * on * run.along(crack[1]) * reaches * run.here(crack[0], width, tail), pullIn));
+                    highest = Math.max(highest, risen(block.pos(), run, CRACK_LIFT * crackRamp * own * on * run.along(crack[1], crack[0]) * reaches * run.here(crack[0], width, tail), pullIn));
                 }
             }
             lift += highest;
@@ -771,7 +775,7 @@ public final class QuakingGround {
                     if (block.along() > run.at() + 2.5F * tail) break;
                     float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                     float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
-                    float lift = risen(block.pos(), run, CRACK_LIFT * crackRamp * on * run.along(block.strength()) * run.here(block.along(), width, tail) * own, pullIn);
+                    float lift = risen(block.pos(), run, CRACK_LIFT * crackRamp * on * run.along(block.strength(), block.along()) * run.here(block.along(), width, tail) * own, pullIn);
                     if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
                 }
             }
@@ -1080,6 +1084,8 @@ public final class QuakingGround {
     /// a branch is, and how far out a crack is down to a third (blocks). Their wave: how high (blocks, at most), how
     /// fast it runs out (blocks a tick), how wide it is (blocks), and how far it runs before that crack's next sets off (blocks).
     private static final int CRACKS = 7;
+    /// The new ones opening up for a claimed disc's big wave.
+    private static final int FRESH = 3;
     private static final float CRACK_WANDER = 0.35F;
     private static final float CRACK_BRANCHES = 0.006F;
     /// The same right by the disc, and how far out it is most of the way down to the other (blocks).
