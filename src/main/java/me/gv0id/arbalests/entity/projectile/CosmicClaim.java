@@ -58,9 +58,35 @@ public final class CosmicClaim {
     public static final float SEEN_FADES = 2.2F;
     public static final double SEEN_STEEP = 6.0;
     /// How the stretch it fades over gets smaller (under 1: slowly at first), and how it fades over that (more: sooner,
-    /// trailing off longer).
+    /// trailing off longer): a tint's darkness first, its colour lingering further out; and the colours turned round, red,
+    /// green and blue each at its own (all at once, they would all go through the same flat grey on the way).
     public static final double SEEN_SPREAD = 0.7;
-    public static final double SEEN_SOFT = 3.0;
+    public static final double SEEN_DARK = 3.8;
+    public static final double SEEN_HUE = 2.6;
+    public static final double[] SEEN_TURNS = {5.2, 3.2, 2.0};
+
+    /// How much of something fading that softly there is, this far along the fade (1: all of it, to 0).
+    private static double soft(double s, double softness) {
+        return Math.pow(s * s * (3.0 - 2.0 * s), softness);
+    }
+
+    /// A tint (RGB) this far along the fade.
+    public static int tinted(int colour, double s) {
+        int most = Math.max(1, Math.max(colour >> 16 & 255, Math.max(colour >> 8 & 255, colour & 255)));
+        double dark = 1.0 + (most / 255.0 - 1.0) * soft(s, SEEN_DARK), hue = soft(s, SEEN_HUE);
+        int mixed = 0;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            mixed |= (int) Math.round(255.0 * dark * (1.0 + ((colour >> shift & 255) / (double) most - 1.0) * hue)) << shift;
+        }
+        return mixed;
+    }
+
+    /// How much each colour is turned round (RGB) this far along the fade, where it would be this much in the middle.
+    public static int turned(float turned, double s) {
+        int mixed = 0;
+        for (int k = 0; k < 3; k++) mixed |= (int) Math.round(255.0 * turned * soft(s, SEEN_TURNS[k])) << 16 - 8 * k;
+        return mixed;
+    }
 
     private static double seen(double distance) {
         return Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));

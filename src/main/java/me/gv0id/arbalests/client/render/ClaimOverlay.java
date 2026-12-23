@@ -259,11 +259,9 @@ public final class ClaimOverlay {
 
     /// How far out round the disc all of it is there, where it has faded away, and the furthest corner (GUI pixels).
     private record Seen(double full, double out, double corner) {
-        /// How much of it there is this far out (0 to 1).
-        private float at(double r) {
-            double s = Math.max(0.0, Math.min(1.0, (this.out - r) / Math.max(1.0E-3, this.out - this.full)));
-            // (gently off its middle, and trailing off long)
-            return (float) Math.pow(s * s * (3.0 - 2.0 * s), CosmicClaim.SEEN_SOFT);
+        /// How far along its fade it is this far out (1: all there, to 0).
+        private double at(double r) {
+            return Math.max(0.0, Math.min(1.0, (this.out - r) / Math.max(1.0E-3, this.out - this.full)));
         }
     }
 
@@ -291,9 +289,9 @@ public final class ClaimOverlay {
         radii = java.util.Arrays.copyOf(radii, count);
         int[] filter = new int[count], turn = new int[count];
         for (int k = 0; k < count; k++) {
-            float shows = seen.at(radii[k]);
-            filter[k] = 0xFF000000 | CosmicClaim.mix(0xFFFFFF, colour, shows);
-            turn[k] = 0xFF000000 | CosmicClaim.mix(0, 0xFFFFFF, turned * shows);
+            double shows = seen.at(radii[k]);
+            filter[k] = 0xFF000000 | CosmicClaim.tinted(colour, shows);
+            turn[k] = 0xFF000000 | CosmicClaim.turned(turned, shows);
         }
         if (colour != 0xFFFFFF) draw(graphics, width, height, new Soft(cx, cy, radii, filter), false);
         if (turned > 0.0F) draw(graphics, width, height, new Soft(cx, cy, radii, turn), true);
