@@ -55,6 +55,8 @@ public final class ClaimOverlay {
             float third = CosmicClaim.third(t), second = CosmicClaim.second(t);
             Vec3 at = disc.getPosition(partialTick);
             double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
+            // (none of it seen from inside the second circle)
+            if (ox * ox + oz * oz < second * (double) second) continue;
             // The ground: a flat plane at the disc's height
             double k = at.y - eye.y;
             int cell = Math.max(1, width / CELLS);

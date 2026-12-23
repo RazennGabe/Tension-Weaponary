@@ -358,27 +358,48 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         }
     }
 
-    /// One side of a block (from corner o along edges u and v, a block each), cut into cuts x cuts pieces: those whose
-    /// middle is inside the starfield, both faces.
+    /// One side of a block (from corner o along edges u and v, a block each): the parts of it inside the starfield,
+    /// both faces. Where its edge crosses the side it is cut finer and finer round it (down to a 64th of a block, under
+    /// a texture's pixel), so the edge comes out smooth.
     private static void side(VertexConsumer out, org.joml.Matrix4f pose, me.gv0id.arbalests.client.render.QuakingGround.Starfield field, int cuts,
                              float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz) {
-        float step = 1.0F / cuts;
-        for (int i = 0; i < cuts; i++) {
-            for (int j = 0; j < cuts; j++) {
-                float a = i * step, b = j * step;
-                if (cuts > 1) {
-                    float mx = ox + ux * (a + step / 2) + vx * (b + step / 2), my = oy + uy * (a + step / 2) + vy * (b + step / 2), mz = oz + uz * (a + step / 2) + vz * (b + step / 2);
-                    if (!field.inside(Math.sqrt(mx * mx + my * my + mz * mz))) continue;
+        cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, 0.0F, 0.0F, 1.0F, cuts > 1 ? -1 : 1);
+    }
+
+    private static void cell(VertexConsumer out, org.joml.Matrix4f pose, me.gv0id.arbalests.client.render.QuakingGround.Starfield field,
+                             float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz,
+                             float a, float b, float size, int covers) {
+        float px = ox + ux * a + vx * b, py = oy + uy * a + vy * b, pz = oz + uz * a + vz * b;
+        float qx = px + (ux + vx) * size, qy = py + (uy + vy) * size, qz = pz + (uz + vz) * size;
+        if (covers < 0) {
+            // Nearest and furthest the cell gets from the middle (it is a flat, axis-aligned square)
+            double nx = Math.max(0.0, Math.max(Math.min(px, qx), -Math.max(px, qx)));
+            double ny = Math.max(0.0, Math.max(Math.min(py, qy), -Math.max(py, qy)));
+            double nz = Math.max(0.0, Math.max(Math.min(pz, qz), -Math.max(pz, qz)));
+            double fx = Math.max(Math.abs(px), Math.abs(qx)), fy = Math.max(Math.abs(py), Math.abs(qy)), fz = Math.max(Math.abs(pz), Math.abs(qz));
+            covers = field.covers(Math.sqrt(nx * nx + ny * ny + nz * nz), Math.sqrt(fx * fx + fy * fy + fz * fz));
+            if (covers < 0) return;
+            if (covers == 0) {
+                if (size > SMALLEST_CUT) {
+                    float half = size / 2.0F;
+                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a, b, half, -1);
+                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a + half, b, half, -1);
+                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a, b + half, half, -1);
+                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a + half, b + half, half, -1);
+                    return;
                 }
-                float px = ox + ux * a + vx * b, py = oy + uy * a + vy * b, pz = oz + uz * a + vz * b;
-                float[][] p = {
-                        {px, py, pz},
-                        {px + ux * step, py + uy * step, pz + uz * step},
-                        {px + (ux + vx) * step, py + (uy + vy) * step, pz + (uz + vz) * step},
-                        {px + vx * step, py + vy * step, pz + vz * step}};
-                for (int k = 0; k < 4; k++) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
-                for (int k = 3; k >= 0; k--) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+                double mx = (px + qx) / 2.0, my = (py + qy) / 2.0, mz = (pz + qz) / 2.0;
+                if (!field.inside(Math.sqrt(mx * mx + my * my + mz * mz))) return;
             }
         }
+        float[][] p = {
+                {px, py, pz},
+                {px + ux * size, py + uy * size, pz + uz * size},
+                {qx, qy, qz},
+                {px + vx * size, py + vy * size, pz + vz * size}};
+        for (int k = 0; k < 4; k++) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+        for (int k = 3; k >= 0; k--) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
     }
+
+    private static final float SMALLEST_CUT = 1.0F / 64.0F;
 }
