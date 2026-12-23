@@ -170,6 +170,7 @@ public final class StarfieldPass {
             shader.safeGetUniform("Middle[" + k + "]").set((float) band.middle().x, (float) band.middle().y, (float) band.middle().z);
             shader.safeGetUniform("Band[" + k + "]").set(Math.max(0.0F, band.from()), band.to(), band.whiteFrom(), band.whiteTo());
         }
+        shader.safeGetUniform("Edges").set(me.gv0id.arbalests.client.ClientSettings.blockEdges(), me.gv0id.arbalests.client.ClientSettings.blockEdgeWidth());
         shader.safeGetUniform("Count").set((float) count);
         com.mojang.blaze3d.vertex.BufferBuilder screen = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION);

@@ -11,7 +11,6 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.Writer;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -30,7 +29,7 @@ import java.util.WeakHashMap;
 ///
 /// Both stay loaded whichever is drawn, so a resource pack or shader pack can retexture or target either one.
 ///
-/// The choice is the `cosmic_particles` key in `config/arbalests-client.properties`:
+/// The choice is the `cosmic_particles` key in `config/arbalests-client.properties` (see ClientSettings):
 /// - `auto` (default): the custom shader, unless an Iris shader pack is active. A shader pack can choose for itself by
 ///   putting `arbalests.cosmicParticles=baked` (or `=shader`) in its `shaders/shaders.properties`.
 /// - `shader`: always the custom shader, even with a shader pack.
@@ -40,10 +39,8 @@ import java.util.WeakHashMap;
 public final class CosmicParticles {
     public enum Mode { AUTO, SHADER, BAKED }
 
-    private static final String CONFIG_FILE = "arbalests-client.properties";
-    private static final String CONFIG_KEY = "cosmic_particles";
-
-    private static Mode mode;
+    private static Mode mode = Mode.AUTO;
+    private static String modeValue;
     private static Method irisShaderPackInUse;
     private static Object irisApi;
     private static boolean irisLookedUp;
@@ -124,45 +121,17 @@ public final class CosmicParticles {
     }
 
     public static Mode mode() {
-        if (mode == null) {
-            mode = readMode();
+        String value = me.gv0id.arbalests.client.ClientSettings.get(me.gv0id.arbalests.client.ClientSettings.COSMIC_PARTICLES);
+        if (!value.equals(modeValue)) {
+            modeValue = value;
+            try {
+                mode = Mode.valueOf(value.toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException e) {
+                Arbalests.LOGGER.warn("Unknown cosmic_particles value '{}', using auto", value);
+                mode = Mode.AUTO;
+            }
         }
         return mode;
-    }
-
-    private static Mode readMode() {
-        Path file = Minecraft.getInstance().gameDirectory.toPath().resolve("config").resolve(CONFIG_FILE);
-        Properties properties = new Properties();
-        if (Files.exists(file)) {
-            try (Reader reader = Files.newBufferedReader(file)) {
-                properties.load(reader);
-            } catch (IOException e) {
-                Arbalests.LOGGER.warn("Couldn't read {}", file, e);
-            }
-        }
-        String value = properties.getProperty(CONFIG_KEY, "auto").trim().toUpperCase(Locale.ROOT);
-        Mode result;
-        try {
-            result = Mode.valueOf(value);
-        } catch (IllegalArgumentException e) {
-            Arbalests.LOGGER.warn("Unknown {} value '{}' in {}, using auto", CONFIG_KEY, value, file);
-            result = Mode.AUTO;
-        }
-        if (!properties.containsKey(CONFIG_KEY)) {
-            properties.setProperty(CONFIG_KEY, "auto");
-            try {
-                Files.createDirectories(file.getParent());
-                try (Writer writer = Files.newBufferedWriter(file)) {
-                    properties.store(writer, " How cosmic particles fill their black areas:\n"
-                            + " auto = custom end-portal shader, baked starfield textures while a shader pack is on\n"
-                            + " shader = always the custom shader\n"
-                            + " baked = always the baked textures");
-                }
-            } catch (IOException e) {
-                Arbalests.LOGGER.warn("Couldn't write {}", file, e);
-            }
-        }
-        return result;
     }
 
     /// What the active shader pack asks for in `shaders/shaders.properties` (`arbalests.cosmicParticles`), or AUTO if nothing.
