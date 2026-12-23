@@ -104,6 +104,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private boolean wasComingBack;
     /// On its way back to its owner (for the return flash clients show).
     private static final EntityDataAccessor<Boolean> COMING_BACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// Coming back from a cosmic run (or a Cosmic Disc): its return flash is a cosmic spark.
+    private static final EntityDataAccessor<Boolean> COMING_BACK_COSMIC = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.ObjDoubleConsumer<MusicDiscEntity> SHAKE = (disc, degrees) -> {};
     private int heardFlicks = -1;
@@ -1600,12 +1602,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         super.tick();
         if (!this.level().isClientSide()) {
             boolean back = this.returning() && !this.isInert() && this.inGroundTime < 1;
-            if (this.getEntityData().get(COMING_BACK) != back) this.getEntityData().set(COMING_BACK, back);
+            if (this.getEntityData().get(COMING_BACK) != back) {
+                // (its cosmic run is over by the time it turns back: the theme it kept says it was one)
+                if (back) this.getEntityData().set(COMING_BACK_COSMIC, this.isCosmicDisc() || this.isCosmic() || this.theme == THEME_COSMIC || this.isSpent());
+                this.getEntityData().set(COMING_BACK, back);
+            }
         } else {
             boolean back = this.getEntityData().get(COMING_BACK);
             if (back && !this.wasComingBack && !this.isRemoved()) {
                 // Turning back: a flash left where it turned, seen from afar (a cosmic spark for a cosmic one)
-                boolean cosmicFlash = this.isCosmicDisc() || this.isCosmic() || this.theme == THEME_COSMIC;
+                boolean cosmicFlash = this.isCosmicDisc() || this.getEntityData().get(COMING_BACK_COSMIC);
                 this.level().addParticle(cosmicFlash ? ModParticles.RETURN_COSMIC_FLASH : ModParticles.RETURN_FLASH,
                         this.getX(), this.getY(), this.getZ(), this.getId(), 0.0, 0.0);
             }
@@ -2967,6 +2973,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(CURVING, false);
         builder.define(INERT, false);
         builder.define(COMING_BACK, false);
+        builder.define(COMING_BACK_COSMIC, false);
     }
 
     private void setAsStackHolder(ItemStack stack) {
