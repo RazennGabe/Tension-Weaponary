@@ -15,6 +15,7 @@
     "RecoveryCompassMixin",
     "RenderTypeInvoker",
     "RenderRegionMixin",
+    "GuiClaimMixin",
     "ShaderProgramKeysMixin",
     "SoundManagerMixin"
   ],

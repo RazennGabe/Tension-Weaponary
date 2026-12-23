@@ -23,8 +23,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         public List<BlockState> states = List.of();
         public int from, to;
         public double cx, cy, cz;
-        public float radius, clearRadius;
-        public boolean growing;
+        public float radius, clearRadius, outer, inner;
     }
 
     /// How finely the spheres are drawn (around, and from top to bottom).
@@ -51,8 +50,9 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         state.from = entity.cleared;
         state.to = entity.blocks.size();
         state.radius = entity.radius(partialTick);
-        state.growing = state.radius < CosmicSphereEntity.MAX_RADIUS;
         state.clearRadius = entity.clearRadius(partialTick);
+        state.outer = entity.outerShows(partialTick);
+        state.inner = entity.innerShows(partialTick);
         state.cx = entity.getX();
         state.cy = entity.getY();
         state.cz = entity.getZ();
@@ -77,32 +77,98 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     }
     *///?} else {
     public void render(State state, PoseStack poseStack, MultiBufferSource buffers, int light) {
-        MultiBufferSource starfield = type -> buffers.getBuffer(ClientCompat.endPortal());
-        // The spheres themselves, their inside face showing too: the first as it grows, the second as it follows
-        com.mojang.blaze3d.vertex.VertexConsumer out = buffers.getBuffer(ClientCompat.endPortal());
-        if (state.growing) sphere(out, poseStack.last().pose(), state.radius);
-        if (state.clearRadius > 0.0F) sphere(out, poseStack.last().pose(), state.clearRadius);
+        // The band itself through our cosmic shader where it runs (vanilla's end portal otherwise); its edges white
+        net.minecraft.client.renderer.RenderType band = me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
+                ? ClientCompat.endCutout(STARFIELD_MASK) : ClientCompat.endPortal();
+        MultiBufferSource starfield = type -> buffers.getBuffer(band);
         for (int k = state.from; k < state.to && k < state.blocks.size(); k++) {
             BlockPos pos = state.blocks.get(k);
+            double ox = pos.getX() + 0.5 - state.cx, oy = pos.getY() + 0.5 - state.cy, oz = pos.getZ() + 0.5 - state.cz;
+            double distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
+            // White at the edges (fading with them): drawn added on, as bright as it still shows
+            float white = 0.0F;
+            if (state.radius - distance < EDGE) white = Math.max(white, state.outer);
+            if (state.clearRadius > 0.0F && distance - state.clearRadius < EDGE) white = Math.max(white, state.inner);
             poseStack.pushPose();
-            poseStack.translate(pos.getX() + 0.5 - state.cx, pos.getY() + 0.5 - state.cy, pos.getZ() + 0.5 - state.cz);
+            poseStack.translate(ox, oy, oz);
             poseStack.scale(COVER, COVER, COVER);
             poseStack.translate(-0.5, -0.5, -0.5);
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state.states.get(k), poseStack, starfield, 0xF000F0, OverlayTexture.NO_OVERLAY);
+            MultiBufferSource into = starfield;
+            if (white > 0.0F) {
+                float w = white;
+                into = type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), w);
+            }
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state.states.get(k), poseStack, into, 0xF000F0, OverlayTexture.NO_OVERLAY);
             poseStack.popPose();
         }
+        // The dark sphere just past the outer edge, its inside face showing too
+        if (state.outer > 0.0F) {
+            int alpha = (int) (DARK * state.outer);
+            //? if >=1.21.6 {
+            /*net.minecraft.client.renderer.RenderType dark = net.minecraft.client.renderer.RenderType.debugQuads();
+            *///?} else {
+            net.minecraft.client.renderer.RenderType dark = net.minecraft.client.renderer.RenderType.gui();
+            //?}
+            sphere(buffers.getBuffer(dark), poseStack.last().pose(), state.radius + DARK_PAST, alpha);
+        }
     }
+
+    /// Passes everything on, its colour scaled (for the white edges fading away, drawn added on).
+    private record Tinted(com.mojang.blaze3d.vertex.VertexConsumer out, float scale) implements com.mojang.blaze3d.vertex.VertexConsumer {
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
+            this.out.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
+            this.out.setColor((int) (r * this.scale), (int) (g * this.scale), (int) (b * this.scale), a);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) {
+            this.out.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) {
+            this.out.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) {
+            this.out.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) {
+            this.out.setNormal(x, y, z);
+            return this;
+        }
+    }
+
+    /// All black: the cosmic shader shows the starfield over all of it.
+    private static final net.minecraft.resources.ResourceLocation STARFIELD_MASK = me.gv0id.arbalests.Arbalests.identifierOf("textures/misc/starfield_mask.png");
+    /// How deep the white edges are (blocks); how dark the sphere past the outer edge is (0-255), and how far past it.
+    private static final double EDGE = 1.2;
+    private static final int DARK = 150;
+    private static final float DARK_PAST = 1.0F;
     //?}
 
-    /// A sphere of radius r round the origin, both faces (so it shows from inside as well).
-    private static void sphere(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, float r) {
+    /// A sphere of radius r round the origin, both faces (so it shows from inside as well), black at this alpha.
+    private static void sphere(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, float r, int alpha) {
         for (int i = 0; i < RINGS; i++) {
             double a0 = Math.PI * i / RINGS - Math.PI / 2, a1 = Math.PI * (i + 1) / RINGS - Math.PI / 2;
             for (int j = 0; j < SEGMENTS; j++) {
                 double b0 = 2 * Math.PI * j / SEGMENTS, b1 = 2 * Math.PI * (j + 1) / SEGMENTS;
                 float[] p00 = point(r, a0, b0), p01 = point(r, a0, b1), p11 = point(r, a1, b1), p10 = point(r, a1, b0);
-                vertex(out, pose, p00); vertex(out, pose, p01); vertex(out, pose, p11); vertex(out, pose, p10);
-                vertex(out, pose, p10); vertex(out, pose, p11); vertex(out, pose, p01); vertex(out, pose, p00);
+                vertex(out, pose, p00, alpha); vertex(out, pose, p01, alpha); vertex(out, pose, p11, alpha); vertex(out, pose, p10, alpha);
+                vertex(out, pose, p10, alpha); vertex(out, pose, p11, alpha); vertex(out, pose, p01, alpha); vertex(out, pose, p00, alpha);
             }
         }
     }
@@ -111,7 +177,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         return new float[] {(float) (r * Math.cos(a) * Math.cos(b)), (float) (r * Math.sin(a)), (float) (r * Math.cos(a) * Math.sin(b))};
     }
 
-    private static void vertex(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, float[] p) {
-        out.addVertex(pose, p[0], p[1], p[2]);
+    private static void vertex(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, float[] p, int alpha) {
+        out.addVertex(pose, p[0], p[1], p[2]).setColor(0, 0, 0, alpha);
     }
 }

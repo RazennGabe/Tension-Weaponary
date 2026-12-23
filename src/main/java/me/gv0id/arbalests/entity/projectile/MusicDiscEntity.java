@@ -102,6 +102,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> HOVERING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Counts a waiting Cosmic Disc's shockwaves, so clients make the ground round it jump with each.
     private static final EntityDataAccessor<Integer> RESTING_WAVES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    /// The game time its owner clicked it to claim it (see CosmicClaim), NOT_CLAIMED if they haven't.
+    private static final EntityDataAccessor<Integer> CLAIMED_AT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    private static final int NOT_CLAIMED = Integer.MIN_VALUE;
     /// Client: the ground round a waiting Cosmic Disc quakes (set by the client, a no-op on servers).
     public static java.util.function.Consumer<MusicDiscEntity> QUAKE_TICK = disc -> {};
     public static java.util.function.Consumer<MusicDiscEntity> QUAKE_FORGET = disc -> {};
@@ -708,9 +711,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return true;
         }
         if (this.isInert()) {
-            this.restingWaves();
+            float claim = this.claimTime(0.0F);
+            if (claim >= 0.0F) this.tickClaim(level, (int) claim);
+            if (this.rejectCooldown > 0) this.rejectCooldown--;
+            if (claim < CosmicClaim.FADE) this.restingWaves();
             // Time slows round it as its owner closes in
-            float near = this.ownerNearness();
+            float near = claim < CosmicClaim.FADE ? this.ownerNearness() : 0.0F;
             if (near > 0.0F) me.gv0id.arbalests.util.TimeDilation.pulse(level, this.position(), me.gv0id.arbalests.util.TimeDilation.WAITING_RADIUS,
                     20.0F - (20.0F - me.gv0id.arbalests.util.TimeDilation.WAITING_SLOWEST) * ramp(near), 3, false);
         }
@@ -1774,6 +1780,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public void tick() {
         this.movedAt = this.level().getGameTime();
+        if (this.isInert() && this.claimTime(0.0F) >= CosmicClaim.FLY) {
+            this.flyToOwner();
+            return;
+        }
         if (!this.level().isClientSide() && this.isCosmicDisc() && this.tickCosmicDisc()) return;
         if (!this.level().isClientSide() && this.hoverTicks > 0) {
             // Hanging before its owner: still, its flight time not running
@@ -1803,7 +1813,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
             if ((this.isCosmic() || this.isCosmicDisc()) && this.inGroundTime < 1 && !this.isInert()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
-            if (this.isInert() && this.isCosmicDisc()) this.restingSparks();
+            if (this.isInert() && this.isCosmicDisc() && this.claimTime(0.0F) < CosmicClaim.FADE) this.restingSparks();
             QUAKE_TICK.accept(this);
             if (this.isCosmic() && !this.cosmicAmbient) COSMIC_AMBIENT.accept(this);
             this.cosmicAmbient = this.isCosmic();
@@ -3102,23 +3112,104 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (!this.isInert() || !this.isCosmicDisc() || !CosmicDiscs.ownedBy(this.getStack(), player)) {
             return net.minecraft.world.InteractionResult.PASS;
         }
-        if (!this.level().isClientSide()) {
-            // Its owner claims it with a right click (with room for it)
-            ItemStack taken = this.getPickupItem();
-            if (!hasRoom(player, taken)) return net.minecraft.world.InteractionResult.FAIL;
-            if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
-            if (player.getInventory().add(taken)) {
-                player.take(this, 1);
-                this.cueBreakShake();
-                // Claimed: a sphere of the end's starfield sweeps out through the ground from where it lay
-                if (this.level() instanceof ServerLevel server) {
-                    Compat.sendFar(server, ModParticles.COSMIC_SPHERE, this.getX(), this.getY() + RENDER_HEIGHT, this.getZ(), 1, 0, 0, 0, 0);
-                }
-                this.discard();
+        if (!this.level().isClientSide() && this.claimTime(0.0F) < 0.0F) {
+            if (!hasRoom(player, this.getPickupItem())) {
+                // No room for it: it throws them back, with its strongest shockwave
+                if (this.rejectCooldown <= 0) this.reject(player);
+                return net.minecraft.world.InteractionResult.FAIL;
             }
+            // Its owner claims it with a right click: it comes down, and to them, through all of CosmicClaim
+            this.getEntityData().set(CLAIMED_AT, (int) this.level().getGameTime());
+            this.cueBreakShake();
         }
         return net.minecraft.world.InteractionResult.SUCCESS;
     }
+
+    /// Ticks since its owner clicked it to claim it (with partialTick), below 0 if they haven't.
+    public float claimTime(float partialTick) {
+        int at = this.getEntityData().get(CLAIMED_AT);
+        if (at == NOT_CLAIMED) return -1.0F;
+        return Math.max(0.0F, (int) this.level().getGameTime() - at + partialTick);
+    }
+
+    /// What happens when, as it is claimed (see CosmicClaim).
+    private void tickClaim(ServerLevel level, int t) {
+        if (t == CosmicClaim.LAND) {
+            // Touching down: a shockwave (the little bounce is the client's)
+            this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), this.position().add(0.0, 0.04, 0.0), RESTING_WAVE_SIZE * 2.5F, 0xFFFFFF);
+            this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
+            this.endFlashSound(1.0F);
+        }
+        if (t == CosmicClaim.EXPAND) {
+            // All of it closed in on it: a band of starfield sweeps out over the ground
+            Compat.sendFar(level, ModParticles.COSMIC_SPHERE, this.getX(), this.getY() + 0.5, this.getZ(), 1, 0, 0, 0, 0);
+            this.endFlashSound(1.2F);
+        }
+        if (t == CosmicClaim.FLY - 1) {
+            // About to come to them: only if they are here (else it goes back to waiting)
+            ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
+            if (owner == null || owner.level() != level || owner.isSpectator()) this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
+        }
+    }
+
+    /// Claimed: it floats to its owner, through anything, and into their inventory as it gets to them.
+    private void flyToOwner() {
+        this.tickCount++;
+        this.xo = this.getX();
+        this.yo = this.getY();
+        this.zo = this.getZ();
+        java.util.UUID id = CosmicDiscs.owner(this.getStack());
+        Player owner = id == null ? null : this.level().getPlayerByUUID(id);
+        if (owner == null) {
+            if (!this.level().isClientSide()) this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
+            return;
+        }
+        Vec3 to = returnSpot(owner).subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
+        double distance = to.length();
+        if (distance < CLAIM_REACHED) {
+            if (this.level().isClientSide()) return;
+            ItemStack taken = this.getPickupItem();
+            if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
+            if (hasRoom(owner, taken) && owner.getInventory().add(taken)) {
+                owner.take(this, 1);
+                this.discard();
+            } else {
+                // Filled up on the way: it throws them back, and waits
+                this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
+                this.reject(owner);
+            }
+            return;
+        }
+        double speed = Math.min(CLAIM_FLY_FASTEST, CLAIM_FLY_SPEED + distance * 0.06);
+        Vec3 step = to.scale(Math.min(1.0, speed / distance));
+        this.setDeltaMovement(step);
+        this.setPos(this.getX() + step.x, this.getY() + step.y, this.getZ() + step.z);
+    }
+
+    /// Clicked by its owner with no room for it: its strongest shockwave, throwing them back.
+    private void reject(Player player) {
+        this.rejectCooldown = 20;
+        Vec3 at = this.position().add(0.0, 0.04, 0.0);
+        this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * 3.5F, 0xFFFFFF);
+        this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
+        this.endFlashSound(1.4F);
+        Vec3 away = player.position().subtract(this.position()).multiply(1.0, 0.0, 1.0);
+        away = away.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : away.normalize();
+        player.push(away.x * REJECT_KNOCKBACK, REJECT_LIFT, away.z * REJECT_KNOCKBACK);
+        //? if >=26.3 {
+        /*player.needsSync = true;
+        *///?} else {
+        player.hurtMarked = true;
+        //?}
+    }
+
+    private int rejectCooldown;
+    private static final double REJECT_KNOCKBACK = 1.6;
+    private static final double REJECT_LIFT = 0.55;
+    /// How near its owner a claimed disc floats before it is theirs (blocks), and how fast it floats (blocks a tick).
+    private static final double CLAIM_REACHED = 0.8;
+    private static final double CLAIM_FLY_SPEED = 0.08;
+    private static final double CLAIM_FLY_FASTEST = 0.6;
 
     private void touchedBy(Player player) {
         if (this.isRevengeful()) {
@@ -3396,6 +3487,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(COMING_BACK, false);
         builder.define(HOVERING, false);
         builder.define(RESTING_WAVES, 0);
+        builder.define(CLAIMED_AT, NOT_CLAIMED);
         builder.define(COMING_BACK_COSMIC, false);
     }
 

@@ -14,17 +14,23 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.nbt.CompoundTag;
 //?}
 
-/// Client-only: the shockwave of a Cosmic Disc being claimed. A sphere of the end's starfield grows out from where it
-/// lay, far, its inside face showing; every block it takes in shows the starfield. A moment after it is done growing a
-/// second sphere follows it out from the middle, putting everything back as it goes. Drawn by CosmicSphereRenderer.
-/// Never saved, never sent.
+/// Client-only: the last shockwave of a Cosmic Disc being claimed (see CosmicClaim). A band of the end's starfield
+/// sweeps out over the ground from where it lay, white at both its edges, a dark sphere just past its outer edge: its
+/// outer edge grows out first, every block it takes in showing the starfield, and before it is done its inner edge
+/// follows, putting everything back. The outer edge (and the dark sphere) fade away, then the inner, and it is gone.
+/// Drawn by CosmicSphereRenderer. Never saved, never sent.
 public class CosmicSphereEntity extends Entity {
     /// How fast the first sphere grows and how far (blocks a tick, blocks); when the second sets off after it (ticks)
     /// and how fast it grows.
-    public static final float SPEED = 1.6F;
+    public static final float SPEED = 1.2F;
     public static final float MAX_RADIUS = 48.0F;
-    public static final int CLEAR_AFTER = 50;
-    public static final float CLEAR_SPEED = 2.0F;
+    public static final int CLEAR_AFTER = 25;
+    public static final float CLEAR_SPEED = 0.9F;
+    /// When the outer edge starts fading away, the inner, how long each takes, and when it is gone (ticks).
+    public static final int OUTER_FADES = 40;
+    public static final int INNER_FADES = 70;
+    public static final int FADING = 20;
+    public static final int GONE = INNER_FADES + FADING;
     /// The blocks taken in so far (open to the air: the others can't be seen), nearest first; those before cleared
     /// are put back.
     public final List<BlockPos> blocks = new ArrayList<>();
@@ -57,10 +63,23 @@ public class CosmicSphereEntity extends Entity {
         return (this.tickCount + partialTick - CLEAR_AFTER) * CLEAR_SPEED;
     }
 
+    /// How much of the outer edge (and the dark sphere past it) and of the inner edge still shows (1 to 0).
+    public float outerShows(float partialTick) {
+        return fading(this.tickCount + partialTick - OUTER_FADES);
+    }
+
+    public float innerShows(float partialTick) {
+        return fading(this.tickCount + partialTick - INNER_FADES);
+    }
+
+    private static float fading(float since) {
+        return since <= 0.0F ? 1.0F : Math.max(0.0F, 1.0F - since / FADING);
+    }
+
     @Override
     public void tick() {
         float clear = this.clearRadius(0.0F);
-        if (clear > MAX_RADIUS + 1.0F) {
+        if (this.tickCount >= GONE) {
             this.discard();
             return;
         }

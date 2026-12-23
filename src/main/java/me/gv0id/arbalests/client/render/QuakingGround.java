@@ -96,13 +96,17 @@ public final class QuakingGround {
 
     /// Each client tick of a disc.
     public static void tick(MusicDiscEntity disc) {
-        boolean waiting = disc.isAlive() && disc.isInert() && disc.isCosmicDisc();
+        float claim = disc.claimTime(0.0F);
+        boolean waiting = disc.isAlive() && disc.isInert() && disc.isCosmicDisc() && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FLY;
+        if (waiting && claim >= 0.0F) CLAIMING.put(disc.getId(), disc);
+        else CLAIMING.remove(disc.getId());
         Integer heard = HEARD_WAVES.get(disc.getId());
         int waves = disc.restingWaveCount();
         boolean waved = waiting && heard != null && waves != heard;
         if (waiting) HEARD_WAVES.put(disc.getId(), waves);
         if (waiting) shake(disc, waved);
-        if (waiting && disc.ownerNearness() > 0.0F) push(disc, waved);
+        // (no push once its owner has clicked it)
+        if (waiting && claim < 0.0F && disc.ownerNearness() > 0.0F) push(disc, waved);
 
         Quake quake = QUAKES.get(disc.getId());
         float nearness = waiting ? disc.ownerNearness() : 0.0F;
@@ -168,8 +172,10 @@ public final class QuakingGround {
 
     /// Where the ground shows the end's starfield now: inside a circle round the disc (radius, blocks), and along each
     /// shockwave's front (a ring each, at these radii, COSMIC_FRONT either side).
-    public record Starfield(float radius, float[] fronts) {
+    /// Inside clear (the second circle, as it is claimed) none of it shows.
+    public record Starfield(float radius, float[] fronts, float clear) {
         public boolean inside(double distance) {
+            if (distance < this.clear) return false;
             if (distance < this.radius) return true;
             for (float front : this.fronts) if (Math.abs(distance - front) < COSMIC_FRONT) return true;
             return false;
@@ -177,9 +183,10 @@ public final class QuakingGround {
 
         /// Whether all distances from near to far are inside (1), none are (-1), or some are (0).
         public int covers(double near, double far) {
+            if (far <= this.clear) return -1;
             boolean crossed = false;
             for (float front : this.fronts) if (far > front - COSMIC_FRONT && near < front + COSMIC_FRONT) crossed = true;
-            if (far < this.radius && !crossed) return 1;
+            if (far < this.radius && !crossed) return near >= this.clear ? 1 : 0;
             if (near >= this.radius && !crossed) return -1;
             return 0;
         }
@@ -189,12 +196,23 @@ public final class QuakingGround {
         }
     }
 
+    /// Discs being claimed (by id), for the green of the third sphere (see ClaimOverlay).
+    public static final Map<Integer, MusicDiscEntity> CLAIMING = new java.util.concurrent.ConcurrentHashMap<>();
+
     public static Starfield starfield(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());
-        if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0]);
+        if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0], 0.0F);
         float time = disc.level().getGameTime() + partialTick;
         float radius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (radius > 0.05F) radius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, radius);
+        float claim = disc.claimTime(partialTick);
+        if (claim >= 0.0F) {
+            // Claimed: the second circle clears it, the first closes in with the third sphere, the shockwaves' rings stop
+            float clear = me.gv0id.arbalests.entity.projectile.CosmicClaim.second(claim);
+            radius = me.gv0id.arbalests.entity.projectile.CosmicClaim.first(claim, radius);
+            if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.CLOSED) return new Starfield(0.0F, new float[0], 0.0F);
+            return new Starfield(radius, new float[0], clear);
+        }
         float[] fronts = new float[quake.waveAt.length];
         int n = 0;
         for (long at : quake.waveAt) {
@@ -202,7 +220,7 @@ public final class QuakingGround {
             float front = (time - at) * WAVE_SPEED;
             if (front >= 0.0F && front < RADIUS + 1.0F) fronts[n++] = front;
         }
-        return new Starfield(radius, java.util.Arrays.copyOf(fronts, n));
+        return new Starfield(radius, java.util.Arrays.copyOf(fronts, n), 0.0F);
     }
 
     /// The blocks to draw for a disc now (empty if none).
@@ -217,6 +235,8 @@ public final class QuakingGround {
         float time = disc.level().getGameTime() + partialTick;
         // All of it coming on along the same steep curve as its owner closes in
         float ramp = MusicDiscEntity.ramp(quake.nearness);
+        float claim = disc.claimTime(partialTick);
+        if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.fade(claim);
         float jitter = JITTER * ramp;
         float wave = WAVE * ramp;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
