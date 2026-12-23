@@ -22,9 +22,9 @@ public final class CosmicClaim {
     /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
     public static final int SECOND_GROW = 8;
     public static final float CORE_AHEAD = 8.0F;
-    /// How long the Veil takes to close in over the ground (ticks), and how steeply (fast, then slow): setting off with
-    /// the one on the screen, and quicker than the Core, whose starfield fills the ground in to the middle after it.
-    public static final int CLOSING = 18;
+    /// How long before the disc lands the Veil is closed over the ground (ticks): a bit before the Core, a ring of its
+    /// starfield left between them all the way in. And how steeply both close in (fast, then slow).
+    public static final int VEIL_BEFORE = 4;
     public static final double CLOSE_K = 2.0;
     /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, one
     /// that turns the colours round, really dark green). Each closes in from 2X as the one inside it is halfway, the last meeting the disc as it lands. The next
@@ -94,7 +94,7 @@ public final class CosmicClaim {
     public static float second(float t) {
         if (t < 0.0F) return 0.0F;
         if (t < shellCloses(-1)) return SIZE * rising(Math.min(1.0F, t / SECOND_GROW));
-        return SIZE * closing((t - shellCloses(-1)) / CLOSING);
+        return SIZE * closing((t - shellCloses(-1)) / (LAND - VEIL_BEFORE - shellCloses(-1)));
     }
 
     /// A shell's radius (blocks; -1: the Veil's, on the screen).
