@@ -263,13 +263,13 @@ public final class ClaimOverlay {
         private float at(double r) {
             double s = Math.max(0.0, Math.min(1.0, (this.out - r) / Math.max(1.0E-3, this.out - this.full)));
             // (gently off its middle, and trailing off long)
-            return (float) Math.pow(s * s * (3.0 - 2.0 * s), 1.5);
+            return (float) Math.pow(s * s * (3.0 - 2.0 * s), CosmicClaim.SEEN_SOFT);
         }
     }
 
     /// In how many pieces a soft ring is drawn: round it, and outward over where it fades.
     private static final int AROUND = 96;
-    private static final int FADES = 20;
+    private static final int FADES = 32;
 
     /// A ring as ring() draws, fading away outward as much as is seen of it.
     //? if >=26.1 {

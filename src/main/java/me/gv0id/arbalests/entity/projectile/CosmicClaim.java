@@ -55,8 +55,12 @@ public final class CosmicClaim {
     public static final float SEEN_FULL = 64.0F;
     public static final float SEEN_LAST = 700.0F;
     public static final float SEEN_MIDDLE = 2.0F;
-    public static final float SEEN_FADES = 1.4F;
-    public static final double SEEN_STEEP = 4.5;
+    public static final float SEEN_FADES = 2.2F;
+    public static final double SEEN_STEEP = 6.0;
+    /// How the stretch it fades over gets smaller (under 1: slowly at first), and how it fades over that (more: sooner,
+    /// trailing off longer).
+    public static final double SEEN_SPREAD = 0.7;
+    public static final double SEEN_SOFT = 3.0;
 
     private static double seen(double distance) {
         return Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));
@@ -68,7 +72,7 @@ public final class CosmicClaim {
     }
 
     public static double seenOut(double distance) {
-        return seenFull(distance) + SEEN_FADES * seen(distance);
+        return seenFull(distance) + SEEN_FADES * Math.pow(seen(distance), SEEN_SPREAD);
     }
     /// The shockwaves as it lands, no two alike and in no order: how long before the big one goes off (ticks); how far each
     /// runs (blocks), how long after landing it sets off and how long it takes to get there (ticks); how thick a ring of
