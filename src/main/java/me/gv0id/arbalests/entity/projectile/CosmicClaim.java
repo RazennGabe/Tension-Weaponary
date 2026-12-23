@@ -63,18 +63,20 @@ public final class CosmicClaim {
     public static final double SEEN_SPREAD = 0.7;
     public static final double SEEN_DARK = 3.8;
     public static final double SEEN_HUE = 2.6;
-    public static final double[] SEEN_TURNS = {5.2, 3.2, 2.0};
+    public static final double[] SEEN_TURNS = {3.4, 2.0, 1.2};
 
     /// All round where it fades, and on past it, what is seen is darkened: how much at most (share), how far along the fade
-    /// it is darkest, and where that is gone (1: where the rest of it is gone).
+    /// it is darkest, and where that is gone (1: where the rest of it is gone); and how much of a tint's colour it has where
+    /// it is darkest (share).
     public static final double SEEN_DARKENS = 0.5;
     public static final double SEEN_DARKEST = 0.5;
     public static final double SEEN_DARK_OUT = 1.6;
+    public static final double SEEN_TINGE = 0.65;
 
-    /// How much light is left there, this far along the fade.
-    private static double light(double along) {
+    /// How much of that darkness there is, this far along the fade (0 to 1).
+    private static double darkened(double along) {
         double s = along < SEEN_DARKEST ? along / SEEN_DARKEST : (SEEN_DARK_OUT - along) / (SEEN_DARK_OUT - SEEN_DARKEST);
-        return 1.0 - SEEN_DARKENS * soft(Math.max(0.0, Math.min(1.0, s)), 1.0);
+        return soft(Math.max(0.0, Math.min(1.0, s)), 1.0);
     }
 
     /// How much of something fading that softly there is (1: all of it, to 0).
@@ -86,7 +88,9 @@ public final class CosmicClaim {
     public static int tinted(int colour, double along) {
         double s = Math.max(0.0, 1.0 - along);
         int most = Math.max(1, Math.max(colour >> 16 & 255, Math.max(colour >> 8 & 255, colour & 255)));
-        double dark = light(along) * (1.0 + (most / 255.0 - 1.0) * soft(s, SEEN_DARK)), hue = soft(s, SEEN_HUE);
+        double darkened = darkened(along), dark = (1.0 - SEEN_DARKENS * darkened) * (1.0 + (most / 255.0 - 1.0) * soft(s, SEEN_DARK));
+        // (its colour carried on out into the darkness)
+        double hue = 1.0 - (1.0 - soft(s, SEEN_HUE)) * (1.0 - SEEN_TINGE * darkened);
         int mixed = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
             mixed |= (int) Math.round(255.0 * dark * (1.0 + ((colour >> shift & 255) / (double) most - 1.0) * hue)) << shift;
