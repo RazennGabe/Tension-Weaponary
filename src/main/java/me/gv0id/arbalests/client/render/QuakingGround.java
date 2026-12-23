@@ -31,7 +31,7 @@ public final class QuakingGround {
     private static final float TURN_SPEED = 0.025F;
     /// A shockwave's wave through the ground: how high (blocks, at most), how fast it runs out (blocks a tick), how
     /// wide it is (blocks) and the share of blocks it lifts.
-    private static final float WAVE = 0.22F;
+    private static final float WAVE = 0.3F;
     private static final float WAVE_SPEED = 0.45F;
     /// How far out a shockwave's ring of starfield runs (blocks). The blocks it lifts come up this far behind it, down to a
     /// third this far out, and stop before it does: this far out at most, much sooner some ways out than others.
@@ -44,7 +44,7 @@ public final class QuakingGround {
     private static final float WAVE_BEND = 0.6F;
     private static final float WAVE_ROUGH = 0.7F;
     private static final float WAVE_WIDTH = 1.1F;
-    private static final float WAVE_SHARE = 0.4F;
+    private static final float WAVE_SHARE = 0.6F;
     /// Ticks the copies are still drawn after the blocks go back into the terrain (until its mesh is rebuilt).
     private static final int LINGER = 20;
     /// The camera shake looking at the disc (degrees: far, right by it) and with a shockwave; within how far.
@@ -304,6 +304,13 @@ public final class QuakingGround {
         return distance >= end ? 0.0F : (float) (Math.exp(-distance / WAVE_FALLOFF) * Math.sqrt(1.0F - distance / end));
     }
 
+    /// How far a block is lifted behind the landing's shockwave.
+    private static float landing(MusicDiscEntity disc, BlockPos pos, float distance, float claim) {
+        int wave = disc.getId() * 31 + 7;
+        if (picked(pos, wave) > WAVE_SHARE) return 0.0F;
+        return me.gv0id.arbalests.entity.projectile.CosmicClaim.shockLift(claim, distance) * left(disc.blockPosition(), pos, distance, wave) * strength(disc.blockPosition(), pos, wave);
+    }
+
     /// How strongly this shockwave lifts a block against the rest (about 1): stronger some ways out than others, and each
     /// block more or less of its own, differently every wave.
     private static float strength(BlockPos middle, BlockPos pos, int wave) {
@@ -331,7 +338,9 @@ public final class QuakingGround {
         float width = pulled ? CRACK_WIDTH * 1.6F : CRACK_WIDTH;
         // (claimed: the ground settles back as it floats down)
         if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
-        float wave = WAVE * ramp;
+        // (the shockwaves' lift comes on much sooner than the rest: it goes with their rings, seen from further off)
+        float wave = claim >= 0.0F ? 0.0F : WAVE * Math.min(1.0F, quake.nearness * 5.0F) * Mth.lerp(ramp, 0.5F, 1.0F);
+        boolean landed = claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.EXPAND;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (cosmicRadius > 0.05F) cosmicRadius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, cosmicRadius);
         // Each on its own time, along a new crack as its last wave has run out
@@ -374,6 +383,7 @@ public final class QuakingGround {
                 float high = strength(disc.blockPosition(), block.pos(), quake.waveNumber[k]);
                 lift += wave * left(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
             }
+            if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
             // The middle of the ground rises up under the disc as its owner closes in
             if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * ramp * (1.0F - block.distance() / CENTER_RADIUS);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
@@ -395,11 +405,17 @@ public final class QuakingGround {
             }
         }
         // The shockwaves on past them too
-        if (!pulled && wave > 0.02F) {
-            if (quake.groundAt == Integer.MIN_VALUE || Math.abs(disc.tickCount - quake.groundAt) >= 40) {
-                quake.ground = ground(disc.level(), disc.blockPosition());
-                quake.groundAt = disc.tickCount;
+        if ((wave > 0.0F || landed) && (quake.groundAt == Integer.MIN_VALUE || Math.abs(disc.tickCount - quake.groundAt) >= 40)) {
+            quake.ground = ground(disc.level(), disc.blockPosition());
+            quake.groundAt = disc.tickCount;
+        }
+        if (landed) {
+            for (Cracked block : quake.ground) {
+                float lift = landing(disc, block.pos(), block.along(), claim);
+                if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
+        }
+        if (wave > 0.0F) {
             float aside = 2.0F * WAVE_WIDTH;
             for (int k = 0; k < quake.waveAt.length; k++) {
                 float front = (time - quake.waveAt[k]) * WAVE_SPEED - WAVE_BEHIND;
@@ -411,7 +427,7 @@ public final class QuakingGround {
                     float off = (block.along() - front) / WAVE_WIDTH;
                     float high = strength(disc.blockPosition(), block.pos(), quake.waveNumber[k]);
                     float lift = wave * left(disc.blockPosition(), block.pos(), block.along(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
-                    if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
+                    if (lift > 0.012F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
                 }
             }
         }

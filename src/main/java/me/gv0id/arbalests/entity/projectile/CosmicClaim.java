@@ -151,6 +151,18 @@ public final class CosmicClaim {
         return Math.max(0.0F, outer - SHOCK_THICK * (1.0F - outer / SHOCK_SIZE));
     }
 
+    /// How far the ground this far out is lifted behind the landing's shockwave (blocks): up at once as its inner edge has
+    /// gone by, then settling, all of it down as the big one goes off.
+    public static final float SHOCK_LIFT = 0.45F;
+    public static final float SHOCK_TRAIL = 14.0F;
+
+    public static float shockLift(float t, float distance) {
+        if (t < LAND || t >= EXPAND) return 0.0F;
+        float since = shockInner(t) - distance;
+        if (since <= 0.0F) return 0.0F;
+        return SHOCK_LIFT * Math.min(1.0F, since / 2.0F) * (float) Math.exp(-since / SHOCK_TRAIL) * Math.min(1.0F, (EXPAND - t) / 5.0F);
+    }
+
     /// The cracks in the ground as it comes down: their waves turn round and run back in to it. How far they have come by
     /// a time (blocks), quicker and quicker.
     public static final float PULL = 130.0F;
