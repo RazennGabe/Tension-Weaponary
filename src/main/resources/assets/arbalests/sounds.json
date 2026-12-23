@@ -308,5 +308,35 @@
       "minecraft:ambient/weather/thunder2",
       "minecraft:ambient/weather/thunder3"
     ]
+  },
+  "entity.cosmic_blast.smash": {
+    "sounds": [
+      "minecraft:item/mace/smash_ground_heavy"
+    ]
+  },
+  "entity.cosmic_blast.deep": {
+    "sounds": [
+      "minecraft:mob/wither/spawn"
+    ]
+  },
+  "entity.cosmic_blast.wind": {
+    "sounds": [
+      "minecraft:entity/wind_charge/wind_burst1"
+    ]
+  },
+  "entity.cosmic_blast.sweep": {
+    "sounds": [
+      "minecraft:item/trident/riptide3"
+    ]
+  },
+  "entity.cosmic_blast.echo": {
+    "sounds": [
+      "minecraft:block/end_portal/endportal"
+    ]
+  },
+  "entity.cosmic_blast.back": {
+    "sounds": [
+      "minecraft:block/beacon/deactivate"
+    ]
   }
 }

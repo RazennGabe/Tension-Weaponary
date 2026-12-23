@@ -147,7 +147,7 @@ public class CosmicSphereEntity extends Entity {
         this.noPhysics = true;
     }
 
-    /// From this far off (blocks) it is heard going off, softly, before its boom gets there; nearer, its boom has no flash.
+    /// From this far off (blocks) it is heard going off, softly, before its boom gets there.
     private static final double FAR_HEARD = 60.0;
 
     /// Adds a sphere growing from (x, y, z) to the client's world.
@@ -283,7 +283,7 @@ public class CosmicSphereEntity extends Entity {
         if (this.heard || distance > this.farRadius(0.0F)) return;
         this.heard = true;
         me.gv0id.arbalests.client.render.ExplosionShakes.claimed(distance);
-        me.gv0id.arbalests.client.sound.ClaimBoomSound.play(this.centre.x, this.centre.y, this.centre.z, distance > FAR_HEARD);
+        me.gv0id.arbalests.client.sound.ClaimBoomSound.play(this.centre.x, this.centre.y, this.centre.z, distance);
     }
 
     @Override

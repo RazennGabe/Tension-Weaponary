@@ -36,6 +36,14 @@ public final class ModSounds {
     public static final SoundEvent COSMIC_WAVE_HIT = register("entity.cosmic_wave.hit");
     public static final SoundEvent COSMIC_WAVE_BLAST = register("entity.cosmic_wave.blast");
     public static final SoundEvent COSMIC_WAVE_RUMBLE = register("entity.cosmic_wave.rumble");
+    /// The same from near by, in the middle of it: the smash of it, a very deep hit under that, the blast's wind, that
+    /// sweeping by, an echo ringing on, and everything it took being put back (all vanilla's).
+    public static final SoundEvent COSMIC_BLAST_SMASH = register("entity.cosmic_blast.smash");
+    public static final SoundEvent COSMIC_BLAST_DEEP = register("entity.cosmic_blast.deep");
+    public static final SoundEvent COSMIC_BLAST_WIND = register("entity.cosmic_blast.wind");
+    public static final SoundEvent COSMIC_BLAST_SWEEP = register("entity.cosmic_blast.sweep");
+    public static final SoundEvent COSMIC_BLAST_ECHO = register("entity.cosmic_blast.echo");
+    public static final SoundEvent COSMIC_BLAST_BACK = register("entity.cosmic_blast.back");
 
     private ModSounds() {
     }
