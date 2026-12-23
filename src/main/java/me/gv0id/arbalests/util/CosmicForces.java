@@ -29,7 +29,7 @@ public final class CosmicForces {
     /// How far up, and back from the middle, the starfield's border throws things as it touches them (blocks).
     private static final double FLINGS = 6.0;
     private static final double THROWS = 4.0;
-    /// Then they hover: next to no weight, only drawn up a little (blocks a tick, each tick), and slowed as if in something
+    /// Then they hover: drawn up by just more than their weight (this much; blocks a tick, each tick), and slowed as if in something
     /// thick (share of their speed, a tick), so none get far. How long all of that lasts, how long until about a third of it
     /// is left after that, a third of that again after as long, and so on (ticks), and when it is as good as gone.
     private static final double DRAWN_UP = 0.012;
@@ -129,7 +129,10 @@ public final class CosmicForces {
         if (weight <= 0.0) return;
         double hovers = since <= HOVERS ? 1.0 : Math.exp(-(since - HOVERS) / FADES);
         Vec3 v = entity.getDeltaMovement();
-        entity.setDeltaMovement(v.add(0.0, (weight + DRAWN_UP) * hovers, 0.0).scale(1.0 - THICK * hovers));
+        double thins = 1.0 - THICK * hovers, lifts = weight * hovers;
+        // (most things but the living get their weight after this, before they move: all of it is made up for, not slowed)
+        if (!(entity instanceof net.minecraft.world.entity.LivingEntity)) lifts /= thins;
+        entity.setDeltaMovement(v.add(0.0, lifts + DRAWN_UP * hovers, 0.0).scale(thins));
     }
 
     /// Takes this share of something's weight off it, and has it rise toward this speed (blocks a tick) as much.
