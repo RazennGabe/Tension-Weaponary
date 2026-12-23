@@ -1819,14 +1819,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                     EntityHitResult hit = this.findHitEntity(this.position(), this.position().add(this.getDeltaMovement()));
                     if (hit != null) this.returnHit(hit.getEntity());
                 }
-                Vec3 vec3d = owner.getEyePosition().add(Compat.unitVec(owner.getNearestViewDirection()).scale(0.5)).subtract(this.getEyePosition());
+                Vec3 vec3d = returnSpot(owner).add(Compat.unitVec(owner.getNearestViewDirection()).scale(0.5)).subtract(this.getEyePosition());
                 //this.setPos(this.getX(), this.getY() + vec3d.y * 0.015 * (double)returnSpeed, this.getZ());
                 double d = 0.05 * (double)returnSpeed;
                 if (this.distanceTo(owner) <= 2) this.setDeltaMovement(this.getDeltaMovement().scale(0.05));
                 this.setDeltaMovement(this.getDeltaMovement().scale(0.95).add(vec3d.normalize().scale(d)));
                 if (this.returnTimer == 0 && !this.level().isClientSide()) {
                     // Turning back: snaps toward its owner at the speed it had, with a sonic boom just behind it
-                    Vec3 toOwner = owner.getEyePosition().subtract(this.position());
+                    Vec3 toOwner = returnSpot(owner).subtract(this.position());
                     if (toOwner.lengthSqr() > 1.0E-6) {
                         this.setDeltaMovement(toOwner.normalize().scale(this.getDeltaMovement().length()));
                         this.markMoved();
@@ -2260,6 +2260,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void bounceOff(BlockHitResult hit, Vec3 velocity, double strength) {
         this.bounceOff(hit, velocity, strength, null);
     }
+
+    /// Where a disc coming home heads for: its owner's shoulder height, a little under their eyes.
+    private static Vec3 returnSpot(Entity owner) {
+        return owner.getEyePosition().subtract(0.0, owner.getBbHeight() * RETURN_BELOW_EYES, 0.0);
+    }
+
+    /// How far under the eyes a disc comes home (of its owner's height: about 0.36 blocks for a player).
+    private static final double RETURN_BELOW_EYES = 0.2;
 
     /// The cosine between a direction and the line from a point to the owner's eyes: 1 straight at them, -1 away.
     private double alignment(Vec3 direction, Vec3 from) {
