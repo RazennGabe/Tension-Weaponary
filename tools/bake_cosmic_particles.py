@@ -35,6 +35,7 @@ COSMIC_PARTICLES = [
     "cosmic_boom",
     "cosmic_disc_trail",
     "cosmic_expanding_boom",
+    "cosmic_resting_ring",
     "cosmic_ring",
     "cosmic_spark",
     "cosmic_strike",

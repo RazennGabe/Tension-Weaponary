@@ -1307,7 +1307,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (--this.restingWaveIn > 0) return;
         this.restingWaveIn = Math.round(Mth.lerp(near, RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
         Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-        this.sendShockwave(ModParticles.COSMIC_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.6F), 0xFFFFFF);
+        this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.6F), 0xFFFFFF);
         this.cueShake();
         this.endFlashSound(0.3F + near * 0.5F);
     }
@@ -2374,7 +2374,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Shaken off where it should be: a little for a rainbow disc, more the closer the halo is to breaking; never
         // for cosmic effects
         boolean cosmic = this.theme == THEME_COSMIC || type == ModParticles.COSMIC_STRIKE || type == ModParticles.COSMIC_ANGULAR_BOOM
-                || type == ModParticles.COSMIC_RING;
+                || type == ModParticles.COSMIC_RING || type == ModParticles.COSMIC_RESTING_RING;
         if (!cosmic) {
             float f = this.instabilityFraction();
             double shake = this.theme == THEME_RAINBOW ? RAINBOW_EFFECT_SHAKE : f * f * UNSTABLE_EFFECT_SHAKE;
