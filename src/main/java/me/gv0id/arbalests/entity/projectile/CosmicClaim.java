@@ -48,10 +48,10 @@ public final class CosmicClaim {
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
     /// The shockwave as it lands: how long it runs before the big one goes off (ticks), how far, and how thick a ring of
-    /// starfield it is as it sets off (blocks; down to nothing as it gets there).
-    public static final int SHOCK_TIME = 12;
-    public static final float SHOCK_SIZE = 32.0F;
-    public static final float SHOCK_THICK = 5.0F;
+    /// starfield it is as it sets off (blocks; thinner the further out it is, down to nothing as it gets there).
+    public static final int SHOCK_TIME = 16;
+    public static final float SHOCK_SIZE = 80.0F;
+    public static final float SHOCK_THICK = 8.0F;
     public static final int EXPAND = LAND + SHOCK_TIME;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
@@ -147,7 +147,8 @@ public final class CosmicClaim {
 
     /// Its inner edge.
     public static float shockInner(float t) {
-        return Math.max(0.0F, shock(t) - SHOCK_THICK * (1.0F - (t - LAND) / SHOCK_TIME));
+        float outer = shock(t);
+        return Math.max(0.0F, outer - SHOCK_THICK * (1.0F - outer / SHOCK_SIZE));
     }
 
     /// How high the disc is, from how high it floated as it waited: floating slowly down, then a little bounce.

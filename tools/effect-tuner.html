@@ -88,9 +88,9 @@ const P = [
   ['LAND','Landing (touchdown)',20,300,1,48,'CosmicClaim'],
   ['BOUNCE','Bounce length',0,40,1,12,'CosmicClaim'],
   ['BOUNCE_HEIGHT','Bounce height (blocks)',0,1.5,0.05,0.3,'CosmicClaim'],
-  ['SHOCK_TIME','Delay before the Bloom (starfield shockwave runs)',1,60,1,12,'CosmicClaim'],
-  ['SHOCK_SIZE','Shockwave reaches (blocks)',4,120,1,32,'CosmicClaim'],
-  ['SHOCK_THICK','Shockwave thickness (blocks)',0.5,20,0.5,5,'CosmicClaim'],
+  ['SHOCK_TIME','Delay before the Bloom (starfield shockwave runs)',1,60,1,16,'CosmicClaim'],
+  ['SHOCK_SIZE','Shockwave reaches (blocks)',4,200,1,80,'CosmicClaim'],
+  ['SHOCK_THICK','Shockwave thickness as it sets off (blocks)',0.5,20,0.5,8,'CosmicClaim'],
   ['FADE_AFTER','Settle starts after Bloom',0,200,1,60,'CosmicClaim'],
   ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
  ['Veil, Core and shells', [
@@ -145,7 +145,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {SHOCK_TIME: [12], SHOCK_SIZE: [32], SHOCK_THICK: [5], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -180,7 +180,7 @@ const coreR = (t, waiting) => {
  return Math.min(V.SIZE, v + waiting + (V.CORE_AHEAD - waiting) * Math.max(0, Math.min(1, t / 10))) * closing((t - shellCloses(-1)) / (V.LAND - shellCloses(-1)));
 };
 const shock = t => t < V.LAND || t >= T().EXPAND ? 0 : V.SHOCK_SIZE * (1 - closing((t - V.LAND) / V.SHOCK_TIME));
-const shockInner = t => Math.max(0, shock(t) - V.SHOCK_THICK * (1 - (t - V.LAND) / V.SHOCK_TIME));
+const shockInner = t => Math.max(0, shock(t) - V.SHOCK_THICK * (1 - shock(t) / V.SHOCK_SIZE));
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
 
