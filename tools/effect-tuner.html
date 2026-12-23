@@ -200,10 +200,10 @@ const P = [
   ['LURCHES','From far off: big flickers, by at most (share of its size)',0,0.6,0.01,0.32,'CosmicSphereEntity'],
   ['LURCH_EVERY','From far off: about one big flicker every (ticks)',4,60,1,13,'CosmicSphereEntity'],
   ['COLLAPSES','From far off: shrinks by in all as it flickers (share)',0,0.9,0.01,0.25,'CosmicSphereEntity'],
-  ['LINGER_FADES','From far off: then bursts out and fades over (ticks)',1,60,1,28,'CosmicSphereEntity'],
+  ['LINGER_FADES','From far off: then bursts out over (ticks)',1,60,1,28,'CosmicSphereEntity'],
   ['BURST_FLUTTERS','From far off: tiny flickers as it bursts, by at most (share of its size)',0,0.3,0.005,0.03,'CosmicSphereEntity'],
   ['BURST_FLUTTER_TIME','From far off: a tiny flicker every, about, as it bursts (ticks)',0.5,15,0.1,2.8,'CosmicSphereEntity'],
-  ['BURNS_EARLY','From far off: starts to dissolve before it bursts by (ticks)',0,80,1,24,'CosmicSphereEntity'],
+  ['BURN_TIME','From far off: dissolves from when it bursts, over (ticks)',1,60,1,14,'CosmicSphereEntity'],
   ['STRAINS','From far off: loses its push, straining, after (share of the burst)',0.05,0.9,0.01,0.28,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.005,1.005,'CosmicSphereEntity'],
   ['EXCEEDS','From far off: the most it ever goes past its full size (share)',0.001,0.5,0.001,0.01,'CosmicSphereEntity'],
@@ -260,8 +260,8 @@ const lurch = at => { at += chance(0, 7); const k = Math.floor(at); if (chance(k
  return (chance(k, 4) < 0.7 ? -1 : 0.7) * (0.4 + 0.6 * chance(k, 5)) * Math.sin(Math.PI * s ** (0.65 + 0.8 * chance(k, 8))) ** 2; };
 // (the end of the preview: long enough to see all of the Bloom from far off)
 const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.LINGER_FADES + 10 : 0));
-const burning = since => Math.max(0, Math.min(1, (since + V.BURNS_EARLY) / (V.BURNS_EARLY + V.LINGER_FADES)));
-const farShows = since => 1 - burning(since) ** 1.8;
+const burning = since => Math.max(0, Math.min(1, since / V.BURN_TIME));
+const farShows = since => 1 - burning(since) ** 1.5;
 const collapse = (p, age) => { const grown = bloom(age) / V.MAX_RADIUS, size = grown * unheld(p, age), over = size - 1; return over <= 0 || grown <= 0 ? size / Math.max(1e-4, grown) : (1 + V.EXCEEDS * (1 - Math.exp(-over / V.EXCEEDS))) / grown; };
 const unheld = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * (flutter(age / V.RIPPLE_TIME, 6) - 0.35 * easing(age / meetAt()));
  if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * (1 - Math.exp(-(((p - V.LINGERS) / V.LINGER_FADES / V.STRAINS) ** 1.6))) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);

@@ -56,7 +56,7 @@ public class CosmicSphereEntity extends Entity {
     /// along (LINGERS ticks), getting smaller, as if about to collapse on itself: lots of small flutters (how much of its
     /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
     /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
-    /// out to BURSTS times its full size, fading as it does (LINGER_FADES ticks).
+    /// out to BURSTS times its full size (LINGER_FADES ticks), burning away as it does.
     /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
     public static final float RIPPLES = 0.07F;
     public static final float RIPPLE_TIME = 6.0F;
@@ -76,8 +76,8 @@ public class CosmicSphereEntity extends Entity {
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
-    /// Its wall burns away from this many ticks before it bursts, evenly quicker, all gone as the burst ends.
-    public static final float BURNS_EARLY = 24.0F;
+    /// Its wall burns away from when it bursts, quicker and quicker, all gone after this many ticks.
+    public static final float BURN_TIME = 14.0F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
@@ -177,7 +177,7 @@ public class CosmicSphereEntity extends Entity {
     /// How much of its wall still shows from far off (1 to 0), and how big it is there against its size (1: as it is).
     public float farShows(float partialTick) {
         float s = this.burning(partialTick);
-        return 1.0F - (float) Math.pow(s, 1.8);
+        return 1.0F - (float) Math.pow(s, 1.5);
     }
 
     /// How far its wall has turned as it burns away, quicker and quicker (whole turns, halfway up).
@@ -190,7 +190,7 @@ public class CosmicSphereEntity extends Entity {
 
     /// How far along burning away it is (0 to 1).
     private float burning(float partialTick) {
-        return Math.max(0.0F, Math.min(1.0F, (this.tickCount + partialTick - MEET - HOLDS - LINGERS + BURNS_EARLY) / (BURNS_EARLY + LINGER_FADES)));
+        return Math.max(0.0F, Math.min(1.0F, (this.tickCount + partialTick - MEET - HOLDS - LINGERS) / BURN_TIME));
     }
 
     public float flicker(float partialTick) {
