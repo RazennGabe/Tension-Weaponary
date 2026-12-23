@@ -56,7 +56,8 @@ public class CosmicSphereEntity extends Entity {
     /// along (LINGERS ticks), getting smaller, as if about to collapse on itself: lots of small flutters (how much of its
     /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
     /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
-    /// out to BURSTS times its full size, never slowing, burning away as it does (BURN_TIME ticks).
+    /// out to BURSTS times its full size (BURST_TIME ticks), slowing as it gets there, and falls back in on itself, slowly
+    /// at first and quicker and quicker, down to nothing, fading away as it does (COMPRESS_TIME ticks).
     /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
     public static final float RIPPLES = 0.07F;
     public static final float RIPPLE_TIME = 6.0F;
@@ -73,9 +74,12 @@ public class CosmicSphereEntity extends Entity {
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
-    /// Its wall burns away from when it bursts, quicker and quicker, all gone after this many ticks.
-    public static final float BURN_TIME = 26.0F;
-    public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + BURN_TIME, FAR_AFTER + FAR_TIME));
+    public static final float BURST_TIME = 14.0F;
+    public static final float COMPRESS_TIME = 30.0F;
+    /// How much quicker it falls in at the end than at first, and how much of that is over when it starts to fade (share).
+    private static final float COMPRESS_QUICKENS = 2.4F;
+    private static final float FADES_FROM = 0.3F;
+    public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + BURST_TIME + COMPRESS_TIME, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
     /// Its middle. The entity itself stays by the camera: it runs and is drawn wherever that is, however far off its
@@ -171,25 +175,17 @@ public class CosmicSphereEntity extends Entity {
         return Math.max(0.0F, Math.min(1.0F, (MEET - this.tickCount - partialTick) / FADING));
     }
 
-    /// How much of its wall still shows from far off (1 to 0), and how big it is there against its size (1: as it is).
+    /// How much of its wall still shows from far off (1 to 0: see-through).
     public float farShows(float partialTick) {
-        float s = this.burning(partialTick);
-        return 1.0F - (float) Math.pow(s, 1.5);
+        return 1.0F - smooth((this.compressing(partialTick) - FADES_FROM) / (1.0F - FADES_FROM));
     }
 
-    /// How far its wall has turned as it burns away, quicker and quicker (whole turns, halfway up).
-    public static final float SPINS = 0.8F;
-
-    public float spin(float partialTick) {
-        float s = this.burning(partialTick);
-        return SPINS * s * s;
+    /// How far along falling back in on itself it is (0 to 1).
+    private float compressing(float partialTick) {
+        return Math.max(0.0F, Math.min(1.0F, (this.tickCount + partialTick - MEET - HOLDS - LINGERS - BURST_TIME) / COMPRESS_TIME));
     }
 
-    /// How far along burning away it is (0 to 1).
-    private float burning(float partialTick) {
-        return Math.max(0.0F, Math.min(1.0F, (this.tickCount + partialTick - MEET - HOLDS - LINGERS) / BURN_TIME));
-    }
-
+    /// How big its wall is from far off, against its size (1: as it is).
     public float flicker(float partialTick) {
         float size = this.unheld(partialTick), over = size - 1.0F + HELD;
         // (its last burst held back harder and harder as it gets to its full size; its flickers before that aren't)
@@ -203,8 +199,12 @@ public class CosmicSphereEntity extends Entity {
         float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
-        if (since >= LINGERS) return left + (BURSTS - left) * (float) Math.pow(Math.min(1.0F, (since - LINGERS) / BURN_TIME), 1.4)
-                + BURST_FLUTTERS * smooth((since - LINGERS) / 3.0F) * this.flutter(since / BURST_FLUTTER_TIME, 9);
+        if (since >= LINGERS) {
+            float rest = 1.0F - Math.min(1.0F, (since - LINGERS) / BURST_TIME);
+            float size = left + (BURSTS - left) * (1.0F - rest * rest * rest)
+                    + BURST_FLUTTERS * smooth((since - LINGERS) / 3.0F) * this.flutter(since / BURST_FLUTTER_TIME, 9);
+            return size * (1.0F - (float) (Math.expm1(COMPRESS_QUICKENS * this.compressing(partialTick)) / Math.expm1(COMPRESS_QUICKENS)));
+        }
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
         float still = smooth((LINGERS - since) / 5.0F);
@@ -219,13 +219,6 @@ public class CosmicSphereEntity extends Entity {
 
     /// This boom's own randomness.
     private final int unrest = this.random.nextInt(1000);
-    /// The order its wall burns away in, worked out by CosmicSphereRenderer once it starts to.
-    public float[] burns;
-
-    public int unrest() {
-        return this.unrest;
-    }
-
     private float chance(int k, int what) {
         double x = Math.sin(k * 12.9898 + what * 37.719 + this.unrest * 78.233) * 43758.5453;
         return (float) (x - Math.floor(x));
