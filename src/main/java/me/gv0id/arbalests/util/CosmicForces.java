@@ -14,8 +14,8 @@ import net.minecraft.world.phys.Vec3;
 
 /// What a waiting or claimed Cosmic Disc does to how things move round it. Waiting: things weigh less near it. As it comes
 /// down: its owner is drawn in and all else pushed out, and right by it things float slowly up; not once it has touched
-/// down. As it goes off: whatever the starfield's border (see CosmicSphereEntity) touches is flung up, that wearing off
-/// quickly at first, then ever more slowly; and the far shockwave shoves whatever it passes.
+/// down. As it goes off: whatever the starfield's border (see CosmicSphereEntity) touches is flung up a few blocks at
+/// once, hangs there a moment and is let go; and the far shockwave shoves whatever it passes.
 /// Each player's own game moves them (see QuakingGround and CosmicSphereEntity), the server all else.
 public final class CosmicForces {
     /// How far off it draws in and pushes out as it comes down, and lifts (blocks); how fast at most (blocks a tick), and
@@ -26,11 +26,14 @@ public final class CosmicForces {
     private static final float SETS_IN = 8.0F;
     /// How fast things float up right by it as it comes down (blocks a tick).
     private static final double RISE = 0.06;
-    /// How hard the starfield's border pulls things up as it touches them (times their weight), how long until about a third
-    /// of that is left, a third of that again after as long, and so on (ticks), and when it is as good as gone.
-    private static final double SPHERE_LIFT = 4.0;
-    private static final double WEARS_OFF = 10.0;
-    private static final float WORN_OFF = 60.0F;
+    /// How high the starfield's border flings things as it touches them (blocks): how long until about two thirds of the way
+    /// up, two thirds of what is left after as long again, and so on (ticks); when they are let go, having hung there; how
+    /// long until about a third of the hold on them is left, a third of that again after as long; and when none is.
+    private static final double FLINGS = 5.0;
+    private static final double FLUNG = 3.0;
+    private static final float HANGS = 26.0F;
+    private static final double LETS_GO = 3.0;
+    private static final float WORN_OFF = HANGS + 12.0F;
     /// How far behind the border things may still be touched by it: as far as they get in a tick, about (blocks).
     private static final double TOUCHES = 8.0;
     /// When a claim has nothing more to do to how things move (ticks): the last it touched have been let go.
@@ -96,13 +99,18 @@ public final class CosmicForces {
         return distance <= CosmicSphereEntity.radiusAt(age) && distance >= CosmicSphereEntity.radiusAt(age - 1.0F) - TOUCHES;
     }
 
-    /// Flings something up for a tick, this long after that border touched it (ticks).
+    /// Flings something up for a tick, or keeps it hanging there, this long after that border touched it (ticks).
     public static void sphere(float since, Entity entity) {
         if (since < 0.0F || since >= WORN_OFF) return;
         double weight = entity.getGravity();
         if (weight <= 0.0) return;
         Vec3 v = entity.getDeltaMovement();
-        entity.setDeltaMovement(v.x, v.y + weight * SPHERE_LIFT * Math.exp(-since / WEARS_OFF), v.z);
+        // (as fast as gets it that high in all, however it was moving)
+        double speed = FLINGS * (1.0 - Math.exp(-1.0 / FLUNG)) * Math.exp(-since / FLUNG);
+        // (most things but the living get their weight before they move, not after)
+        if (!(entity instanceof net.minecraft.world.entity.LivingEntity)) speed += weight;
+        double holds = since <= HANGS ? 1.0 : Math.exp(-(since - HANGS) / LETS_GO);
+        entity.setDeltaMovement(v.x, v.y + (speed - v.y) * holds, v.z);
     }
 
     /// Takes this share of something's weight off it, and has it rise toward this speed (blocks a tick) as much.
