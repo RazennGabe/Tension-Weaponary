@@ -202,7 +202,8 @@ const P = [
   ['DOWNWARD','From far off: dissolves from the top down (0: anywhere, more: straighter edge)',-2,3,0.05,0.4,'CosmicSphereRenderer'],
   ['STREAKS','From far off: holes drawn out into streaks (1: round)',1,5,0.1,1.7,'CosmicSphereRenderer'],
   ['LEANS','From far off: streaks lean round it by (radians)',-4,4,0.1,1.2,'CosmicSphereRenderer'],
-  ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
+  ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.5,'CosmicSphereRenderer'],
+  ['EXAGGERATED_FROM','Bigger only from this far off (blocks)',300,6000,50,1200,'CosmicSphereRenderer'],
   ['RIPPLES','From far off: soft ripples from the start, by at most (share of its size)',0,0.3,0.005,0.07,'CosmicSphereEntity'],
   ['RIPPLE_TIME','From far off: a soft ripple every (ticks)',1,30,0.5,6,'CosmicSphereEntity'],
   ['HOLDS','From far off: keeps its full size for (ticks)',0,200,1,30,'CosmicSphereEntity'],
@@ -567,7 +568,7 @@ function draw() {
  const since = tt - EXPAND, off = V.TUNER_AWAY || yd;
  const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), late = past - V.HOLDS, flicker = farOff && since > 0 ? collapse(late, since) : 1;
  if (since > 0 && (past < 0 || farOff && late < V.LINGERS + V.BURN_TIME)) {
-  const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * flicker * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
+  const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * flicker * Math.pow(Math.max(1, off / V.EXAGGERATED_FROM), V.EXAGGERATED)) : bloom(since);
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
   else {
    const R = eh / 2 / Math.tan(35 * Math.PI / 180) * r / Math.sqrt(off * off - r * r);

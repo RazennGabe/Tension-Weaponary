@@ -166,8 +166,10 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     private static final double OUTLINE = 1.0 / 16.0;
     private static final double OUTLINE_PIXELS = 2.0;
     private static final int OUTLINE_PIECES = 192;
-    /// How much more is made of its wall far off (0: none, 1: as big on the screen however far).
-    private static final double EXAGGERATED = 0.8;
+    /// How much more is made of its wall far off (0: none, 1: as big on the screen however far), and from how far off
+    /// (blocks): any nearer it is as big as it is.
+    private static final double EXAGGERATED = 0.5;
+    private static final double EXAGGERATED_FROM = 1200.0;
     /// Its wall from within: black, a little green.
     private static final int DARK_RED = 1, DARK_GREEN = 9, DARK_BLUE = 4;
 
@@ -437,11 +439,11 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         return net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
     }
 
-    /// How big it is drawn from outside, this far off: from too far to see the ground it goes over, it is made more of,
-    /// the more the further off.
+    /// How big it is drawn from outside, this far off: from too far to see the ground it goes over it flickers, and from a
+    /// long way off it is made more of, the more the further off.
     private static double shown(State state, double away) {
         double r = Math.max(0.05, state.radius - WALL_SHORT), plain = CosmicSphereEntity.MAX_RADIUS + chunks();
-        return away > plain ? Math.min(away * 0.95, r * state.flicker * Math.pow(away / plain, EXAGGERATED)) : r;
+        return away > plain ? Math.min(away * 0.95, r * state.flicker * Math.pow(Math.max(1.0, away / EXAGGERATED_FROM), EXAGGERATED)) : r;
     }
 
     /// How much nearer it is brought (what is drawn stops four times as far off as the chunks do).
