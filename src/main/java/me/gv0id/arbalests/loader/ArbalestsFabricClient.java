@@ -53,9 +53,6 @@ public class ArbalestsFabricClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback.EVENT.register(context -> context.register(
                 me.gv0id.arbalests.client.render.RenderLayer.STARFIELD_SHADER_ID, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION,
                 shader -> me.gv0id.arbalests.client.render.RenderLayer.starfieldShader = shader));
-        net.fabricmc.fabric.api.client.rendering.v1.CoreShaderRegistrationCallback.EVENT.register(context -> context.register(
-                me.gv0id.arbalests.client.render.RenderLayer.CLAIM_BEND_SHADER_ID, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION,
-                shader -> me.gv0id.arbalests.client.render.RenderLayer.claimBendShader = shader));
         *///?}
 
         ModParticles.register(new ModParticles.Registrar() {

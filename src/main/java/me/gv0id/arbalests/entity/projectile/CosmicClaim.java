@@ -44,14 +44,14 @@ public final class CosmicClaim {
     public static final double SHELL_QUICKENS = 0.85;
     public static final float SHELL_NEXT = 1.0F;
     public static final double SHELL_K = 2.1;
-    /// How far X reaches on the screen (from its middle to its corners: 1); each circle sets off from twice that, or from
-    /// the furthest corner from the disc where that is further; but from the sphere's edge (SEEN_SPHERE) where that is nearer.
-    public static final float SCREEN = 0.7F;
+    /// Each circle closes in from right behind one's back as one faces the disc, all the way round to it: how much sooner
+    /// than evenly it gets round to the front (1: evenly).
+    public static final double ROUND = 1.6;
     public static final float LAYER_STRENGTH = 0.9F;
-    /// All of it is within one sphere round the disc, this big (blocks): the whole screen from in it or right by it, smaller
-    /// the further off, as anything is. And from further off than SEEN_FULL (blocks) all of it is fainter, evenly: quickly
-    /// at first, then ever more slowly (SEEN_FADES: how much so), down to nothing at SEEN_LAST.
-    public static final double SEEN_SPHERE = 1230.0;
+    /// All of it is over the whole screen, whichever way one looks, only a little of it (share) looking away from the disc:
+    /// very gently less the further round. And from further off than SEEN_FULL (blocks) all of it is fainter: quickly at
+    /// first, then ever more slowly (SEEN_FADES: how much so), down to nothing at SEEN_LAST.
+    public static final double SEEN_BEHIND = 0.15;
     public static final float SEEN_FULL = 300.0F;
     public static final float SEEN_LAST = 6000.0F;
     public static final double SEEN_FADES = 3.0;
@@ -59,62 +59,47 @@ public final class CosmicClaim {
     /// all be the same flat grey half way.
     public static final double[] SEEN_TURNS = {5.0, 2.2, 0.9};
 
-    /// Round the edge of that sphere, and of each circle in it, what is on the screen is bent as light is round a black hole
-    /// (see ClaimBend): how far right by it, and over how far that wears off (against the circle's radius, or half the
-    /// screen's diagonal where that is less), how much of it there is inside the circle (share),
-    /// and how far it is turned right by it, always clockwise (radians).
-    public static final double BENDS = 0.42;
-    public static final double BENDS_OVER = 0.016;
-    public static final double BENDS_INSIDE = 0.35;
-    public static final double BENDS_TURN = 0.6;
-    /// How long that takes to come on as the first sets off (ticks).
-    private static final float BENDS_IN = 4.0F;
+    /// From further off than this (blocks) the first circle isn't left by the Veil closing in: it grows out from the disc,
+    /// from the click until the next sets off.
+    public static final float SEEN_GROWS = 1500.0F;
 
-    /// Seen whole, from far off, the first circle isn't left by the Veil closing in: it grows out from the disc, from the click
-    /// until the next sets off. How much of its size it has (0 to 1).
-    public static float grows(float t) {
-        return opening(Math.max(0.0F, Math.min(1.0F, t / shellCloses(0))));
+    /// The colours there are round the disc: how far round from it each ends (the cosine of that, from the innermost out), and which
+    /// layer's each is (-1: none), the last one's going on all the way round.
+    public record Rings(double[] ends, int[] layers) {
+        /// Which of them is this far round (the cosine of how far).
+        public int at(double cosine) {
+            int k = 0;
+            while (k < this.ends.length && cosine <= this.ends[k]) k++;
+            return this.layers[k];
+        }
     }
 
-    /// Each edge it is bent at: how far out, how far it is bent there, over how far that wears off and how far it is
-    /// turned. With the sphere's edge
-    /// (or the furthest corner) this far out, a circle this many times as big as layer() says, and half the screen's diagonal;
-    /// whole: whether all of the sphere is seen.
-    public static java.util.List<float[]> bends(float t, double edge, double scale, double half, double shows, boolean whole) {
-        java.util.List<float[]> bends = new java.util.ArrayList<>();
-        if (t >= EXPAND) {
-            for (int inner = 0; inner < 2; inner++) {
-                double s = flash(t, inner == 1);
-                bend(bends, edge * s, 1.0 - s * s, half, shows);
-            }
-            return bends;
+    /// Those there are at this time (null: none), seen from this far off.
+    public static Rings rings(float t, double distance) {
+        if (t < 0.0F || t >= LAND && t < EXPAND || t >= FLASH_OVER) return null;
+        if (t >= EXPAND) return new Rings(new double[]{Math.cos(Math.PI * flash(t, true)), Math.cos(Math.PI * flash(t, false))}, new int[]{-1, INVERTS, -1});
+        boolean grows = distance > SEEN_GROWS;
+        if (grows && t <= shellCloses(0)) return new Rings(new double[]{Math.cos(Math.PI * opening(t / shellCloses(0)))}, new int[]{0, -1});
+        if (t <= shellCloses(-1)) return null;
+        // From the innermost circle still closing in: each one's colour within it, up to the one inside it
+        double[] ends = new double[LAYERS + 1];
+        int[] layers = new int[LAYERS + 2];
+        int count = 0, k = grows ? 0 : -1;
+        while (k < LAYERS && shellClosed(t, k) >= 1.0F) k++;
+        for (; k < LAYERS; k++) {
+            layers[count] = k;
+            // (one that hasn't set off is all the way round still, and so are those after it)
+            if (t <= shellCloses(k)) return new Rings(java.util.Arrays.copyOf(ends, count), java.util.Arrays.copyOf(layers, count + 1));
+            ends[count++] = Math.cos(Math.PI * Math.pow(closing(shellClosed(t, k), SHELL_K), ROUND));
         }
-        if (whole && t <= shellCloses(0)) {
-            bend(bends, edge * grows(t), 1.0, half, shows);
-            return bends;
-        }
-        float first = shellCloses(-1);
-        if (t <= first || t >= LAND) return bends;
-        // (the sphere's own, until the last circle sets off from it and takes it along)
-        boolean last = t > shellCloses(LAYERS - 1);
-        double in = whole ? 1.0 : Math.min(1.0F, (t - first) / BENDS_IN);
-        if (!last) bend(bends, edge, in, half, shows);
-        for (int k = whole ? 0 : -1; k < LAYERS && t > shellCloses(k); k++) {
-            double r = Math.min(edge, layer(t, k) * scale);
-            // (the others' as they leave it)
-            bend(bends, r, k == LAYERS - 1 ? 1.0 : Math.min(1.0, (1.0 - r / edge) * 4.0), half, shows);
-        }
-        return bends;
+        layers[count] = -1;
+        return new Rings(java.util.Arrays.copyOf(ends, count), java.util.Arrays.copyOf(layers, count + 1));
     }
 
-    private static void bend(java.util.List<float[]> bends, double r, double share, double half, double shows) {
-        double size = Math.min(r, half), much = share * Math.sqrt(shows);
-        if (size * much > 0.1) bends.add(new float[]{(float) r, (float) (BENDS * size * much), (float) (BENDS_OVER * size), (float) (BENDS_TURN * much)});
-    }
-
-    /// How big that sphere looks from this far off (its radius on the screen, against how far off the screen is).
-    public static double sphere(double distance) {
-        return distance <= SEEN_SPHERE ? Double.POSITIVE_INFINITY : SEEN_SPHERE / Math.sqrt(distance * distance - SEEN_SPHERE * SEEN_SPHERE);
+    /// How much of it there is this far round from the disc (the cosine of how far): all of it for a good way.
+    public static double toward(double cosine) {
+        double away = 0.5 - 0.5 * cosine;
+        return 1.0 - (1.0 - SEEN_BEHIND) * away * away;
     }
 
     /// How strong it is from this far off (1 to 0).
@@ -214,11 +199,6 @@ public final class CosmicClaim {
         if (t < 0.0F) return 0.0F;
         if (t < shellCloses(-1)) return SIZE * rising(Math.min(1.0F, t / SECOND_GROW));
         return SIZE * closing((t - shellCloses(-1)) / (LAND - VEIL_BEFORE - shellCloses(-1)));
-    }
-
-    /// A shell's radius (blocks; -1: the Veil's, on the screen).
-    public static float layer(float t, int k) {
-        return 2.0F * SIZE * closing(shellClosed(t, k), SHELL_K);
     }
 
     /// A shell's filter (RGB; the Veil's, and what is past the last: white, nothing changed).

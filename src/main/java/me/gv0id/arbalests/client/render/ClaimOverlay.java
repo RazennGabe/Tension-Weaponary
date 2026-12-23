@@ -7,13 +7,10 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
-/// The shells closing in on a Cosmic Disc as it is claimed (see CosmicClaim), drawn flat on the screen: each a circle
-/// round where the disc is on the screen, as big as the shell looks from here, the Veil's circle cut out of its
-/// middle. Each is a colour filter: what is behind it shows through in its colour, darker.
+/// The shells closing in on a Cosmic Disc as it is claimed (see CosmicClaim), drawn flat over the whole screen: which one's
+/// colour goes by how far round from the disc one looks there. Each is a colour filter: what is behind it shows through in
+/// its colour, darker.
 public final class ClaimOverlay {
-    /// How far ahead of the view the disc must be for its circles to be drawn (blocks).
-    private static final double NEAREST = 0.5;
-
     // How the shells are drawn: what is on the screen multiplied by their colour (a filter, not paint over it)
     //? if >=26.4 {
     /*private static final com.mojang.blaze3d.pipeline.RenderPipeline FILTER_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
@@ -149,46 +146,6 @@ public final class ClaimOverlay {
     private ClaimOverlay() {
     }
 
-    /// A circle of radius r round (cx, cy), but for the circle of radius hole in its middle, row by row
-    /// (rows the same as the last drawn with it).
-    //? if >=26.1 {
-    /*private static void circle(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, boolean invert) {
-    *///?} else {
-    private static void circle(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, boolean invert) {
-    //?}
-        if (r <= hole) return;
-        int top = Math.max(0, (int) Math.floor(cy - r)), bottom = Math.min(height, (int) Math.ceil(cy + r));
-        // (the stretch of rows being put together: from which row, and its spans: from, hole from, hole to, to)
-        int start = top, a = 0, b = 0, c = 0, d = 0;
-        for (int y = top; y <= bottom; y++) {
-            int from = 0, holeFrom = 0, holeTo = 0, to = 0;
-            double dy = y + 0.5 - cy, outer2 = r * r - dy * dy;
-            if (y < bottom && outer2 > 0.0) {
-                double outer = Math.sqrt(outer2), inner = Math.sqrt(Math.max(0.0, hole * hole - dy * dy));
-                from = clamp(cx - outer, width);
-                holeFrom = clamp(cx - inner, width);
-                holeTo = clamp(cx + inner, width);
-                to = clamp(cx + outer, width);
-            }
-            if (y < bottom && from == a && holeFrom == b && holeTo == c && to == d) continue;
-            if (b == c) {
-                if (a < d) graphics.fill(invert ? INVERT : FILTER, a, start, d, y, colour);
-            } else {
-                if (a < b) graphics.fill(invert ? INVERT : FILTER, a, start, b, y, colour);
-                if (c < d) graphics.fill(invert ? INVERT : FILTER, c, start, d, y, colour);
-            }
-            start = y;
-            a = from;
-            b = holeFrom;
-            c = holeTo;
-            d = to;
-        }
-    }
-
-    private static int clamp(double x, int width) {
-        return (int) Math.round(Math.max(0.0, Math.min(width, x)));
-    }
-
     //? if >=26.1 {
     /*public static void render(net.minecraft.client.gui.GuiGraphicsExtractor graphics, float partialTick) {
     *///?} else {
@@ -221,30 +178,26 @@ public final class ClaimOverlay {
         double tanX = tanY * width / (double) height;
         for (Claim claim : claims) {
             float t = claim.t();
-            if (t >= CosmicClaim.LAND && (t < CosmicClaim.EXPAND || t >= CosmicClaim.FLASH_OVER)) continue;
             Vec3 at = claim.at();
             double ox = eye.x - at.x, oy = eye.y - at.y, oz = eye.z - at.z, distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
-            if (distance >= CosmicClaim.SEEN_LAST) continue;
-            // Where the disc is on the screen, and how far ahead of the view (none of it with the disc behind)
-            double rx = -ox, ry = -oy, rz = -oz;
-            double ahead = rx * look.x() + ry * look.y() + rz * look.z();
-            if (ahead < NEAREST) continue;
-            double across = -(rx * left.x() + ry * left.y() + rz * left.z()), high = rx * up.x() + ry * up.y() + rz * up.z();
-            double cx = width / 2.0 * (1.0 + across / ahead / tanX), cy = height / 2.0 * (1.0 - high / ahead / tanY);
-            double half = Math.sqrt(width * (double) width + height * (double) height) / 2.0;
-            // (to past the furthest corner from the disc; and how big the sphere all of it is in looks)
-            double corner = Math.hypot(Math.max(Math.abs(cx), Math.abs(width - cx)), Math.max(Math.abs(cy), Math.abs(height - cy))) + 1.0;
-            double sphere = height / 2.0 / tanY * CosmicClaim.sphere(distance);
-            Seen seen = new Seen(CosmicClaim.seen(distance), Math.min(corner, sphere), sphere < corner);
-            // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world. Each sets off
-            // past its furthest corner, or from the sphere's edge, its colour behind it: none of it comes on where it is)
-            double scale = Math.min(sphere, Math.max(2.0 * CosmicClaim.SCREEN * half, corner)) / (2.0 * CosmicClaim.SIZE);
+            if (distance >= CosmicClaim.SEEN_LAST || distance < 1.0E-3) continue;
+            CosmicClaim.Rings rings = CosmicClaim.rings(t, distance);
+            if (rings == null) continue;
+            // Which way the disc is: across the screen, up it and into it
+            double rx = -ox / distance, ry = -oy / distance, rz = -oz / distance;
+            Sight sight = new Sight(rings, CosmicClaim.seen(distance), -(rx * left.x() + ry * left.y() + rz * left.z()),
+                    rx * up.x() + ry * up.y() + rz * up.z(), rx * look.x() + ry * look.y() + rz * look.z(), width, height, tanX, tanY);
+            Patches filter = new Patches(false), turn = new Patches(true);
+            sight.fill(filter, turn);
             //? if <1.21.2 {
-            /*ClaimBend.render(width, height, cx, cy, CosmicClaim.bends(t, seen.edge(), scale, half, seen.shows(), seen.whole()));
-            // (all in one go, not each stretch drawn on its own)
-            graphics.drawManaged(() -> screen(graphics, width, height, cx, cy, t, scale, seen));
+            /*// (all in one go, not each on its own)
+            graphics.drawManaged(() -> {
+                draw(graphics, width, height, filter);
+                draw(graphics, width, height, turn);
+            });
             *///?} else {
-            screen(graphics, width, height, cx, cy, t, scale, seen);
+            draw(graphics, width, height, filter);
+            draw(graphics, width, height, turn);
             //?}
             //? if >=1.21.2 && <1.21.6 {
             graphics.flush();
@@ -259,57 +212,146 @@ public final class ClaimOverlay {
     /// A claim this client was told of this near a disc being claimed is that one's (blocks).
     private static final double SAME = 8.0;
 
-    /// How strong it all is from here (0 to 1), how far out from the disc it goes (GUI pixels), and
-    /// whether that is all of its sphere.
-    private record Seen(double shows, double edge, boolean whole) {
+    /// How many of the patches it is drawn in go across the screen, where no circle goes through them.
+    private static final int PATCHES = 48;
+
+    /// A claim as seen from here: which way the disc is (across the screen, up it, into it), how strong it all is.
+    private record Sight(CosmicClaim.Rings rings, double shows, double across, double high, double ahead, int width, int height, double tanX, double tanY) {
+        /// How far round from the disc one looks there on the screen (the cosine of it).
+        private double cosine(double x, double y) {
+            double a = (2.0 * x / this.width - 1.0) * this.tanX, b = (1.0 - 2.0 * y / this.height) * this.tanY;
+            return (a * this.across + b * this.high + this.ahead) / Math.sqrt(a * a + b * b + 1.0);
+        }
+
+        /// The whole screen in patches: big ones where it is all the same circle's, else each row's stretches of the same.
+        private void fill(Patches filter, Patches turn) {
+            int size = Math.max(8, this.width / PATCHES);
+            for (int y = 0; y < this.height; y += size) for (int x = 0; x < this.width; x += size) {
+                int toX = Math.min(this.width, x + size), toY = Math.min(this.height, y + size);
+                int layer = this.rings.at(this.cosine(x, y));
+                if (!this.holds(x, y, toX, toY) && layer == this.rings.at(this.cosine(toX, y)) && layer == this.rings.at(this.cosine(x, toY)) && layer == this.rings.at(this.cosine(toX, toY))) {
+                    this.patch(filter, turn, layer, x, y, toX, toY);
+                    continue;
+                }
+                for (int row = y; row < toY; row++) {
+                    int from = x, last = this.rings.at(this.cosine(x + 0.5, row + 0.5));
+                    for (int k = x + 1; k <= toX; k++) {
+                        int next = k == toX ? Integer.MIN_VALUE : this.rings.at(this.cosine(k + 0.5, row + 0.5));
+                        if (next == last) continue;
+                        this.patch(filter, turn, last, from, row, k, row + 1);
+                        from = k;
+                        last = next;
+                    }
+                }
+            }
+        }
+
+        /// Whether the disc is there, or right opposite it (a circle may be within the patch).
+        private boolean holds(int x, int y, int toX, int toY) {
+            if (Math.abs(this.ahead) < 1.0E-3) return false;
+            double cx = this.width / 2.0 * (1.0 + this.across / this.ahead / this.tanX), cy = this.height / 2.0 * (1.0 - this.high / this.ahead / this.tanY);
+            return cx >= x - 1 && cx <= toX + 1 && cy >= y - 1 && cy <= toY + 1;
+        }
+
+        private void patch(Patches filter, Patches turn, int layer, int x, int y, int toX, int toY) {
+            if (layer < 0) return;
+            double a = this.shows(x, y), b = this.shows(x, toY), c = this.shows(toX, toY), d = this.shows(toX, y);
+            int colour = CosmicClaim.filter(layer);
+            if (colour != 0xFFFFFF) filter.add(x, y, toX, toY, CosmicClaim.tinted(colour, a), CosmicClaim.tinted(colour, b), CosmicClaim.tinted(colour, c), CosmicClaim.tinted(colour, d));
+            if (layer == CosmicClaim.INVERTS) turn.add(x, y, toX, toY, CosmicClaim.turned(a), CosmicClaim.turned(b), CosmicClaim.turned(c), CosmicClaim.turned(d));
+        }
+
+        private double shows(double x, double y) {
+            return this.shows * CosmicClaim.toward(this.cosine(x, y));
+        }
     }
 
-    /// The shells as it comes down, or the one ring as it goes off.
-    //? if >=26.1 {
-    /*private static void screen(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
-    *///?} else {
-    private static void screen(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
-    //?}
-        if (t < CosmicClaim.LAND) {
-            shells(graphics, width, height, cx, cy, t, scale, seen);
-            return;
+    /// Patches of the screen, a colour at each of their corners (left top, left bottom, right bottom, right top).
+    private static final class Patches {
+        private final boolean invert;
+        private int[] all = new int[8 * 1024];
+        private int count;
+
+        private Patches(boolean invert) {
+            this.invert = invert;
         }
-        double reach = seen.edge();
-        ring(graphics, width, height, cx, cy, reach * CosmicClaim.flash(t, false), reach * CosmicClaim.flash(t, true), 0xFFFFFF, true, seen);
+
+        private void add(int x, int y, int toX, int toY, int a, int b, int c, int d) {
+            if (this.count == this.all.length) this.all = java.util.Arrays.copyOf(this.all, this.count * 2);
+            for (int value : new int[]{x, y, toX, toY, a, b, c, d}) this.all[this.count++] = value;
+        }
+
+        private void into(com.mojang.blaze3d.vertex.VertexConsumer out, float z) {
+            for (int k = 0; k < this.count; k += 8) {
+                int x = this.all[k], y = this.all[k + 1], toX = this.all[k + 2], toY = this.all[k + 3];
+                out.addVertex(x, y, z).setColor(0xFF000000 | this.all[k + 4]);
+                out.addVertex(x, toY, z).setColor(0xFF000000 | this.all[k + 5]);
+                out.addVertex(toX, toY, z).setColor(0xFF000000 | this.all[k + 6]);
+                out.addVertex(toX, y, z).setColor(0xFF000000 | this.all[k + 7]);
+            }
+        }
     }
 
     //? if >=26.1 {
-    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
-    *///?} else {
-    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
-    //?}
-        // (seen whole, the first of them grows out from the disc instead)
-        if (seen.whole() && t <= CosmicClaim.shellCloses(0)) {
-            ring(graphics, width, height, cx, cy, seen.edge() * CosmicClaim.grows(t), 0.0, CosmicClaim.filter(0), false, seen);
-            return;
-        }
-        // From the innermost circle still closing out: each one's colour within it, up to the one inside it
-        int k = seen.whole() ? 0 : -1;
-        while (k < CosmicClaim.LAYERS && CosmicClaim.layer(t, k) <= 0.0F) k++;
-        double hole = 0.0;
-        for (; k < CosmicClaim.LAYERS; k++) {
-            // (one that hasn't set off is at the edge still, and so are those after it)
-            boolean waits = t <= CosmicClaim.shellCloses(k);
-            double r = waits ? seen.edge() : Math.min(seen.edge(), CosmicClaim.layer(t, k) * scale);
-            // (nothing within the Veil)
-            if (k >= 0) ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS, seen);
-            if (waits) return;
-            hole = r;
-        }
+    /*private static void draw(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, Patches patches) {
+        if (patches.count == 0) return;
+        ((me.gv0id.arbalests.mixin.client.GuiStateAccessor) graphics).arbalests$state().addGuiElement(new Element(patches, new net.minecraft.client.gui.navigation.ScreenRectangle(0, 0, width, height)));
     }
+    *///?} else if >=1.21.6 {
+    /*private static void draw(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, Patches patches) {
+        if (patches.count == 0) return;
+        ((me.gv0id.arbalests.mixin.client.GuiStateAccessor) graphics).arbalests$state().submitGuiElement(new Element(patches, new net.minecraft.client.gui.navigation.ScreenRectangle(0, 0, width, height)));
+    }
+    *///?} else if >=1.21.2 {
+    private static void draw(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, Patches patches) {
+        if (patches.count == 0) return;
+        graphics.drawSpecial(buffers -> patches.into(buffers.getBuffer(patches.invert ? INVERT : FILTER), 0.0F));
+    }
+    //?} else {
+    /*private static void draw(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, Patches patches) {
+        if (patches.count == 0) return;
+        patches.into(graphics.bufferSource().getBuffer(patches.invert ? INVERT : FILTER), 0.0F);
+    }
+    *///?}
 
-    /// A ring of a colour (as a filter), or with its colours turned round.
-    //? if >=26.1 {
-    /*private static void ring(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, boolean turned, Seen seen) {
-    *///?} else {
-    private static void ring(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, boolean turned, Seen seen) {
-    //?}
-        if (colour != 0xFFFFFF) circle(graphics, width, height, cx, cy, r, hole, 0xFF000000 | CosmicClaim.tinted(colour, seen.shows()), false);
-        if (turned) circle(graphics, width, height, cx, cy, r, hole, 0xFF000000 | CosmicClaim.turned(seen.shows()), true);
+    //? if >=1.21.6 {
+    /*private record Element(Patches patches, net.minecraft.client.gui.navigation.ScreenRectangle bounds)
+            //? if >=26.1 {
+            /^implements net.minecraft.client.renderer.state.gui.GuiElementRenderState {
+            ^///?} else {
+            implements net.minecraft.client.gui.render.state.GuiElementRenderState {
+            //?}
+        @Override
+        //? if >=1.21.9 {
+        /^public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer out) {
+            this.patches.into(out, 0.0F);
+        }
+        ^///?} else {
+        public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer out, float z) {
+            this.patches.into(out, z);
+        }
+        //?}
+
+        @Override
+        //? if >=26.4 {
+        /^public net.minecraft.client.gui.GuiPipeline pipeline() {
+        ^///?} else if >=26.3 {
+        /^public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline() {
+        ^///?} else {
+        public com.mojang.blaze3d.pipeline.RenderPipeline pipeline() {
+        //?}
+            return this.patches.invert ? INVERT : FILTER;
+        }
+
+        @Override
+        public net.minecraft.client.gui.render.TextureSetup textureSetup() {
+            return net.minecraft.client.gui.render.TextureSetup.noTexture();
+        }
+
+        @Override
+        public net.minecraft.client.gui.navigation.ScreenRectangle scissorArea() {
+            return null;
+        }
     }
+    *///?}
 }
