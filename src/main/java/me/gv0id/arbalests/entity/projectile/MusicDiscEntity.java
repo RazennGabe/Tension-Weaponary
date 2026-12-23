@@ -1053,20 +1053,79 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return best;
     }
 
-    /// Whether a disc out flying has got too far from its thrower, still heading away: TECH_LEASH blocks, or
-    /// GLIDER_LEASH chasing an elytra flier.
-    private boolean pastTechLeash() {
-        // (sent off by its owner's compass, it goes as far as they pointed; a true Cosmic Disc has no such edge, its
-        // chunks kept loaded round it as it goes)
-        if (this.sentOut || this.isCosmicDisc()) return false;
-        // (any disc out flying, not just on a run; not one coming home, lying about or waiting to be claimed)
-        if (this.returning() || this.isInert() || this.grounded || this.inGroundTime > 0 || this.ghost) return false;
+    /// The thrower of a disc out flying that is held to a range (none for a disc sent off by its owner's compass, a
+    /// true Cosmic Disc, one coming home, lying about, waiting to be claimed or passing through things), or null.
+    @Nullable
+    private Entity rangeOwner() {
+        // (sent off by its owner's compass, it goes as far as they pointed; a true Cosmic Disc has its own rule, see
+        // outOfOwnersSight)
+        if (this.sentOut || this.isCosmicDisc()) return null;
+        if (this.returning() || this.isInert() || this.grounded || this.inGroundTime > 0 || this.ghost) return null;
         Entity owner = this.getOwner();
-        if (owner == null || owner.level() != this.level()) return false;
-        Vec3 away = this.position().subtract(owner.position());
-        double leash = this.chasingGlider() ? GLIDER_LEASH : TECH_LEASH;
-        return away.lengthSqr() > leash * leash && this.getDeltaMovement().dot(away) > 0.0;
+        return owner == null || owner.level() != this.level() ? null : owner;
     }
+
+    /// Holds a disc out flying to its thrower: past TECH_LEASH blocks (GLIDER_LEASH chasing an elytra flier) it is
+    /// pulled back toward them, harder the further out; at the edge of their render distance it ricochets back as off
+    /// a wall; still out there a while after, it gives up and comes home.
+    private void tickRange() {
+        Entity owner = this.rangeOwner();
+        if (owner == null) {
+            this.outOfRangeTicks = 0;
+            this.rangeBounces = 0;
+            return;
+        }
+        Vec3 away = this.position().subtract(owner.position());
+        double distance = away.length();
+        double leash = this.chasingGlider() ? GLIDER_LEASH : TECH_LEASH;
+        if (distance <= leash) {
+            this.outOfRangeTicks = 0;
+            this.rangeBounces = 0;
+            return;
+        }
+        Vec3 home = away.scale(-1.0 / distance);
+        // The pull home
+        double pull = Math.min(RANGE_PULL_MAX, RANGE_PULL * (distance - leash) / leash);
+        this.setDeltaMovement(this.getDeltaMovement().add(home.scale(pull)));
+        if (this.trackHeading != null) this.trackHeading = this.trackHeading.add(home.scale(pull * 2.0)).normalize();
+        this.markMoved();
+        double sight = this.ownersSight(owner);
+        if (distance <= sight) {
+            this.outOfRangeTicks = 0;
+            return;
+        }
+        // Past their render distance: ricochet back (once it heads out), and if it is still out there a while later,
+        // come home
+        if (this.getDeltaMovement().dot(away) > 0.0) {
+            this.bounceOffLeash();
+            this.rangeBounces++;
+        }
+        if (++this.outOfRangeTicks > RANGE_GIVE_UP_TICKS || this.rangeBounces > RANGE_GIVE_UP_BOUNCES) {
+            this.outOfRangeTicks = 0;
+            this.rangeBounces = 0;
+            this.stopTracking();
+            this.BOOMERANG = true;
+            this.countDown = 0;
+        }
+    }
+
+    /// How far its thrower sees (blocks): their render distance less a chunk; 128 for anyone else.
+    private double ownersSight(Entity owner) {
+        if (owner instanceof ServerPlayer player && this.level() instanceof ServerLevel level) {
+            int chunks = Math.min(level.getServer().getPlayerList().getViewDistance(), player.requestedViewDistance());
+            return Math.max(2, chunks - 1) * 16.0;
+        }
+        return 128.0;
+    }
+
+    private int outOfRangeTicks;
+    private int rangeBounces;
+    /// The pull home past the leash (speed added a tick, per leash length further out; at most).
+    private static final double RANGE_PULL = 0.06;
+    private static final double RANGE_PULL_MAX = 0.12;
+    /// Out of its thrower's sight this long (ticks), or ricocheted back this many times, it comes home.
+    private static final int RANGE_GIVE_UP_TICKS = 20;
+    private static final int RANGE_GIVE_UP_BOUNCES = 2;
 
     /// Bounces the disc back in off the edge of its range: what of its speed heads away from its thrower is turned
     /// round, with a wall bounce's boom and sound. A run goes on, its way turned the same (a target past the edge is
@@ -1079,7 +1138,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         double out = velocity.dot(normal);
         Vec3 bounced = velocity.subtract(normal.scale(2.0 * out));
         this.setDeltaMovement(bounced);
-        if (this.trackTarget != null && this.trackTarget.distanceToSqr(owner) > TECH_LEASH * TECH_LEASH && !this.chasingGlider()) {
+        if (this.trackTarget != null && this.trackTarget.distanceTo(owner) > this.ownersSight(owner)) {
             this.trackTarget = null;
             this.trackHeading = bounced.normalize();
         } else if (this.trackHeading != null) {
@@ -1101,11 +1160,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // (time spent chasing an elytra flier doesn't count: that lasts until it catches or loses them)
         if (this.isCosmic() && this.isTracking() && !this.chasingGlider() && ++this.cosmicRunTicks > COSMIC_RUN_LIMIT) {
             this.stopTracking();
-            return;
-        }
-        if (this.pastTechLeash()) {
-            // Too far from its thrower: it bounces back off the edge of its range, as off a wall, and flies on
-            this.bounceOffLeash();
             return;
         }
         if (this.isTracking() && this.BOOMERANG && (this.dealtDamage < 1 || this.countDown < 1)) {
@@ -1677,6 +1731,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.tickEcho();
             this.tickPowderSnow();
             if (this.pendingHitTicks > 0) this.watchHit();
+            this.tickRange();
             this.tickTracking();
             this.getEntityData().set(CURVING, this.isTracking());
         }
@@ -2785,14 +2840,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.trackHeading = null;
                 this.trackClosest = Double.MAX_VALUE;
                 if (cosmic) this.getEntityData().set(COSMIC, true);
-                this.dealtDamage = Math.max(this.dealtDamage, 1);
                 this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
                 return;
             }
             // Out of targets before its last: it picks a new way from where its flicker looks (a rainbow disc once)
             if ((cosmic || this.chain.size() < RAINBOW_CHAIN) && this.lookRetarget()) {
                 if (cosmic) this.getEntityData().set(COSMIC, true);
-                this.dealtDamage = Math.max(this.dealtDamage, 1);
                 this.impactSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_HIT, HIT_VOLUME, 1.0F);
                 return;
             }
@@ -2802,7 +2855,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.trackHeading = way.lengthSqr() > 1.0E-6 ? way.normalize() : null;
                 if (this.trackHeading != null) {
                     this.getEntityData().set(COSMIC, true);
-                    this.dealtDamage = Math.max(this.dealtDamage, 1);
                 } else {
                     this.spend();
                 }
