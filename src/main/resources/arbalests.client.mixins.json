@@ -14,7 +14,7 @@
     "ParticleEngineCosmicMixin",
     "RecoveryCompassMixin",
     "RenderTypeInvoker",
-    "SectionCompilerMixin",
+    "RenderRegionMixin",
     "ShaderProgramKeysMixin",
     "SoundManagerMixin"
   ],

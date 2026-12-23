@@ -16,7 +16,7 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 
 /// The ground round a new Cosmic Disc waiting for its owner quakes as they come near: the top blocks of the ground
-/// round it are taken out of the terrain (see SectionCompilerMixin) and drawn by the disc instead (see
+/// round it are taken out of the terrain (see RenderRegionMixin) and drawn by the disc instead (see
 /// MusicDiscEntityRenderer). Some of them at a time, changing as it goes, bob up a little each on its own; each of
 /// its shockwaves runs out through the ground as a wave, lifting the blocks it passes (not every one). Looking at the
 /// disc shakes the camera a little, a shockwave more. Purely visual, on this client.

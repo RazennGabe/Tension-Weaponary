@@ -3065,7 +3065,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A waiting Cosmic Disc draws the quaking ground round it: it is drawn while any of that is in view.
     public net.minecraft.world.phys.AABB cullingBox() {
-        return this.isInert() && this.isCosmicDisc() ? this.getBoundingBox().inflate(4.0, 4.0, 4.0) : this.getBoundingBox();
+        // (the ground it draws reaches 7 blocks out, and rises and floats it up to 2)
+        return this.isInert() && this.isCosmicDisc() ? this.getBoundingBox().inflate(8.5, 4.0, 8.5) : this.getBoundingBox();
     }
 
     //? if <1.21.2 {
