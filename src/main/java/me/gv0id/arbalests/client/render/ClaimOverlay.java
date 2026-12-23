@@ -10,9 +10,10 @@ import net.minecraft.world.phys.Vec3;
 /// passes through the sphere, but for the ground inside the second circle. Worked out over the screen in small cells:
 /// each cell's ray through the sphere and onto the ground (flat, at the disc's height).
 public final class ClaimOverlay {
-    /// Its colour and how strong it is (0-255), and how many cells across the screen it is worked out in.
-    private static final int GREEN = 0x30FF60;
-    private static final int ALPHA = 0x60;
+    /// Its colour and how strong it is (0-255), and how many cells across the screen it is worked out in: a dark
+    /// green, so it darkens what it covers as much as it tints it.
+    private static final int GREEN = 0x0C3A16;
+    private static final int ALPHA = 0x70;
     private static final int CELLS = 160;
 
     private ClaimOverlay() {
