@@ -37,6 +37,16 @@ public final class ExplosionShakes {
         CameraShake.offer(CLAIM * left, 2.0F - 1.2F * left);
     }
 
+    /// While it is looked at, from however far, before that gets there and after: a tremble (degrees), as looking at the
+    /// disc waiting gives (see QuakingGround), hardly any from far off.
+    private static final float CLAIM_LOOK = 0.18F;
+    private static final float CLAIM_LOOK_FAR = 0.06F;
+
+    public static void claimLooked(net.minecraft.world.phys.Vec3 middle, double distance) {
+        if (!CameraShake.inView(middle.x, middle.y, middle.z)) return;
+        CameraShake.offer(CLAIM_LOOK_FAR + (CLAIM_LOOK - CLAIM_LOOK_FAR) * (float) (1.0 / (1.0 + distance / CLAIM_HALVED)), 0.3F);
+    }
+
     public static void at(double x, double y, double z, int kind) {
         float[] shake = SHAKES[kind];
         CameraShake.explosion(x, y, z, shake[0], shake[1], shake[2]);

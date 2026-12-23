@@ -272,9 +272,11 @@ public class CosmicSphereEntity extends Entity {
     private boolean heard;
 
     private void arrive() {
-        if (this.heard || !this.level().isClientSide()) return;
+        if (!this.level().isClientSide()) return;
         double distance = me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre);
-        if (distance > this.farRadius(0.0F)) return;
+        // (a tremble meanwhile, as long as there is a boom to look at: it stays longer from far off)
+        if (this.tickCount % 4 == 0 && this.tickCount < (distance > MAX_RADIUS + sight() ? GONE : MEET)) me.gv0id.arbalests.client.render.ExplosionShakes.claimLooked(this.centre, distance);
+        if (this.heard || distance > this.farRadius(0.0F)) return;
         this.heard = true;
         me.gv0id.arbalests.client.render.ExplosionShakes.claimed(distance);
         me.gv0id.arbalests.client.sound.ClaimBoomSound.play(this.centre.x, this.centre.y, this.centre.z);
