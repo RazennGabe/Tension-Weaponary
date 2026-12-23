@@ -129,7 +129,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
             poseStack.translate(ox, oy, oz);
             poseStack.scale(COVER, COVER, COVER);
             poseStack.translate(-0.5, -0.5, -0.5);
-            MultiBufferSource into = white > 0.0F ? type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), white(ox - sight.x(), oy - sight.y(), oz - sight.z(), white)) : starfield;
+            MultiBufferSource into = white > 0.0F ? type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), white(state, ox - sight.x(), oy - sight.y(), oz - sight.z(), white)) : starfield;
             net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(odd.state(), poseStack, into, 0xF000F0, OverlayTexture.NO_OVERLAY);
             poseStack.popPose();
         }
@@ -205,7 +205,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         float x = (float) (state.xs[k] - state.cx), y = (float) (state.ys[k] - state.cy), z = (float) (state.zs[k] - state.cz);
         if (!sight.shows(x + 0.5, y + 0.5, z + 0.5)) return;
         int open = state.faces[k];
-        int c = shows > 0.0F ? white(x - sight.x(), y - sight.y(), z - sight.z(), shows) : 0;
+        int c = shows > 0.0F ? white(state, x - sight.x(), y - sight.y(), z - sight.z(), shows) : 0;
         // Further off it stands out more from the block (depth is told apart less finely there)
         double away = sight.distance(x + 0.5, y + 0.5, z + 0.5);
         float g = (COVER - 1.0F) / 2.0F + (float) (away * away * 2.0E-6);
@@ -230,9 +230,10 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
 
     /// The white of the edges, this much of it, seen this way from the camera: a touch blue here, a touch purple there (as
     /// the cosmic particles are), drifting (as in starfield_legacy.fsh).
-    private static int white(double x, double y, double z, float shows) {
+    private static int white(State state, double x, double y, double z, float shows) {
         double away = Math.max(1.0E-3, Math.sqrt(x * x + y * y + z * z));
-        double time = (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000.0;
+        // (by its own age: still while the game is frozen)
+        double time = state.ageInTicks / 20.0;
         double a = Math.sin(6.2831853 * ((x + z) / away * 0.9 + y / away * 0.6 + time * 0.25));
         double b = Math.sin(6.2831853 * ((z - x) / away * 0.5 + y / away * 0.9 + time * 0.16));
         double purple = 0.5 + 0.3 * a + 0.2 * b;
@@ -358,7 +359,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
                 double[] c = corners[i < 4 ? i : 7 - i];
                 double cos = Math.cos(c[0]) * c[1], sin = Math.sin(c[0]) * c[1];
                 double x = nx * middle + ax * cos + bx * sin - sight.x(), y = ny * middle + ay * cos + by * sin - sight.y(), z = nz * middle + az * cos + bz * sin - sight.z();
-                int white = white(x, y, z, 1.0F);
+                int white = white(state, x, y, z, 1.0F);
                 double nearer = nearer(x, y, z);
                 out.addVertex(pose, (float) (state.ox + sight.x() + x * nearer), (float) (state.oy + sight.y() + y * nearer), (float) (state.oz + sight.z() + z * nearer))
                         .setColor(white >> 16 & 0xFF, white >> 8 & 0xFF, white & 0xFF, (int) (255 * state.wall));

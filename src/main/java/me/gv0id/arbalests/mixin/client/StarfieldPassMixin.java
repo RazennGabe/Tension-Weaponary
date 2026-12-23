@@ -13,7 +13,8 @@ public class StarfieldPassMixin {
     @Inject(method = "renderLevel", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;applyModelViewMatrix()V", ordinal = 0, shift = At.Shift.AFTER))
     private void arbalests$starfield(net.minecraft.client.DeltaTracker delta, boolean outline, net.minecraft.client.Camera camera, net.minecraft.client.renderer.GameRenderer gameRenderer,
                                      net.minecraft.client.renderer.LightTexture lightTexture, org.joml.Matrix4f view, org.joml.Matrix4f projection, CallbackInfo ci) {
-        me.gv0id.arbalests.client.render.StarfieldPass.render(camera, delta.getGameTimeDeltaPartialTick(true));
+        // (false: standing still while the game is frozen, as the discs do; it went back and forth over the same tick)
+        me.gv0id.arbalests.client.render.StarfieldPass.render(camera, delta.getGameTimeDeltaPartialTick(false));
     }
 }
 *///?} else {
