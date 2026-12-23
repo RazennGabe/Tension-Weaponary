@@ -59,8 +59,12 @@ public final class QuakingGround {
 
     /// The share of the time a block shows the starfield at most (right by the disc, its owner right by it), and how
     /// slowly blocks take turns at it.
-    private static final float COSMIC_SHARE = 0.55F;
     private static final float COSMIC_SPEED = 0.02F;
+    /// The starfield spreads out round the disc as its owner closes in: a circle this wide (blocks) with them right by
+    /// it, breathing in and out a little; each shockwave's front runs out through the ground as a ring of it too.
+    private static final float COSMIC_REACH = 5.5F;
+    private static final float COSMIC_BREATH = 0.5F;
+    private static final float COSMIC_FRONT = 0.6F;
     /// How far round the disc the ground rises under it (blocks), and how high in the middle with its owner right by.
     private static final float CENTER_RADIUS = 2.6F;
     private static final float CENTER_RISE = 0.7F;
@@ -79,6 +83,8 @@ public final class QuakingGround {
         final long[] waveAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
         final int[] waveNumber = new int[4];
         float nearness;
+        /// How far the starfield has spread from the disc (eased toward where it should be).
+        float cosmicRadius, cosmicRadiusO;
     }
 
     private static final Map<Integer, Integer> HEARD_WAVES = new HashMap<>();
@@ -104,6 +110,8 @@ public final class QuakingGround {
         }
         if (quake == null) return;
         quake.nearness = nearness;
+        quake.cosmicRadiusO = quake.cosmicRadius;
+        quake.cosmicRadius += (COSMIC_REACH * nearness * (float) Math.sqrt(nearness) - quake.cosmicRadius) * 0.08F;
         if (waved) {
             System.arraycopy(quake.waveAt, 0, quake.waveAt, 1, quake.waveAt.length - 1);
             System.arraycopy(quake.waveNumber, 0, quake.waveNumber, 1, quake.waveNumber.length - 1);
@@ -169,7 +177,10 @@ public final class QuakingGround {
         float time = disc.level().getGameTime() + partialTick;
         float jitter = JITTER * quake.nearness;
         float wave = WAVE * (0.5F + quake.nearness);
+        float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
+        if (cosmicRadius > 0.05F) cosmicRadius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, cosmicRadius);
         for (Block block : quake.blocks) {
+            boolean cosmic = block.distance() < cosmicRadius;
             // Its turn at bobbing: a slow wave of its own, only its top part counts (so a few at a time, taking turns)
             float turn = Mth.sin(time * block.turnSpeed() + block.turnPhase());
             float on = Mth.clamp((turn - TURN_OVER) / (1.0F - TURN_OVER), 0.0F, 1.0F);
@@ -182,13 +193,11 @@ public final class QuakingGround {
                 if (quake.waveAt[k] == Long.MIN_VALUE || since < 0.0F) continue;
                 float off = (block.distance() - since * WAVE_SPEED) / WAVE_WIDTH;
                 if (off < -3.0F || off > 3.0F) continue;
+                if (Math.abs(off * WAVE_WIDTH) < COSMIC_FRONT) cosmic = true;
                 if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
                 float fade = 1.0F - block.distance() / (RADIUS + 2.0F);
                 lift += wave * fade * (float) Math.exp(-off * off);
             }
-            // Its turn at the starfield: more of the time the nearer its owner is and the nearer it is to the disc
-            float share = COSMIC_SHARE * quake.nearness * (1.0F - block.distance() / (RADIUS + 1.0F));
-            boolean cosmic = share > 0.0F && Mth.sin(time * block.cosmicSpeed() + block.cosmicPhase()) > Mth.cos((float) Math.PI * share);
             // The middle of the ground rises up under the disc as its owner closes in
             if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * quake.nearness * quake.nearness * (1.0F - block.distance() / CENTER_RADIUS);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
