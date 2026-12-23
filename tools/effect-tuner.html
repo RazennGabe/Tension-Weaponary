@@ -246,8 +246,8 @@ function lift(x, z, d, tt, nearness) {
  for (const k of cracks) { const c = k.map.get(x + ',' + z); if (!c) continue; const off = (c[0] - k.front) / (V.CRACK_WIDTH * (tt >= 0 ? 1.6 : 1)); highest = Math.max(highest, c[1] * (tt >= 0 ? pull(tt, c[0]) : 1) * Math.exp(-off * off)); }
  l += V.CRACK_LIFT * (tt >= 0 ? Math.max(ramp(nearness), 0.4) : r) * 0.8 * highest;
  // (behind each shockwave's ring, and behind the landing's)
- const wave = V.WAVE * Math.min(1, nearness * 5) * (0.5 + 0.5 * ramp(nearness)), a = Math.atan2(z, x);
- const lifts = tt >= V.LAND ? [[7, shockLift(tt, d)]] : tt >= 0 ? [] : waveAt.map(([at, n]) => { const off = (d - (tt - at) * V.WAVE_SPEED + V.WAVE_BEHIND) / 1.1; return [n, tt < at || Math.abs(off) > 3 ? 0 : wave * Math.exp(-off * off)]; });
+ const wave = V.WAVE * settled(tt) * Math.min(1, nearness * 5) * (0.5 + 0.5 * ramp(nearness)), a = Math.atan2(z, x);
+ const lifts = tt >= V.LAND ? [[7, shockLift(tt, d)]] : waveAt.map(([at, n]) => { const off = (d - (tt - at) * V.WAVE_SPEED + V.WAVE_BEHIND) / 1.1; return [n, tt < at || Math.abs(off) > 3 ? 0 : wave * Math.exp(-off * off)]; });
  for (const [n, up] of lifts) {
   if (up <= 0 || hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
   const bend = 0.5 * Math.sin(a * 3 + n * 2.4) + 0.3 * Math.sin(a * 5 - n * 1.7) + 0.2 * Math.sin(a * 9 + n * 4.1);
@@ -258,17 +258,24 @@ function lift(x, z, d, tt, nearness) {
  return l;
 }
 
-// Pulses: worked out over the timeline from the nearness, as the server sends them
+// Shockwaves: two makers taking turns, each setting one off every other time. One that is out keeps the time it set off
+// at, wherever you go meanwhile (they were all worked out anew for where you are, and snapped back).
+const settled = tt => tt < 0 ? 1 : Math.max(0, 1 - tt / 8);
+const pulseEvery = nearness => Math.round(V.RESTING_WAVE_FAR + (V.RESTING_WAVE_NEAR - V.RESTING_WAVE_FAR) * ramp(nearness));
+let out = [], outAt = 1e9, due = 0, count = 0;
 function pulses(tt, nearness) {
- const list = []; let at = -100; let n = 0;
- const {FADE} = T();
- while (at <= tt) {
-  if (at >= 0) break;
-  list.push([at, n++]);
-  at += Math.round(V.RESTING_WAVE_FAR + (V.RESTING_WAVE_NEAR - V.RESTING_WAVE_FAR) * ramp(nearness));
+ const every = pulseEvery(nearness);
+ if (tt < outAt || tt - outAt > 20) {
+  // Jumped along the timeline: as if you had been standing here all along
+  out = []; count = 0; due = outAt = -200;
  }
- if (tt >= V.LAND) list.push([V.LAND, 999]);
- return list.filter(([a]) => (tt - a) * V.WAVE_SPEED < V.WAVE_REACH + 5 && !(tt >= 0 && a < V.LAND));
+ // (sooner if you have come nearer since the last)
+ if (out.length) due = Math.min(due, Math.max(outAt, out[out.length - 1][0] + every));
+ // (even ones are the first maker's, odd ones the second's)
+ while (due <= tt && due < 0) { out.push([due, count++]); due += every; }
+ outAt = tt;
+ out = out.filter(([a], i) => i === out.length - 1 || (tt - a) * V.WAVE_SPEED < V.WAVE_REACH + 5);
+ return tt < 8 ? out : [];
 }
 
 // White edges of stretches of starfield [from, to, how white], only round the outside of all of them together: one
@@ -341,7 +348,7 @@ function draw() {
  // The starfield, all of it one shape (as the shader draws it): the Core or landing shockwave, the pulses, the Bloom
  const fields = [];
  if (cR > vR && cR > 0) fields.push([Math.max(0, vR), cR, tt >= V.LAND ? 1 : 0]);
- if (tt < 0) for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
+ for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH) * settled(tt); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
  if (tt >= EXPAND) {
   const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
   if (b < meet) {
@@ -432,7 +439,7 @@ $('click').addEventListener('click', () => { t = 0; if (!playing) $('play').clic
 $('reset').addEventListener('click', () => { V = {...D}; document.querySelectorAll('[id^=p-]').forEach(e => e.value = V[e.id.slice(2)]); sync(); });
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('out').textContent); $('copied').textContent = 'Copied. Paste it to Claude in the chat.'; } catch (e) { $('copied').textContent = 'Copy was blocked: select the text below and copy it by hand.'; } });
 let last = 0;
-function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > FLY + 40) t = -40; draw(); requestAnimationFrame(loop); }
+function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > FLY + 40) t = -80; draw(); requestAnimationFrame(loop); }
 let dragging = false;
 const toMap = e => { const r = top.getBoundingClientRect(), reach = +$('zoom').value, s = Math.min(r.width, r.height) / 2 / reach; return {x: (e.clientX - r.left - r.width / 2) / s, z: (e.clientY - r.top - r.height / 2) / s}; };
 top.addEventListener('pointerdown', e => { dragging = true; top.setPointerCapture(e.pointerId); you = toMap(e); draw(); });
