@@ -610,9 +610,9 @@ public final class QuakingGround {
                 float off = crack[0] - fronts[k];
                 off /= off > 0.0F ? tail : width;
                 float strength = pulled ? crack[1] * me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, crack[0]) : crack[1];
-                highest = Math.max(highest, strength * (float) Math.exp(-off * off));
+                highest = Math.max(highest, risen(block.pos(), quake.cracks[k], k, CRACK_LIFT * crackRamp * own * strength * (float) Math.exp(-off * off), pullIn));
             }
-            lift += Math.min(CRACK_HIGHEST, CRACK_LIFT * crackRamp * own * highest);
+            lift += highest;
             // The shockwaves running out through the ground (dying down at once as it is claimed)
             for (int k = 0; k < quake.waveAt.length && settled(claim) > 0.0F; k++) {
                 float since = time - quake.waveAt[k];
@@ -644,7 +644,7 @@ public final class QuakingGround {
                 if (off > 2.5F) break;
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                 float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
-                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = Math.min(CRACK_HIGHEST, CRACK_LIFT * much * own);
+                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = risen(block.pos(), quake.cracks[k], k, CRACK_LIFT * much * own, pullIn);
                 if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
@@ -681,6 +681,15 @@ public final class QuakingGround {
             quake.groundAt = Integer.MIN_VALUE;
         }
         drawn.addAll(lifted.values());
+        // (up more than a whole block: what is under it comes up with it, or there would be a gap)
+        for (int k = 0, count = drawn.size(); k < count; k++) {
+            Drawn block = drawn.get(k);
+            if (block.lift() <= 1.0F) continue;
+            BlockPos under = block.pos().below();
+            BlockState state = disc.level().getBlockState(under);
+            if (state.getRenderShape() != RenderShape.MODEL || !state.isCollisionShapeFullBlock(disc.level(), under)) state = block.state();
+            for (float lift = block.lift() - 1.0F; lift > 0.0F; lift--) drawn.add(new Drawn(block.pos(), state, lift, false));
+        }
         quake.drawn = drawn;
         return drawn;
     }
@@ -950,8 +959,23 @@ public final class QuakingGround {
     private static final float CRACK_BRANCH_STRENGTH = 0.7F;
     private static final float CRACK_FADE = 40.0F;
     private static final float CRACK_LIFT = 0.45F;
-    /// The highest a crack ever lifts a block (blocks): short of a whole one, or there would be a gap under it.
+    /// The highest a crack lifts a block (blocks), and as they run back in to a claimed disc; then some (this share) jump
+    /// higher than the rest: this many times as high at least and at most, and never more than this (blocks).
     private static final float CRACK_HIGHEST = 0.95F;
+    private static final float CRACK_HIGHEST_PULLED = 1.05F;
+    private static final float CRACK_JUMPS = 0.22F;
+    private static final float CRACK_JUMP_LEAST = 1.35F;
+    private static final float CRACK_JUMP_MOST = 1.8F;
+    private static final float CRACK_JUMP_HIGHEST = 1.9F;
+
+    /// How high a block really comes up, that crack k's wave lifts this high (pulled: how far they have turned round, 0 to 1).
+    private static float risen(BlockPos pos, Crack crack, int k, float lift, float pulled) {
+        if (pulled <= 0.0F) return Math.min(CRACK_HIGHEST, lift);
+        float picked = picked(pos, (int) crack.wave() * CRACKS + k) / CRACK_JUMPS;
+        boolean jumps = picked < 1.0F;
+        float times = jumps ? Mth.lerp(picked, CRACK_JUMP_LEAST, CRACK_JUMP_MOST) : 1.0F;
+        return Math.min(Mth.lerp(pulled, CRACK_HIGHEST, jumps ? CRACK_JUMP_HIGHEST : CRACK_HIGHEST_PULLED), lift * Mth.lerp(pulled, 1.0F, times));
+    }
     private static final float CRACK_SPEED = 0.6F;
     private static final float CRACK_WIDTH = 1.2F;
     private static final float CRACK_REPEAT = 84.0F;

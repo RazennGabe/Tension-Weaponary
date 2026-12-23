@@ -192,7 +192,7 @@ public final class CosmicClaim {
     /// a time (blocks), quicker and quicker.
     public static final float PULL = 130.0F;
     /// How much stronger they are then, and how near the disc they start to die down (blocks), to this much right at it.
-    public static final float PULL_STRENGTH = 3.2F;
+    public static final float PULL_STRENGTH = 3.9F;
     public static final float PULL_WEAK = 3.0F;
     public static final float PULL_CENTRE = 0.1F;
     /// How far behind such a wave its crack stays up (blocks), and how long after the click all this takes to come on (ticks).

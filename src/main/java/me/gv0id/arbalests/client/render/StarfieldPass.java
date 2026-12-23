@@ -112,7 +112,8 @@ public final class StarfieldPass {
                     net.minecraft.core.BlockPos beside = block.pos().relative(sides[side]);
                     float out = (block.lift() - lifts.getOrDefault(beside.asLong(), 0.0F)) * 16.0F;
                     if (out >= 1.0F && level.getBlockState(beside).isSolidRender(level, beside)) {
-                        starry = (16 - (int) out + Math.min(QuakingGround.SIDE_PIXELS, Math.max(1, (int) out / 2))) / 255.0F;
+                        // (none on one up more than a whole block: it is on what comes up under it)
+                        starry = Math.max(0, 16 - (int) out + Math.min(QuakingGround.SIDE_PIXELS, Math.max(1, (int) out / 2))) / 255.0F;
                     }
                 }
                 for (int k = side * 4; k < side * 4 + 4; k++) boxes.addVertex(corners[k][0], corners[k][1], corners[k][2]).setColor(share, whole, starry, 1.0F);
