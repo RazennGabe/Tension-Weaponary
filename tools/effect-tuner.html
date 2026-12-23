@@ -94,6 +94,7 @@ const P = [
   ['SECOND_GROW','Veil spread time',1,120,1,30,'CosmicClaim'],
   ['CORE_AHEAD','Core ahead of the Veil by',0,15,0.5,3,'CosmicClaim'],
   ['CLOSING','Closing time (Veil and each shell)',5,150,1,60,'CosmicClaim'],
+  ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,90,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
   ['COSMIC_REACH','Core while waiting (max)',0,12,0.1,5.5,'QuakingGround'],
@@ -158,7 +159,7 @@ const layer = (t, k) => t < shellCloses(k) ? 2 * V.SIZE : 2 * V.SIZE * closing((
 const coreR = (t, waiting) => {
  if (t < 0) return waiting;
  const v = V.SIZE * rising(Math.max(0, Math.min(1, t / V.SECOND_GROW)));
- return Math.min(Math.max(waiting, Math.min(V.SIZE, v + V.CORE_AHEAD)), layer(t, 0));
+ return Math.max(waiting, Math.min(V.SIZE, v + V.CORE_AHEAD)) * closing((t - shellCloses(0)) / V.CORE_CLOSING);
 };
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;

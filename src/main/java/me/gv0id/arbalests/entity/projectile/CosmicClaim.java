@@ -8,7 +8,8 @@ package me.gv0id.arbalests.entity.projectile;
 /// 2. The Core (starfield) and the Veil spread out together to X, and stop. Three shells wait at 2X, unseen: green, a
 ///    really dark purple and a really dark green (each darkening and tinting what is inside it). The Veil closes in
 ///    with the green one; as it gets down to X the purple starts closing in from 2X, then likewise the last, which
-///    meets the disc at the very spot it lands just as it touches down: LAND. The Core closes in with the green.
+///    meets the disc at the very spot it lands just as it touches down: LAND. The Core sets off with the
+///    Veil, slower.
 /// 3. LAND: a shockwave and a little bounce; EXPAND: a band of starfield sweeps out over the ground (see
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
@@ -23,6 +24,8 @@ public final class CosmicClaim {
     public static final float CORE_AHEAD = 3.0F;
     /// How long the Veil and each shell take to close in (ticks), and how steeply (fast, then slow).
     public static final int CLOSING = 60;
+    /// How long the Core takes (ticks): setting off with the Veil, slower, so a ring of starfield is left between them.
+    public static final int CORE_CLOSING = 90;
     public static final double CLOSE_K = 2.0;
     /// The shells, inside out (green, really dark purple, really dark green): each starts closing in from 2X as the
     /// one inside it gets down to X, the last meeting the disc as it lands; unseen at 2X, fully there by X (and never
@@ -81,11 +84,11 @@ public final class CosmicClaim {
     }
 
     /// The Core's radius, from what it was as the disc waited: spreading out to X just ahead of the Veil (which
-    /// clears it behind), then closing in with the first shell.
+    /// clears it behind), then closing in from the same moment as the Veil, slower.
     public static float first(float t, float waiting) {
         float veil = SIZE * rising(Math.max(0.0F, Math.min(1.0F, t / SECOND_GROW)));
         float core = Math.max(waiting, Math.min(SIZE, veil + CORE_AHEAD));
-        return Math.min(core, layer(t, 0));
+        return core * closing((t - shellCloses(0)) / CORE_CLOSING);
     }
 
     /// How high the disc is, from how high it floated as it waited: floating slowly down, then a little bounce.
