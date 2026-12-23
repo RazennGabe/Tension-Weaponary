@@ -26,10 +26,11 @@ public final class CosmicClaim {
     public static final double CLOSE_K = 2.0;
     /// The shells, inside out (green, really dark purple, really dark green): each starts closing in from 2X as the
     /// one inside it gets down to X, the last meeting the disc as it lands; unseen at 2X, fully there by X (and never
-    /// from inside it). Their colour (RGB) and how strong.
+    /// from inside it). Their colour (RGB: what is seen through
+    /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
     public static final int LAYERS = 3;
-    public static final int[] LAYER_COLOUR = {0x0C3A16, 0x1C0628, 0x031806};
-    public static final int LAYER_ALPHA = 0x70;
+    public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0x2A7A42};
+    public static final float LAYER_STRENGTH = 0.9F;
     public static final int EXPAND = LAND + 2;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;

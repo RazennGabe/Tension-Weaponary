@@ -95,7 +95,7 @@ const P = [
   ['CORE_AHEAD','Core ahead of the Veil by',0,15,0.5,3,'CosmicClaim'],
   ['CLOSING','Closing time (Veil and each shell)',5,150,1,60,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['LAYER_ALPHA','Shell strength (0-255)',0,255,1,112,'CosmicClaim'],
+  ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
   ['COSMIC_REACH','Core while waiting (max)',0,12,0.1,5.5,'QuakingGround'],
   ['COSMIC_BREATH','Core breathing',0,2,0.05,0.5,'QuakingGround']]],
  ['Ramp and pulses', [
@@ -273,13 +273,14 @@ function draw() {
  if (tt >= 0 && tt < V.LAND && vR > 0) { g.setLineDash([6, 5]); g.strokeStyle = '#9ad'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, vR * s, 0, 7); g.stroke(); g.setLineDash([]); }
  // Shells, as "you" see them
  const yd = Math.hypot(you.x, you.z);
- const cols = [[31, 138, 67], [90, 26, 122], [14, 90, 34]];
+ const cols = [[79, 191, 99], [107, 63, 156], [42, 122, 66]];
  if (tt >= 0 && tt < V.LAND && yd >= vR) {
   for (let k = 0; k < 3; k++) {
    const r = layer(tt, k); if (r <= 0) continue;
-   const shows = Math.max(0, Math.min(1, (2 * V.SIZE - r) / V.SIZE)), a = V.LAYER_ALPHA / 255 * shows;
+   const shows = Math.max(0, Math.min(1, (2 * V.SIZE - r) / V.SIZE)), a = V.LAYER_STRENGTH * shows;
    g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
-   g.fillStyle = `rgba(${cols[k]},${a})`; g.fillRect(0, 0, w, h); g.restore();
+   // (a colour filter: what is under it multiplied by its colour)
+   g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${cols[k].map(c => Math.round(255 - a * (255 - c)))})`; g.fillRect(0, 0, w, h); g.restore();
   }
  }
  // Outlines of every shell (thin, so their place shows even unseen)

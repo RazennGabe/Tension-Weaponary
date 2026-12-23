@@ -8,15 +8,90 @@ import net.minecraft.world.phys.Vec3;
 
 /// The shells closing in on a Cosmic Disc as it is claimed (see CosmicClaim), drawn flat on the screen: each a circle
 /// round where the disc is on the screen, as big as the shell looks from here, the Veil's circle cut out of its
-/// middle.
+/// middle. Each is a colour filter: what is behind it shows through in its colour, darker.
 public final class ClaimOverlay {
     /// How far ahead of the view the disc must be for its circles to be drawn (blocks).
     private static final double NEAREST = 0.5;
 
+    // How the shells are drawn: what is on the screen multiplied by their colour (a filter, not paint over it)
+    //? if >=26.4 {
+    /*private static final com.mojang.blaze3d.pipeline.RenderPipeline FILTER_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_filter"))
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withVertexShader("core/gui")
+            .withFragmentShader("core/gui")
+            .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(new com.mojang.renderpearl.api.pipeline.BlendFunction(
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO,
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE)))
+            .withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .build();
+    private static final net.minecraft.client.gui.GuiPipeline FILTER = net.minecraft.client.gui.GuiPipeline.of(() -> FILTER_PIPELINE);
+    *///?} else if >=26.3 {
+    /*private static final com.mojang.renderpearl.api.pipeline.RenderPipeline FILTER = com.mojang.renderpearl.api.pipeline.RenderPipeline.builder(me.gv0id.arbalests.mixin.client.GuiSnippetAccessor.arbalests$guiSnippet())
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_filter"))
+            .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(new com.mojang.renderpearl.api.pipeline.BlendFunction(
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO,
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE)))
+            .build();
+    *///?} else if >=26.2 {
+    /*private static final com.mojang.blaze3d.pipeline.RenderPipeline FILTER = com.mojang.blaze3d.pipeline.RenderPipeline.builder(me.gv0id.arbalests.mixin.client.GuiSnippetAccessor.arbalests$guiSnippet())
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_filter"))
+            .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.BlendFactor.DST_COLOR, com.mojang.blaze3d.platform.BlendFactor.ZERO,
+                    com.mojang.blaze3d.platform.BlendFactor.ZERO, com.mojang.blaze3d.platform.BlendFactor.ONE)))
+            .build();
+    *///?} else if >=1.21.5 {
+    /*private static final com.mojang.blaze3d.pipeline.RenderPipeline FILTER_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder(me.gv0id.arbalests.mixin.client.GuiSnippetAccessor.arbalests$guiSnippet())
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_filter"))
+            //? if >=26.1 {
+            /^.withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.SourceFactor.DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ZERO,
+                    com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE)))
+            ^///?} else {
+            .withBlend(new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.SourceFactor.DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ZERO,
+                    com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE))
+            //?}
+            .build();
+    //? if >=1.21.6 {
+    private static final com.mojang.blaze3d.pipeline.RenderPipeline FILTER = FILTER_PIPELINE;
+    //?} else {
+    /^private static final net.minecraft.client.renderer.RenderType FILTER = net.minecraft.client.renderer.RenderType.create("arbalests_claim_filter", 1536, FILTER_PIPELINE,
+            net.minecraft.client.renderer.RenderType.CompositeState.builder().createCompositeState(false));
+    ^///?}
+    *///?} else {
+    private static final net.minecraft.client.renderer.RenderType FILTER = net.minecraft.client.renderer.RenderType.create("arbalests_claim_filter",
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 1536,
+            net.minecraft.client.renderer.RenderType.CompositeState.builder()
+                    .setShaderState(net.minecraft.client.renderer.RenderStateShard.RENDERTYPE_GUI_SHADER)
+                    .setTransparencyState(new net.minecraft.client.renderer.RenderStateShard.TransparencyStateShard("arbalests_multiply", () -> {
+                        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                        com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(
+                                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.DST_COLOR, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ZERO,
+                                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ZERO, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
+                    }, () -> {
+                        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+                        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                    }))
+                    .createCompositeState(false));
+    //?}
+
     private ClaimOverlay() {
     }
 
-    /// A circle of radius r round (cx, cy), but for the circle of radius hole in its middle, row by row.
+    /// A shell's colour as a filter, showing this much (0 to 1): from white (nothing changed) to all of it.
+    private static int filter(int colour, float shows) {
+        int r = Math.round(255 - shows * (255 - (colour >> 16 & 255)));
+        int g = Math.round(255 - shows * (255 - (colour >> 8 & 255)));
+        int b = Math.round(255 - shows * (255 - (colour & 255)));
+        return 0xFF000000 | r << 16 | g << 8 | b;
+    }
+
+    /// A circle of radius r round (cx, cy), but for the circle of radius hole in its middle, row by row
+    /// (rows the same as the last drawn with it).
     //? if >=26.1 {
     /*private static void circle(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour) {
     *///?} else {
@@ -24,26 +99,35 @@ public final class ClaimOverlay {
     //?}
         if (r <= hole) return;
         int top = Math.max(0, (int) Math.floor(cy - r)), bottom = Math.min(height, (int) Math.ceil(cy + r));
-        for (int y = top; y < bottom; y++) {
-            double dy = y + 0.5 - cy;
-            double outer2 = r * r - dy * dy;
-            if (outer2 <= 0.0) continue;
-            double outer = Math.sqrt(outer2);
-            int from = clamp((int) Math.round(cx - outer), width), to = clamp((int) Math.round(cx + outer), width);
-            double inner2 = hole * hole - dy * dy;
-            if (inner2 <= 0.0) {
-                if (from < to) graphics.fill(from, y, to, y + 1, colour);
-                continue;
+        // (the stretch of rows being put together: from which row, and its spans: from, hole from, hole to, to)
+        int start = top, a = 0, b = 0, c = 0, d = 0;
+        for (int y = top; y <= bottom; y++) {
+            int from = 0, holeFrom = 0, holeTo = 0, to = 0;
+            double dy = y + 0.5 - cy, outer2 = r * r - dy * dy;
+            if (y < bottom && outer2 > 0.0) {
+                double outer = Math.sqrt(outer2), inner = Math.sqrt(Math.max(0.0, hole * hole - dy * dy));
+                from = clamp(cx - outer, width);
+                holeFrom = clamp(cx - inner, width);
+                holeTo = clamp(cx + inner, width);
+                to = clamp(cx + outer, width);
             }
-            double inner = Math.sqrt(inner2);
-            int holeFrom = clamp((int) Math.round(cx - inner), width), holeTo = clamp((int) Math.round(cx + inner), width);
-            if (from < holeFrom) graphics.fill(from, y, holeFrom, y + 1, colour);
-            if (holeTo < to) graphics.fill(holeTo, y, to, y + 1, colour);
+            if (y < bottom && from == a && holeFrom == b && holeTo == c && to == d) continue;
+            if (b == c) {
+                if (a < d) graphics.fill(FILTER, a, start, d, y, colour);
+            } else {
+                if (a < b) graphics.fill(FILTER, a, start, b, y, colour);
+                if (c < d) graphics.fill(FILTER, c, start, d, y, colour);
+            }
+            start = y;
+            a = from;
+            b = holeFrom;
+            c = holeTo;
+            d = to;
         }
     }
 
-    private static int clamp(int x, int width) {
-        return Math.max(0, Math.min(width, x));
+    private static int clamp(double x, int width) {
+        return (int) Math.round(Math.max(0.0, Math.min(width, x)));
     }
 
     //? if >=26.1 {
@@ -83,11 +167,26 @@ public final class ClaimOverlay {
             // (blocks there to GUI pixels)
             double scale = height / 2.0 / tanY / ahead;
             double hole = second * scale;
-            for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
-                int alpha = (int) (CosmicClaim.LAYER_ALPHA * CosmicClaim.layerShows(t, layer));
-                if (alpha <= 0) continue;
-                circle(graphics, width, height, cx, cy, CosmicClaim.layer(t, layer) * scale, hole, (alpha << 24) | CosmicClaim.LAYER_COLOUR[layer]);
-            }
+            //? if <1.21.2 {
+            /*// (all in one go, not each stretch drawn on its own)
+            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole));
+            *///?} else {
+            shells(graphics, width, height, cx, cy, t, scale, hole);
+            //?}
+            //? if >=1.21.2 && <1.21.6 {
+            graphics.flush();
+            //?}
+        }
+    }
+
+    //? if >=26.1 {
+    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
+    *///?} else {
+    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
+    //?}
+        for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
+            float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer);
+            if (shows > 0.0F) circle(graphics, width, height, cx, cy, CosmicClaim.layer(t, layer) * scale, hole, filter(CosmicClaim.LAYER_COLOUR[layer], shows));
         }
     }
 }

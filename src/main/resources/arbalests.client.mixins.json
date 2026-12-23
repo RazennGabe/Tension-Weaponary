@@ -16,6 +16,7 @@
     "RenderTypeInvoker",
     "RenderRegionMixin",
     "GuiClaimMixin",
+    "GuiSnippetAccessor",
     "ShaderProgramKeysMixin",
     "SoundManagerMixin"
   ],
