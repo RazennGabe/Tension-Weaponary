@@ -77,7 +77,7 @@ public final class StarfieldPass {
     }
 
     /// How far off its place in the texture's grid each lifted block is, into the colour of the depth's copy: a pixel's
-    /// share (0 to 1) wherever one of them is what shows, so the shader can follow their own pixels.
+    /// share (0 to 1, red) and whole pixels (green) wherever one of them is what shows, so the shader can follow their own.
     private static void grid(net.minecraft.world.phys.Vec3 eye, java.util.List<QuakingGround.Drawn> lifted) {
         depth.bindWrite(false);
         com.mojang.blaze3d.systems.RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
@@ -90,12 +90,12 @@ public final class StarfieldPass {
             // (just outside the block: further off, depth is told apart less finely)
             float g = 0.002F + (float) ((x * x + y * y + z * z) * 2.0E-6);
             float x0 = (float) x - g, y0 = (float) y - g, z0 = (float) z - g, x1 = (float) x + 1 + g, y1 = (float) y + 1 + g, z1 = (float) z + 1 + g;
-            float share = net.minecraft.util.Mth.frac(block.lift() * 16.0F);
+            float share = net.minecraft.util.Mth.frac(block.lift() * 16.0F), whole = Math.min(255, (int) (block.lift() * 16.0F)) / 255.0F;
             float[][] corners = {
                     {x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1},
                     {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}, {x1, y0, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1},
                     {x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {x1, y0, z1}};
-            for (float[] c : corners) boxes.addVertex(c[0], c[1], c[2]).setColor(share, 0.0F, 0.0F, 1.0F);
+            for (float[] c : corners) boxes.addVertex(c[0], c[1], c[2]).setColor(share, whole, 0.0F, 1.0F);
         }
         com.mojang.blaze3d.vertex.MeshData mesh = boxes.build();
         if (mesh == null) return;

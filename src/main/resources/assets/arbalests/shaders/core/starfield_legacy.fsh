@@ -151,6 +151,51 @@ vec2 inside(vec3 place, float join) {
     return vec2(all, white);
 }
 
+// Whether a block's edge pokes out here: past this pixel, along the side of the block it is on, the side ends and what
+// shows there is further back (not flat ground going on, nor another block standing up against it). One pixel wide: of the
+// two sides that meet at an edge, only the one turned more to the camera has it.
+bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
+    // (only on the flat sides of blocks)
+    if (ways.x + ways.y + ways.z != 2.0) return false;
+    vec3 out_of = (1.0 - ways) * -sign(place);
+    vec2 size = vec2(textureSize(Sampler0, 0));
+    float lift = texelFetch(Sampler3, pixel, 0).r;
+    lift += floor(texelFetch(Sampler3, pixel, 0).g * 255.0 + 0.5);
+    vec3 grid = (place + Eye) * PIXELS - vec3(0.0, lift, 0.0);
+    float plane = abs(dot(place, out_of)), error = 0.002 + dot(place, place) * 3.0e-6;
+    vec4 from = Forward * vec4(place, 1.0);
+    if (from.w < 0.01) return false;
+    vec2 at = (from.xy / from.w * 0.5 + 0.5) * size;
+    for (int k = 0; k < 3; k++) {
+        if (ways[k] < 0.5) continue;
+        for (float side = -1.0; side < 2.0; side += 2.0) {
+            vec3 beside = vec3(0.0);
+            beside[k] = side / PIXELS;
+            float border = place[k] + beside[k] * 0.5;
+            if (side * border < 0.0 && abs(border) > plane) continue;
+            vec4 to = Forward * vec4(place + beside, 1.0);
+            if (to.w < 0.01) continue;
+            vec2 next = (to.xy / to.w * 0.5 + 0.5) * size;
+            float far = distance(next, at), reach = 1.0 / PIXELS;
+            if (far < 1.0e-4) continue;
+            if (far < 1.5) {
+                // (a block's pixel is too thin there to tell: a pixel of the screen instead)
+                next = vec2(pixel) + 0.5 + (next - at) * 1.5 / far;
+                reach *= 1.5 / far;
+            } else {
+                // (where blocks and halves of them end: not every hole in a leaf)
+                float line = (grid[k] + side * 0.5) / 8.0;
+                if (abs(line - floor(line + 0.5)) > 0.03) continue;
+            }
+            if (next.x < 0.0 || next.y < 0.0 || next.x >= size.x || next.y >= size.y) continue;
+            float depth = texelFetch(Sampler0, ivec2(next), 0).r;
+            if (depth >= 1.0) return true;
+            if (dot(world(ivec2(next), depth) - raw, out_of) < -min(reach * 0.5, 0.3) - error) return true;
+        }
+    }
+    return false;
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(Sampler0, pixel, 0).r;
@@ -160,10 +205,12 @@ void main() {
     // (to the pixels of the screen beside it)
     vec3 across = along(pixel, depth, place, ivec2(1, 0)), up = along(pixel, depth, place, ivec2(0, 1));
     vec2 seen = screen;
-    vec3 ways = vec3(0.0);
+    vec3 ways = vec3(0.0), raw = place, sides;
+    vec3 middle_of = snapped(pixel, place, across, up, sides);
     bool whole = length(place) * 0.0015 < SMALLEST;
     if (whole) {
-        place = snapped(pixel, place, across, up, ways);
+        place = middle_of;
+        ways = sides;
         vec4 middle = Forward * vec4(place, 1.0);
         if (middle.w > 0.01) seen = middle.xy / middle.w * 0.5 + 0.5;
     }
@@ -195,6 +242,7 @@ void main() {
         }
         if (least < 0.0) white = 1.0;
     }
+    if (white < 1.0 && pokes(pixel, raw, place, sides)) white = 1.0;
 
     vec4 projected = vec4(seen, 0.0, 1.0);
     vec3 color = textureProj(Sampler1, projected).rgb * COLORS[0];

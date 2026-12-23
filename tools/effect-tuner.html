@@ -367,10 +367,10 @@ function draw() {
  const waiting = V.COSMIC_REACH * ramp(nearness) + (tt < V.LAND ? Math.sin((tt + 200) * 0.07) * V.COSMIC_BREATH * Math.min(1, V.COSMIC_REACH * ramp(nearness)) : 0);
  const vR = tt >= V.LAND ? 0 : veil(tt), cR = tt >= V.LAND ? 0 : coreR(tt, Math.max(0, waiting));
  // Blocks the ground lifts (all the ground is one colour: only how high a block is shows, brighter the higher)
- const R = V.RADIUS, W = Math.ceil(V.WAVE_REACH);
+ const R = V.RADIUS, W = Math.ceil(V.WAVE_REACH), up = new Map();
  for (let x = -W; x <= W; x++) for (let z = -W; z <= W; z++) {
   const d = Math.hypot(x, z); if (d > V.WAVE_REACH || tt >= FLY) continue;
-  const l = lift(x, z, d, tt, nearness); if (l < 0.012) continue;
+  const l = lift(x, z, d, tt, nearness); if (l < 0.012) continue; up.set(x + ',' + z, l);
   const b = Math.min(1, Math.sqrt(l / 0.6));
   g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
@@ -379,7 +379,7 @@ function draw() {
  // (past the pedestal: only the blocks the wave is lifting)
  if (tt < FLY) for (const key of new Set(cracks.flatMap(c => [...c.map.keys()]))) {
   const [x, z] = key.split(',').map(Number); if (Math.hypot(x, z) <= V.WAVE_REACH) continue;
-  const l = lift(x, z, 1e9, tt, nearness); if (l < 0.02) continue;
+  const l = lift(x, z, 1e9, tt, nearness); if (l < 0.02) continue; up.set(key, l);
   const b = Math.min(1, Math.sqrt(l / 0.6)); g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
  g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
@@ -399,7 +399,15 @@ function draw() {
  if (fields.length) {
   g.save(); g.beginPath();
   for (const [a, b] of fields) { g.moveTo(cx + b * s, cy); g.arc(cx, cy, b * s, 0, 2 * Math.PI); if (a > 0) { g.moveTo(cx + a * s, cy); g.arc(cx, cy, a * s, 0, 2 * Math.PI, true); } }
-  g.clip(); g.fillStyle = 'rgb(40,10,70)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, Math.max(...fields.map(f => f[1])) * s, 11 + Math.floor(tt / 4)); g.restore();
+  g.clip(); g.fillStyle = 'rgb(40,10,70)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, Math.max(...fields.map(f => f[1])) * s, 11 + Math.floor(tt / 4));
+  // (the edges of blocks poking out of the ground there: white, where the one beside is lower)
+  g.strokeStyle = edgeWhite(g, w, h, tt); g.lineWidth = 1; g.beginPath();
+  for (const [key, l] of up) {
+   const [x, z] = key.split(',').map(Number), a = X(x), b = Y(z);
+   for (const [i, j, x0, y0, x1, y1] of [[-1, 0, 0, 0, 0, s], [1, 0, s, 0, s, s], [0, -1, 0, 0, s, 0], [0, 1, 0, s, s, s]])
+    if (l - (up.get((x + i) + ',' + (z + j)) || 0) > 0.03) { g.moveTo(a + x0, b + y0); g.lineTo(a + x1, b + y1); }
+  }
+  g.stroke(); g.restore();
   for (const f of whiteEdges(fields)) { g.globalAlpha = f.white; g.strokeStyle = edgeWhite(g, w, h, tt); g.lineWidth = Math.max(1, f.wide * s); g.beginPath(); g.arc(cx, cy, f.at * s, 0, 7); g.stroke(); g.globalAlpha = 1; }
  }
  // Veil edge
