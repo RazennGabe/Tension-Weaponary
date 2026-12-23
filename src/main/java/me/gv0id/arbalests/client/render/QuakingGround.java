@@ -111,13 +111,14 @@ public final class QuakingGround {
                 int block = seed * 4096 + (dx + 32) * 64 + dz + 32;
                 float turn = time / (POP_TIME * (0.7F + 0.6F * chance(block, 0))) + chance(block, 1);
                 int which = block * 31 + (int) Math.floor(turn) * 7919;
-                if (chance(which, 2) >= POP_CHANCE * calm(distance)) continue;
+                if (chance(which, 2) >= POP_CHANCE * (distance > MIDDLE ? 1.0F : MIDDLE_SHARE)) continue;
                 float swell = Mth.sin(Mth.frac(turn) * Mth.PI);
                 float up = POP_RISE * (float) Math.pow(1.0F - distance / POP_REACH, POP_STEEP) * (0.55F + 0.45F * chance(which, 3)) * swell * swell;
                 // (it, and up to two more: each beside the one before, a little lower)
                 int x = dx, z = dz, more = (int) (chance(which, 4) * 3.0F);
                 for (int k = 0; ; k++) {
-                    high[x + reach + 2][z + reach + 2] = Math.max(high[x + reach + 2][z + reach + 2], up);
+                    // (none spreading into the middle)
+                    if (k == 0 || x * x + z * z > MIDDLE * MIDDLE) high[x + reach + 2][z + reach + 2] = Math.max(high[x + reach + 2][z + reach + 2], up);
                     if (k == more) break;
                     int way = (int) (chance(which, 5 + k) * 4.0F);
                     x = x + (way == 0 ? 1 : way == 1 ? -1 : 0);
@@ -129,15 +130,14 @@ public final class QuakingGround {
         return high;
     }
 
-    /// Right round the disc (the blocks beside its own) next to nothing moves, so it doesn't all heave at once: every crack
-    /// starts there. How much of what lifts a block is left there, and up to how far out and from how far on (blocks).
-    private static final float CALM = 0.25F;
-    private static final float CALM_TO = 1.5F;
-    private static final float CALM_FROM = 3.0F;
+    /// The middle, the blocks right round the disc and its own (this far out, blocks), is left alone: everything passes it by,
+    /// but for this share of the blocks each time (all the cracks start there: it would never be still).
+    private static final float MIDDLE = 1.5F;
+    private static final float MIDDLE_SHARE = 0.04F;
 
-    private static float calm(float distance) {
-        float s = Math.max(0.0F, Math.min(1.0F, (distance - CALM_TO) / (CALM_FROM - CALM_TO)));
-        return CALM + (1.0F - CALM) * s * s * (3.0F - 2.0F * s);
+    /// Whether this wave (a number of its own) lifts a block this far out at all.
+    private static boolean reaches(BlockPos pos, float distance, int wave) {
+        return distance > MIDDLE || picked(pos.above(71), wave) < MIDDLE_SHARE;
     }
 
     /// How high this block is popped up (blocks), so far from the disc's own.
@@ -566,14 +566,14 @@ public final class QuakingGround {
     /// How far a block is lifted behind the rings running in to it as it is claimed.
     private static float inward(MusicDiscEntity disc, BlockPos pos, float distance, float claim) {
         int wave = disc.getId() * 31 + 11;
-        if (picked(pos, wave) > WAVE_SHARE) return 0.0F;
+        if (picked(pos, wave) > WAVE_SHARE || !reaches(pos, distance, wave)) return 0.0F;
         return me.gv0id.arbalests.entity.projectile.CosmicClaim.inwardLift(claim, distance) * left(disc.blockPosition(), pos, distance, wave) * strength(disc.blockPosition(), pos, wave);
     }
 
     /// How far a block is lifted behind the landing's shockwave.
     private static float landing(MusicDiscEntity disc, BlockPos pos, float distance, float claim) {
         int wave = disc.getId() * 31 + 7;
-        if (picked(pos, wave) > WAVE_SHARE) return 0.0F;
+        if (picked(pos, wave) > WAVE_SHARE || !reaches(pos, distance, wave)) return 0.0F;
         return me.gv0id.arbalests.entity.projectile.CosmicClaim.shockLift(claim, distance) * left(disc.blockPosition(), pos, distance, wave) * strength(disc.blockPosition(), pos, wave);
     }
 
@@ -640,7 +640,7 @@ public final class QuakingGround {
             float highest = 0.0F;
             for (int k = 0; k < CRACKS; k++) {
                 float[] crack = quake.cracks[k].columns().get(column);
-                if (crack == null) continue;
+                if (crack == null || !reaches(block.pos(), block.distance(), (int) quake.cracks[k].wave() * CRACKS + k)) continue;
                 float off = crack[0] - fronts[k];
                 off /= off > 0.0F ? tail : width;
                 float strength = pulled ? crack[1] * me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, crack[0]) : crack[1];
@@ -655,7 +655,7 @@ public final class QuakingGround {
                 if (Math.abs(behind) < frontHalf(front) * settled(claim)) cosmic = true;
                 float off = (behind + WAVE_BEHIND) / WAVE_WIDTH;
                 if (off < -3.0F || off > 3.0F) continue;
-                if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
+                if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE || !reaches(block.pos(), block.distance(), quake.waveNumber[k])) continue;
                 float high = strength(disc.blockPosition(), block.pos(), quake.waveNumber[k]);
                 lift += wave * left(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
             }
@@ -663,9 +663,7 @@ public final class QuakingGround {
             if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
             // Those popping up, and the one under the disc, coming on as its owner closes in, every block moving on its own
             float up = pop(pops, block.pos().getX() - disc.blockPosition().getX(), block.pos().getZ() - disc.blockPosition().getZ());
-            // (the one under it as high as ever, those round it hardly)
-            float calm = calm(block.distance());
-            lift = lift * calm + up * (block.distance() < 0.5F ? 1.0F : calm) * ramp * (0.4F + own * 0.6F);
+            lift += up * ramp * (0.4F + own * 0.6F);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
         // The cracks on past them (after them: the starfield goes by their order)
