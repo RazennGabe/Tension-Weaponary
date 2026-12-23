@@ -50,17 +50,23 @@ public class CosmicSphereEntity extends Entity {
     /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
     /// out to BURSTS times its full size, fading as it does (LINGER_FADES ticks).
     /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
-    public static final float RIPPLES = 0.03F;
+    public static final float RIPPLES = 0.07F;
     public static final float RIPPLE_TIME = 6.0F;
     public static final float HOLDS = 30.0F;
     public static final float LINGERS = 80.0F;
-    public static final float FLUTTERS = 0.07F;
-    public static final float FLUTTER_TIME = 1.8F;
+    public static final float FLUTTERS = 0.2F;
+    public static final float FLUTTER_TIME = 3.2F;
     public static final float LURCHES = 0.32F;
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
-    public static final float LINGER_FADES = 14.0F;
+    public static final float LINGER_FADES = 20.0F;
     public static final float BURSTS = 1.2F;
+    /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
+    public static final float BURST_FLUTTERS = 0.05F;
+    public static final float BURST_FLUTTER_TIME = 2.8F;
+    /// How it falters as it fades, dimming and catching again (how much of it at most, and ticks each).
+    public static final float FALTERS = 0.55F;
+    public static final float FALTER_TIME = 2.4F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
@@ -156,7 +162,13 @@ public class CosmicSphereEntity extends Entity {
 
     /// How much of its wall still shows from far off (1 to 0), and how big it is there against its size (1: as it is).
     public float farShows(float partialTick) {
-        return Math.max(0.0F, Math.min(1.0F, (MEET + HOLDS + LINGERS + LINGER_FADES - this.tickCount - partialTick) / LINGER_FADES));
+        float since = this.tickCount + partialTick - MEET - HOLDS - LINGERS;
+        float s = since / LINGER_FADES;
+        if (s <= 0.0F) return 1.0F;
+        if (s >= 1.0F) return 0.0F;
+        float at = since / FALTER_TIME;
+        float falter = this.drift(at + 0.35F * this.drift(at * 0.6F, 50), 40);
+        return Math.max(0.0F, Math.min(1.0F, 1.0F - s + FALTERS * smooth(s / 0.2F) * smooth((1.0F - s) / 0.35F) * falter));
     }
 
     public float flicker(float partialTick) {
@@ -165,7 +177,8 @@ public class CosmicSphereEntity extends Entity {
         float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
-        if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES);
+        if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES)
+                + BURST_FLUTTERS * smooth((since - LINGERS) / 3.0F) * this.flutter(since / BURST_FLUTTER_TIME, 9);
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
         float still = smooth((LINGERS - since) / 5.0F);
@@ -186,24 +199,30 @@ public class CosmicSphereEntity extends Entity {
         return (float) (x - Math.floor(x));
     }
 
-    /// Small and all the time, smoothly in and out by turns, no two as far (-1 to 1).
-    private float flutter(float at, int what) {
-        int k = (int) at;
-        float side = k % 2 == 0 ? -1.0F : 1.0F;
-        float from = side * (0.25F + 0.75F * this.chance(k, what)), to = -side * (0.25F + 0.75F * this.chance(k + 1, what));
-        return from + (to - from) * smooth(at - k);
+    /// Smoothly from one random size to the next, one every 1 (-1 to 1).
+    private float drift(float at, int what) {
+        int k = (int) Math.floor(at);
+        float s = at - k, from = this.chance(k, what), to = this.chance(k + 1, what);
+        return 2.0F * (from + (to - from) * s * s * s * (s * (s * 6.0F - 15.0F) + 10.0F)) - 1.0F;
     }
 
-    /// Now and then, a big one: in at random, and back (-1 to 1).
+    /// Small and all the time, in no rhythm: hurrying and dragging, calmer and wilder (-1 to 1, seldom near either).
+    private float flutter(float at, int what) {
+        at += 0.35F * this.drift(at * 0.37F, what + 10);
+        return (0.65F * this.drift(at, what) + 0.35F * this.drift(at * 1.618F + 0.5F, what + 20)) * (0.65F + 0.35F * this.drift(at * 0.23F, what + 30));
+    }
+
+    /// Now and then, a big one: in at random, and back, quicker one way than the other (-1 to 1).
     private float lurch(float at) {
+        at += this.chance(0, 7);
         int k = (int) at;
         // (never two stretches in a row without)
         if (this.chance(k, 1) > 0.6F && this.chance(k - 1, 1) <= 0.6F) return 0.0F;
-        float lasts = 0.35F + 0.35F * this.chance(k, 2);
+        float lasts = 0.35F + 0.6F * this.chance(k, 2);
         float s = (at - k - (1.0F - lasts) * this.chance(k, 3)) / lasts;
         if (s <= 0.0F || s >= 1.0F) return 0.0F;
-        float swing = (float) Math.sin(Math.PI * s);
-        return (this.chance(k, 4) < 0.7F ? -1.0F : 0.7F) * (0.7F + 0.3F * this.chance(k, 5)) * swing * swing;
+        float swing = (float) Math.sin(Math.PI * Math.pow(s, 0.65 + 0.8 * this.chance(k, 8)));
+        return (this.chance(k, 4) < 0.7F ? -1.0F : 0.7F) * (0.4F + 0.6F * this.chance(k, 5)) * swing * swing;
     }
 
     public float innerShows(float partialTick) {
