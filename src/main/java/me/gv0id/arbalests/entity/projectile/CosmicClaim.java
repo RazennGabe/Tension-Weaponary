@@ -49,11 +49,12 @@ public final class CosmicClaim {
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
     /// All of it is within one sphere round the disc, this big (blocks): the whole screen from in it or right by it, smaller
-    /// the further off, as anything is. And from further off than SEEN_FULL (blocks) all of it is fainter, evenly, down to
-    /// nothing at SEEN_LAST.
+    /// the further off, as anything is. And from further off than SEEN_FULL (blocks) all of it is fainter, evenly: quickly
+    /// at first, then ever more slowly (SEEN_FADES: how much so), down to nothing at SEEN_LAST.
     public static final double SEEN_SPHERE = 1230.0;
-    public static final float SEEN_FULL = 1500.0F;
+    public static final float SEEN_FULL = 300.0F;
     public static final float SEEN_LAST = 6000.0F;
+    public static final double SEEN_FADES = 3.0;
     /// The colours turned round get fainter red, green and blue each at its own pace (more: sooner): all at once, they would
     /// all be the same flat grey half way.
     public static final double[] SEEN_TURNS = {5.0, 2.2, 0.9};
@@ -65,8 +66,7 @@ public final class CosmicClaim {
 
     /// How strong it is from this far off (1 to 0).
     public static double seen(double distance) {
-        double s = Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));
-        return s * s * (3.0 - 2.0 * s);
+        return closing((float) ((distance - SEEN_FULL) / (SEEN_LAST - SEEN_FULL)), SEEN_FADES);
     }
 
     /// A tint (RGB) this strong: in even steps to the eye (a share of its strength, not of the way to white).
