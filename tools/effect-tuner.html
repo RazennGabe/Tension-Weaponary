@@ -93,13 +93,14 @@ const P = [
   ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
  ['Veil, Core and shells', [
   ['SIZE','X: Core and Veil spread to (shells start at 2X)',4,200,1,80,'CosmicClaim'],
-  ['SECOND_GROW','Veil spread time',1,120,1,10,'CosmicClaim'],
+  ['SECOND_GROW','Veil spread time',1,120,1,9,'CosmicClaim'],
   ['CORE_AHEAD','Core ahead of the Veil by',0,30,0.5,8,'CosmicClaim'],
   ['CLOSING','Veil closing time (on the ground)',5,150,1,18,'CosmicClaim'],
   ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,24,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['SHELL_TIME','Closing time of every circle',1,30,0.5,10,'CosmicClaim'],
-  ['SHELL_NEXT','Next circle sets off after (half of that: two at once)',1,30,0.5,5,'CosmicClaim'],
+  ['SHELL_TIME','Closing time of the Veil and green',1,40,0.5,13,'CosmicClaim'],
+  ['SHELL_QUICKENS','Each circle after takes this much of the last one\'s time',0.3,1,0.01,0.85,'CosmicClaim'],
+  ['SHELL_NEXT','Next circle sets off this far into the last (0-1)',0.1,1,0.05,0.5,'CosmicClaim'],
   ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,2.1,'CosmicClaim'],
   ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
@@ -143,7 +144,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {CORE_CLOSING: [19, 30, 42, 56, 80, 90], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8], SHELL_NEXT: [4], SECOND_GROW: [8, 12, 14, 16, 24, 30], CLOSING: [14, 22, 30, 40, 50, 60], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {CORE_CLOSING: [19, 30, 42, 56, 80, 90], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10], SHELL_NEXT: [4, 5], SECOND_GROW: [8, 10, 12, 14, 16, 24, 30], CLOSING: [14, 22, 30, 40, 50, 60], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -165,8 +166,9 @@ const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
-const shellCloses = k => V.LAND - V.SHELL_TIME - (3 - k) * V.SHELL_NEXT;
-const shellClosed = (t, k) => Math.max(0, Math.min(1, (t - shellCloses(k)) / V.SHELL_TIME));
+const shellTakes = k => V.SHELL_TIME * Math.pow(V.SHELL_QUICKENS, Math.max(0, k));
+const shellCloses = k => { let at = V.LAND - shellTakes(3); for (let i = 2; i >= k; i--) at -= V.SHELL_NEXT * shellTakes(i); return at; };
+const shellClosed = (t, k) => Math.max(0, Math.min(1, (t - shellCloses(k)) / shellTakes(k)));
 const veil = t => t < 0 ? 0 : t < shellCloses(0) ? V.SIZE * rising(Math.min(1, t / V.SECOND_GROW)) : V.SIZE * closing((t - shellCloses(0)) / V.CLOSING);
 const layerShows = (t, k) => Math.min(1, shellClosed(t, k - 1) / halved());
 const layer = (t, k) => 2 * V.SIZE * closing(shellClosed(t, k), V.SHELL_K);

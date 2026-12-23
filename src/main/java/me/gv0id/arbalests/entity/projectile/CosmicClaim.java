@@ -20,7 +20,7 @@ public final class CosmicClaim {
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
     public static final float SIZE = 80.0F;
     /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
-    public static final int SECOND_GROW = 10;
+    public static final int SECOND_GROW = 9;
     public static final float CORE_AHEAD = 8.0F;
     /// How long the Veil takes to close in over the ground (ticks), and how steeply (fast, then slow).
     public static final int CLOSING = 18;
@@ -36,10 +36,12 @@ public final class CosmicClaim {
     /// The one that turns the colours round (no colour of its own).
     public static final int INVERTS = 2;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0xFFFFFF, 0x2A7A42};
-    /// How long every circle takes to close in (ticks), how long after one the next sets off (two of them closing at once),
-    /// and how steeply they do (fast, then slow).
-    public static final float SHELL_TIME = 10.0F;
-    public static final float SHELL_NEXT = 5.0F;
+    /// How long the Veil and the first shell take to close in (ticks), how much of what the one before it took each one
+    /// after does, how far into one's closing the next sets off (0 to 1: two of them closing at once), and how steeply
+    /// they do (fast, then slow).
+    public static final float SHELL_TIME = 13.0F;
+    public static final double SHELL_QUICKENS = 0.85;
+    public static final float SHELL_NEXT = 0.5F;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
     /// fading in round the Veil.
@@ -75,12 +77,18 @@ public final class CosmicClaim {
     /// When shell k starts closing in (-1: the Veil on the screen; over the ground it sets off with the first): the last is
     /// closed as the disc lands.
     public static float shellCloses(int k) {
-        return LAND - SHELL_TIME - (LAYERS - 1 - k) * SHELL_NEXT;
+        float at = LAND - shellTakes(LAYERS - 1);
+        for (int before = LAYERS - 2; before >= k; before--) at -= SHELL_NEXT * shellTakes(before);
+        return at;
+    }
+
+    private static float shellTakes(int k) {
+        return SHELL_TIME * (float) Math.pow(SHELL_QUICKENS, Math.max(0, k));
     }
 
     /// How much of its closing a shell has done (0 to 1).
     private static float shellClosed(float t, int k) {
-        return Math.max(0.0F, Math.min(1.0F, (t - shellCloses(k)) / SHELL_TIME));
+        return Math.max(0.0F, Math.min(1.0F, (t - shellCloses(k)) / shellTakes(k)));
     }
 
     /// The Veil's radius (blocks): spreading out to X, then closing in with the first shell (at half its size).
