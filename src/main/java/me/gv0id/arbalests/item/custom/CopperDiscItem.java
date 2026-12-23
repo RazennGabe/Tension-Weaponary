@@ -253,6 +253,8 @@ public class CopperDiscItem extends Item {
     //?}
 
     private void addTooltip(ItemStack stack, TooltipContext context, List<Component> tooltip, TooltipFlag type) {
+        // (a Cosmic or Revengeful Disc takes no music disc: nothing to say about one)
+        if (me.gv0id.arbalests.entity.projectile.CosmicDiscs.isBound(stack)) return;
         ChargedProjectiles chargedProjectilesComponent = stack.get(DataComponents.CHARGED_PROJECTILES);
         if (!isCharged(stack)){
             tooltip.add(Component.translatable("item.arbalests.copper_disc.right_click_request").withStyle(ChatFormatting.GRAY));

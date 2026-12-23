@@ -182,6 +182,142 @@ public final class CosmicDiscs {
         return true;
     }
 
+    /// What a Cosmic Compass's use tells its disc: GO after what its owner points at (with nothing there, come back
+    /// flying); TELEPORT before them, hanging there; TAKE into their inventory.
+    public enum Command { GO, TELEPORT, TAKE }
+
+    /// When each player last sneak-used a Cosmic Compass (game time): twice in quick succession takes the disc.
+    private static final Map<UUID, Long> LAST_SNEAK_USE = new HashMap<>();
+    private static final long DOUBLE_USE_TICKS = 10;
+
+    /// A Cosmic Compass used: by sneaking, teleports its disc before the player (twice quickly: into their inventory);
+    /// otherwise sends it after what they point at. Returns whether anything happened.
+    public static boolean useCompass(ServerPlayer user, ItemStack compass) {
+        if (!user.isShiftKeyDown()) return command(user, compass, Command.GO);
+        long now = user.level().getGameTime();
+        Long last = LAST_SNEAK_USE.put(user.getUUID(), now);
+        boolean twice = last != null && now - last <= DOUBLE_USE_TICKS;
+        if (twice) LAST_SNEAK_USE.remove(user.getUUID());
+        return command(user, compass, twice ? Command.TAKE : Command.TELEPORT);
+    }
+
+    /// How far the compass looks for what its owner points at (blocks), and how far before them a teleported disc
+    /// hangs.
+    private static final double POINT_RANGE = 128.0;
+    private static final double HOVER_AHEAD = 2.5;
+
+    public static boolean command(ServerPlayer user, ItemStack compass, Command command) {
+        UUID id = compass.get(ModDataComponentTypes.COSMIC_COMPASS);
+        MinecraftServer server = user.level().getServer();
+        if (id == null || server == null) return false;
+        load(server);
+        ServerLevel here = (ServerLevel) user.level();
+        // Find it: flying (or lying) about where they are, or anywhere else (taken out of there)
+        MusicDiscEntity disc = null;
+        ItemStack stack = null;
+        List<ItemStack> waiting = WAITING.get(user.getUUID());
+        if (waiting != null) {
+            for (java.util.Iterator<ItemStack> it = waiting.iterator(); it.hasNext(); ) {
+                ItemStack one = it.next();
+                if (!id.equals(discId(one))) continue;
+                it.remove();
+                stack = one;
+                break;
+            }
+        }
+        if (stack == null) {
+            Track track = TRACKS.get(id);
+            if (track == null || track.holder() != null || !ownedBy(track.stack(), user)) return false;
+            if (track.entity() != null) {
+                ServerLevel level = server.getLevel(track.pos().dimension());
+                net.minecraft.world.entity.Entity entity = level == null ? null : level.getEntity(track.entity());
+                if (entity instanceof MusicDiscEntity found && found.isAlive()) {
+                    if (level == here && !found.isInert()) {
+                        disc = found;
+                    } else {
+                        CosmicPortal.boom(level, found.position());
+                        stack = found.getStack().copy();
+                        found.discard();
+                    }
+                } else {
+                    // Out where nothing is loaded: the copy saved there vanishes when it loads
+                    GONE.add(track.entity());
+                    stack = track.stack().copy();
+                }
+            } else {
+                PENDING.removeIf(pending -> id.equals(discId(pending.stack())));
+                stack = track.stack().copy();
+            }
+        }
+        if (disc == null) {
+            TRACKS.remove(id);
+            // (called by its compass: it is claimed, waiting or not)
+            claim(server, stack);
+        }
+        save(server);
+        Vec3 eye = user.getEyePosition();
+        Vec3 look = user.getLookAngle();
+        switch (command) {
+            case TAKE -> {
+                if (disc != null) {
+                    CosmicPortal.boom(here, disc.position());
+                    stack = disc.getStack().copy();
+                    disc.discard();
+                    TRACKS.remove(id);
+                }
+                boolean room = user.getInventory().getFreeSlot() >= 0;
+                if (room && user.getInventory().add(stack)) {
+                    CosmicPortal.boom(here, eye.add(look.scale(HOVER_AHEAD)));
+                } else {
+                    arrive(user, stack);
+                }
+            }
+            case TELEPORT -> {
+                Vec3 at = eye.add(look.scale(HOVER_AHEAD)).subtract(0.0, MusicDiscEntity.RENDER_HEIGHT, 0.0);
+                if (disc != null) {
+                    CosmicPortal.boom(here, disc.position());
+                } else {
+                    disc = new MusicDiscEntity(here, user, stack, 0, true, true);
+                    here.addFreshEntity(disc);
+                }
+                disc.hoverAt(user, at);
+                CosmicPortal.boom(here, at);
+            }
+            case GO -> {
+                Vec3 end = eye.add(look.scale(POINT_RANGE));
+                net.minecraft.world.phys.BlockHitResult block = here.clip(new net.minecraft.world.level.ClipContext(eye, end,
+                        net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, user));
+                Vec3 reach = block.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? end : block.getLocation();
+                net.minecraft.world.entity.Entity target = null;
+                double best = reach.distanceToSqr(eye);
+                for (net.minecraft.world.entity.Entity entity : here.getEntities(user, user.getBoundingBox().expandTowards(look.scale(POINT_RANGE)).inflate(1.0))) {
+                    if (!(entity instanceof net.minecraft.world.entity.LivingEntity) || !entity.isAlive() || entity.isSpectator()) continue;
+                    var hit = entity.getBoundingBox().inflate(0.3).clip(eye, reach);
+                    if (hit.isPresent() && hit.get().distanceToSqr(eye) < best) {
+                        best = hit.get().distanceToSqr(eye);
+                        target = entity;
+                    }
+                }
+                if (target == null && block.getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                    // Pointing at nothing: it comes back (flying, or through a portal from afar)
+                    if (disc != null) disc.recall(user);
+                    else arrive(user, stack);
+                    return true;
+                }
+                if (disc == null) {
+                    // From afar: out of a portal by them first
+                    Vec3 at = arrivalSpot(user);
+                    CosmicPortal.boom(here, at);
+                    disc = new MusicDiscEntity(here, user, stack, 0, true, true);
+                    disc.setPos(at.x, at.y, at.z);
+                    here.addFreshEntity(disc);
+                }
+                disc.sendTo(user, target, reach.subtract(look.scale(0.5)));
+            }
+        }
+        return true;
+    }
+
     /// Where a Cosmic Compass points: the spot its tracker holds, for a recovery compass that has one.
     public static @Nullable net.minecraft.core.GlobalPos cosmicCompassTarget(ItemStack stack) {
         if (!stack.is(net.minecraft.world.item.Items.RECOVERY_COMPASS)) return null;

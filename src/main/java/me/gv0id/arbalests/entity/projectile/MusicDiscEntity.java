@@ -98,6 +98,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> SPENT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Whether it is curving (so clients don't start it home mid-curve either).
     private static final EntityDataAccessor<Boolean> CURVING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// Brought before its owner by their Cosmic Compass: it hangs there, still, for a while.
+    private static final EntityDataAccessor<Boolean> HOVERING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A Cosmic Disc just made: it only falls, and nothing but its owner picking it up does anything to it.
     private static final EntityDataAccessor<Boolean> INERT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Client: whether it was coming back last tick (it flashes as it turns back).
@@ -192,6 +194,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     protected double getDefaultGravity() {
+        if (this.getEntityData().get(HOVERING)) return 0.0;
         // (a Revengeful Disc in its previous owner's hands is heavy)
         if (this.revengeWeak()) return super.getDefaultGravity() * REVENGE_WEAK_GRAVITY;
         // A thrown disc glides: lighter than an arrow on the way out, and none while it homes back to its owner
@@ -371,6 +374,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         boolean wasTracking = this.isTracking();
         this.trackTarget = null;
         this.trackHeading = null;
+        this.trackPoint = null;
+        this.sentOut = false;
         if (this.level().isClientSide()) return;
         // Back to a speed it can fly (and come home) at: a curve leaves it far faster than a throw, which made it
         // circle round its owner on the way back
@@ -1017,6 +1022,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Whether a disc out flying has got too far from its thrower, still heading away: TECH_LEASH blocks, or
     /// GLIDER_LEASH chasing an elytra flier.
     private boolean pastTechLeash() {
+        // (sent off by its owner's compass, it goes as far as they pointed; a true Cosmic Disc has no such edge, its
+        // chunks kept loaded round it as it goes)
+        if (this.sentOut || this.isCosmicDisc()) return false;
         // (any disc out flying, not just on a run; not one coming home, lying about or waiting to be claimed)
         if (this.returning() || this.isInert() || this.grounded || this.inGroundTime > 0 || this.ghost) return false;
         Entity owner = this.getOwner();
@@ -1147,6 +1155,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// Curving onto a way to go (a flick with no target), faster every tick, until it hits something or times out.
     private void tickHeading(Vec3 aim) {
+        if (this.trackPoint != null) {
+            // Sent to a spot by its owner's compass: on to it, until it gets there
+            Vec3 to = this.trackPoint.subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
+            if (to.length() < POINT_REACHED) {
+                this.stopTracking();
+                return;
+            }
+            aim = to.normalize();
+            this.trackHeading = aim;
+        }
         Vec3 way = this.overWater(aim);
         if (++this.trackTicks > this.trackMaxTicks() || way == null) {
             this.stopTracking();
@@ -1349,7 +1367,74 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// Back to its owner with no hitbox (through mobs, players and projectiles), unredirectable until caught.
     /// Called back by its owner's Cosmic Compass: it turns (or lifts off the ground) and flies home to them, passing
     /// through everything on the way.
+    /// Sent off by its owner's Cosmic Compass after something they pointed at (or to a spot): a run like a flick's,
+    /// not held back by the edge of its range, and then home.
+    public void sendTo(Player owner, @Nullable Entity target, Vec3 point) {
+        this.freshFlight(owner);
+        this.chain.clear();
+        this.flicker = owner;
+        this.trackTarget = target;
+        this.trackPoint = target == null ? point : null;
+        Vec3 aim = (target == null ? point : target.getBoundingBox().getCenter()).subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
+        Vec3 way = aim.lengthSqr() < 1.0E-6 ? owner.getLookAngle() : aim.normalize();
+        this.trackHeading = target == null ? way : null;
+        this.trackClosest = Double.MAX_VALUE;
+        this.trackTicks = 0;
+        this.cosmicRunTicks = 0;
+        this.overshootTurns = 0;
+        this.sentOut = true;
+        this.setDeltaMovement(way.scale(Math.max(this.getDeltaMovement().length(), TRACK_MIN_SPEED)));
+        this.cosmicStrike();
+        this.markMoved();
+    }
+
+    /// Brought before its owner by their Cosmic Compass: it hangs still at that spot for HOVER_TICKS (to be hit away),
+    /// then comes home.
+    public void hoverAt(Player owner, Vec3 at) {
+        // (its run over first: ending one sends it home, and the fresh flight takes that back)
+        this.stopTracking();
+        this.freshFlight(owner);
+        this.setPos(at.x, at.y, at.z);
+        this.xo = at.x;
+        this.yo = at.y;
+        this.zo = at.z;
+        this.setDeltaMovement(Vec3.ZERO);
+        this.hoverTicks = HOVER_TICKS;
+        this.getEntityData().set(HOVERING, true);
+        this.markMoved();
+    }
+
+    /// Out flying anew for its owner: not on its way home, nor lying about.
+    private void freshFlight(Player owner) {
+        this.setOwner(owner);
+        this.grounded = false;
+        this.groundedSettled = false;
+        this.setInGround(false);
+        this.ghost = false;
+        this.BOOMERANG = true;
+        this.dealtDamage = 3;
+        this.countDown = LIFE_CYCLE * 2;
+        this.returnTimer = 0;
+        this.passing = false;
+        this.clipTicks = 0;
+        this.flightTicks = 0;
+        this.returnHits.clear();
+        this.hoverTicks = 0;
+        this.getEntityData().set(HOVERING, false);
+        this.getEntityData().set(SPENT, false);
+    }
+
+    private int hoverTicks;
+    private static final int HOVER_TICKS = 100;
+    /// A spot its owner's compass sent it to, and whether it was sent (so goes past the edge of its range).
+    private @Nullable Vec3 trackPoint;
+    private boolean sentOut;
+    /// How near a spot it was sent to counts as there (blocks).
+    private static final double POINT_REACHED = 1.5;
+
     public void recall(Player owner) {
+        this.hoverTicks = 0;
+        this.getEntityData().set(HOVERING, false);
         this.grounded = false;
         this.groundedSettled = false;
         this.setInGround(false);
@@ -1532,6 +1617,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void tick() {
         this.movedAt = this.level().getGameTime();
         if (!this.level().isClientSide() && this.isCosmicDisc() && this.tickCosmicDisc()) return;
+        if (!this.level().isClientSide() && this.hoverTicks > 0) {
+            // Hanging before its owner: still, its flight time not running
+            this.setDeltaMovement(Vec3.ZERO);
+            this.flightTicks = 0;
+            this.countDown = LIFE_CYCLE * 2;
+            if (--this.hoverTicks <= 0) this.getEntityData().set(HOVERING, false);
+        }
         if (!this.level().isClientSide()) {
             this.tickEcho();
             this.tickPowderSnow();
@@ -1813,6 +1905,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         super.onDeflection(deflector, fromAttack);
         dealtDamage = 3;
         countDown = LIFE_CYCLE * 2;
+        this.hoverTicks = 0;
+        this.getEntityData().set(HOVERING, false);
         lastAffected = null;
         returnTimer = 0;
         passing = false;
@@ -3100,6 +3194,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(CURVING, false);
         builder.define(INERT, false);
         builder.define(COMING_BACK, false);
+        builder.define(HOVERING, false);
         builder.define(COMING_BACK_COSMIC, false);
     }
 
