@@ -39,9 +39,9 @@ public final class StarfieldPass {
         for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(minecraft.level)) {
             net.minecraft.world.phys.Vec3 middle = sphere.centre.subtract(eye);
             if (sphere.clearRadius(partialTick) < sphere.radius(partialTick)) bands.add(new Band(middle, sphere.clearRadius(partialTick), sphere.radius(partialTick), 1.0F, 1.0F));
-            // (the far one, running out ahead of it)
+            // (the far one, running out ahead of it; nothing to draw while it is out of sight, on its way or gone by)
             float far = sphere.farRadius(partialTick), half = sphere.farHalf(partialTick);
-            if (far > 0.0F && half > 0.0F) bands.add(new Band(middle, far - half, far + half, 1.0F, 1.0F));
+            if (far > 0.0F && half > 0.0F && sphere.farInSight(partialTick)) bands.add(new Band(middle, far - half, far + half, 1.0F, 1.0F));
         }
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) {
             QuakingGround.Starfield field = QuakingGround.starfield(disc, partialTick);

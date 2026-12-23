@@ -36,22 +36,20 @@ public class CosmicSphereEntity extends Entity {
     public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, GROWS * SLOWS + SLOWING);
     /// The last of it, both edges and the dark sphere fading as they meet (ticks), and when it is gone.
     public static final int FADING = 5;
-    /// The far shockwave, a ring of starfield setting off with it and always ahead of it: when (ticks) and how far it runs
-    /// (blocks); how fast it sets off (blocks a tick), how much quicker it gets every tick (share) and the fastest it goes
-    /// (a little more than the big one ever does); and how far either side its ring reaches (blocks, and a share of how far
-    /// out it is), the widest it gets in all, thinning away over the last quarter of its way.
+    /// The far shockwave, a ring of starfield setting off with it and always ahead of it: when (ticks);
+    /// how fast it sets off (blocks a tick), how much quicker it gets every tick (share) and the fastest it goes; and how
+    /// far either side its ring reaches (blocks, and a share of how far out it is) and the widest it gets in all. It runs on
+    /// without end: for each player, until it is over them and out of their sight.
     public static final int FAR_AFTER = 0;
-    public static final float FAR_SIZE = 4000.0F;
     public static final float FAR_FIRST = 2.1F;
     public static final float FAR_QUICKENS = 0.0286F;
-    public static final float FAR_FASTEST = 10.0F;
+    public static final float FAR_FASTEST = 40.0F;
     public static final float FAR_HALF = 2.0F;
     public static final float FAR_THICKENS = 0.05F;
-    public static final float FAR_WIDEST = 24.0F;
-    /// When it is at its fastest (ticks after it sets off), how far out it is then, and when it is gone.
+    public static final float FAR_WIDEST = 100.0F;
+    /// When it is at its fastest (ticks after it sets off), and how far out it is then.
     private static final float FAR_STEADY = (float) Math.log(FAR_FASTEST / FAR_FIRST) / FAR_QUICKENS;
     private static final float FAR_STEADY_AT = (FAR_FASTEST - FAR_FIRST) / FAR_QUICKENS;
-    public static final float FAR_TIME = FAR_STEADY + (FAR_SIZE - FAR_STEADY_AT) / FAR_FASTEST;
     /// Seen from far off, its wall keeps its full size a while (HOLDS ticks), then flickers, hardly at first and harder all
     /// along (LINGERS ticks), getting smaller, as if about to collapse on itself: lots of small flutters (how much of its
     /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
@@ -78,7 +76,8 @@ public class CosmicSphereEntity extends Entity {
     public static final float COMPRESS_TIME = 30.0F;
     /// How much quicker it falls in at the end than at first.
     private static final float COMPRESS_QUICKENS = 2.4F;
-    public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + BURST_TIME + COMPRESS_TIME, FAR_AFTER + FAR_TIME));
+    /// When all but its far shockwave is gone.
+    public static final int GONE = (int) Math.ceil(MEET + HOLDS + LINGERS + BURST_TIME + COMPRESS_TIME);
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
     /// Its middle. The entity itself stays by the camera: it runs and is drawn wherever that is, however far off its
@@ -96,14 +95,30 @@ public class CosmicSphereEntity extends Entity {
     /// How far out the middle of the far shockwave's ring is (blocks; below 0 when there is none), and how far either side.
     public float farRadius(float partialTick) {
         float age = this.tickCount + partialTick - FAR_AFTER;
-        if (age <= 0.0F || age >= FAR_TIME) return -1.0F;
+        if (age <= 0.0F) return -1.0F;
         return age < FAR_STEADY ? FAR_FIRST / FAR_QUICKENS * (float) Math.expm1(FAR_QUICKENS * age) : FAR_STEADY_AT + (age - FAR_STEADY) * FAR_FASTEST;
     }
 
     public float farHalf(float partialTick) {
         float radius = this.farRadius(partialTick);
         return Math.min(FAR_WIDEST / 2.0F, FAR_HALF + FAR_THICKENS * radius)
-                * Math.min(1.0F, Math.min((this.tickCount + partialTick - FAR_AFTER) / 7.0F, (1.0F - radius / FAR_SIZE) * 4.0F));
+                * Math.max(0.0F, Math.min(1.0F, (this.tickCount + partialTick - FAR_AFTER) / 7.0F));
+    }
+
+    /// How far its ring is past the camera, all of it (blocks; below 0: still on its way, or going over).
+    private double farPast() {
+        return this.farRadius(0.0F) - this.farHalf(0.0F) - me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre);
+    }
+
+    /// Whether any of its ring may be in sight: near enough to the camera for the ground under it to be drawn.
+    public boolean farInSight(float partialTick) {
+        double off = me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre) - this.farRadius(partialTick);
+        return Math.abs(off) <= this.farHalf(partialTick) + sight();
+    }
+
+    /// The furthest the ground is drawn (blocks; to the corners of the chunks, and some up or down).
+    private static double sight() {
+        return net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16 * 1.5 + 64.0;
     }
     /// The whole blocks taken in so far (those at the surface: the others can't be seen), nearest first; those before
     /// cleared are put back. Where each is, how far out its middle is, and its sides open to the air (a bit for each
@@ -253,14 +268,12 @@ public class CosmicSphereEntity extends Entity {
         return this.outerShows(partialTick);
     }
 
-    /// Whether its sound has got to the camera: it comes with the far shockwave (from further off than that gets, as it
-    /// runs out).
+    /// Whether its sound has got to the camera: it comes with the far shockwave.
     private boolean heard;
 
     private void sound() {
         if (this.heard || !this.level().isClientSide()) return;
-        if (this.tickCount < Math.floor(FAR_AFTER + FAR_TIME)
-                && me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre) > this.farRadius(0.0F)) return;
+        if (me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre) > this.farRadius(0.0F)) return;
         this.heard = true;
         me.gv0id.arbalests.client.sound.ClaimBoomSound.play(this.centre.x, this.centre.y, this.centre.z);
     }
@@ -269,7 +282,7 @@ public class CosmicSphereEntity extends Entity {
     public void tick() {
         this.sound();
         float clear = this.clearRadius(0.0F);
-        if (this.tickCount >= GONE) {
+        if (this.tickCount >= GONE && (!this.level().isClientSide() || this.heard && this.farPast() > sight())) {
             this.discard();
             return;
         }

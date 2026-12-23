@@ -212,11 +212,10 @@ const P = [
   ['BURSTS','From far off: bursts out to (times its full size)',0.3,1,0.005,1,'CosmicSphereEntity'],
   ['HELD','From far off: last burst held back under its full size over the last (share)',0.001,0.2,0.001,0.01,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
-  ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
   ['FAR_FIRST','Far shockwave sets off at (blocks/tick)',0.2,10,0.1,2.1,'CosmicSphereEntity'],
   ['FAR_QUICKENS','Far shockwave gets quicker by (share a tick)',0.002,0.1,0.0002,0.0286,'CosmicSphereEntity'],
-  ['FAR_FASTEST','Far shockwave max speed (blocks/tick)',1,60,0.5,10,'CosmicSphereEntity'],
-  ['FAR_WIDEST','Far shockwave max band width (blocks)',1,100,1,24,'CosmicSphereEntity'],
+  ['FAR_FASTEST','Far shockwave max speed (blocks/tick)',1,200,0.5,40,'CosmicSphereEntity'],
+  ['FAR_WIDEST','Far shockwave max band width (blocks)',1,400,1,100,'CosmicSphereEntity'],
   ['FAR_HALF','Far shockwave ring either side, at first (blocks)',0.5,20,0.5,2,'CosmicSphereEntity'],
   ['FAR_THICKENS','Far shockwave ring thickens (share of its size)',0,0.2,0.005,0.05,'CosmicSphereEntity']]],
  ['Preview only', [
@@ -480,7 +479,7 @@ function draw() {
   }
  }
  const farAge = tt - EXPAND - V.FAR_AFTER, farR = farAge > 0 ? farOut(farAge) : 0;
- if (farR > 0 && farR < V.FAR_SIZE) { const half = Math.min(V.FAR_WIDEST / 2, V.FAR_HALF + V.FAR_THICKENS * farR) * Math.min(1, farAge / 7, (1 - farR / V.FAR_SIZE) * 4); if (farR - half < reach * 1.5) fields.push([Math.max(0, farR - half), farR + half, 1]); }
+ if (farR > 0) { const half = Math.min(V.FAR_WIDEST / 2, V.FAR_HALF + V.FAR_THICKENS * farR) * Math.min(1, farAge / 7); if (farR - half < reach * 1.5) fields.push([Math.max(0, farR - half), farR + half, 1]); }
  if (fields.length) {
   g.save(); g.beginPath();
   for (const [a, b] of fields) { g.moveTo(cx + b * s, cy); g.arc(cx, cy, b * s, 0, 2 * Math.PI); if (a > 0) { g.moveTo(cx + a * s, cy); g.arc(cx, cy, a * s, 0, 2 * Math.PI, true); } }
