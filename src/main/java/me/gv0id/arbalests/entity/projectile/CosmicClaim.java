@@ -64,7 +64,7 @@ public final class CosmicClaim {
     /// screen's diagonal where that is less), how much of it there is inside the circle (share),
     /// and how far it is turned right by it, always clockwise (radians).
     public static final double BENDS = 0.42;
-    public static final double BENDS_OVER = 0.035;
+    public static final double BENDS_OVER = 0.016;
     public static final double BENDS_INSIDE = 0.35;
     public static final double BENDS_TURN = 0.6;
     /// How long that takes to come on as the first sets off (ticks).

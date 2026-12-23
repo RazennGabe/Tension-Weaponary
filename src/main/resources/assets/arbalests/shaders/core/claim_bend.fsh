@@ -37,11 +37,11 @@ vec2 bent(float to, float r) {
 void main() {
     vec2 away = screen * Size - Middle;
     float r = max(length(away), 0.001);
-    // (four looks across each pixel: right by an edge a lot is squeezed into one)
+    // (eight looks across each pixel: right by an edge a lot is squeezed into one)
     float pixel = fwidth(screen.x) * Size.x;
     vec3 seen = vec3(0.0);
-    for (int look = 0; look < 4; look++) {
-        vec2 from = bent(r + (float(look) - 1.5) * 0.25 * pixel, r);
+    for (int look = 0; look < 8; look++) {
+        vec2 from = bent(r + (float(look) - 3.5) * 0.125 * pixel, r);
         // (turned clockwise: shown from further round the other way)
         float c = cos(from.y), s = sin(from.y);
         vec2 at = (Middle + vec2(c * away.x - s * away.y, s * away.x + c * away.y) * (from.x / r)) / Size;
@@ -49,5 +49,5 @@ void main() {
         at = 1.0 - abs(1.0 - mod(at, 2.0));
         seen += texture(Sampler0, at).rgb;
     }
-    fragColor = vec4(seen * 0.25, 1.0);
+    fragColor = vec4(seen * 0.125, 1.0);
 }
