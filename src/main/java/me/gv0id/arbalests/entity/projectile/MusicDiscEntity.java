@@ -2744,8 +2744,22 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public void playerTouch(Player player) {
+        // (vanilla touches what is within a block of the player: a disc lying about is only taken from right by them;
+        // one coming back is still caught as it reaches them)
+        if (!this.returning() && !player.getBoundingBox().inflate(PICKUP_REACH).intersects(this.getBoundingBox())) return;
         this.touchedBy(player);
     }
+
+    /// How far round a player a disc lying about is picked up (blocks).
+    private static final double PICKUP_REACH = 0.3;
+
+    /// A new Cosmic Disc waiting where it was made is easier to aim at for the right click that claims it.
+    @Override
+    public float getPickRadius() {
+        return this.isInert() && this.isCosmicDisc() ? CLAIM_AIM_RADIUS : super.getPickRadius();
+    }
+
+    private static final float CLAIM_AIM_RADIUS = 0.6F;
 
     /// A new Cosmic Disc waiting where it was made can be aimed at (to claim it with a right click).
     @Override
