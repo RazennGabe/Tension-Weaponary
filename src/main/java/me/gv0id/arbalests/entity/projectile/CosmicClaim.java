@@ -188,9 +188,9 @@ public final class CosmicClaim {
         return SHOCK_LIFT * here * Math.min(1.0F, since / 1.5F) * (float) Math.exp(-since / SHOCK_TRAIL) * left * Math.min(1.0F, (SHOCK_OVER - t) / 4.0F);
     }
 
-    /// The cracks in the ground as it comes down: waves come up at random spots along them and run in to the middle, more and
-    /// more of them and quicker and quicker. None comes up that would not be there before the circle that turns the colours
-    /// round has closed, whenever that is (ticks).
+    /// The cracks in the ground as it comes down: the old ones die away, and new ones open up, each from somewhere of its own
+    /// in to the middle, and fade away behind their wave, more and more of them and quicker and quicker. None opens up that
+    /// would not be there before the circle that turns the colours round has closed, whenever that is (ticks).
     public static float pullStops() {
         return shellCloses(INVERTS + 1);
     }
