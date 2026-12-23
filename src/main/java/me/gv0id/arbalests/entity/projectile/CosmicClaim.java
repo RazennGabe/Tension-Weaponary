@@ -188,9 +188,7 @@ public final class CosmicClaim {
         return SHOCK_LIFT * here * Math.min(1.0F, since / 1.5F) * (float) Math.exp(-since / SHOCK_TRAIL) * left * Math.min(1.0F, (SHOCK_OVER - t) / 4.0F);
     }
 
-    /// The cracks in the ground as it comes down: their waves turn round and run back in to it. How far they have come by
-    /// a time (blocks), quicker and quicker.
-    public static final float PULL = 130.0F;
+    /// The cracks in the ground as it comes down: short waves come up at random spots along them, run in a way and fade away.
     /// How much stronger they are then, and how near the disc they start to die down (blocks), to this much right at it.
     public static final float PULL_STRENGTH = 3.9F;
     public static final float PULL_WEAK = 3.0F;
@@ -199,34 +197,21 @@ public final class CosmicClaim {
     public static final float PULL_TAIL = 5.0F;
     public static final float PULL_IN = 6.0F;
 
-    public static float pulled(float t) {
-        float s = Math.max(0.0F, Math.min(1.0F, t / LAND));
-        return PULL * s * (float) Math.sqrt(s);
-    }
-
-    /// Each crack's waves come in at times of their own all along, one every so far (PULL_EVERY blocks) and this far in all
-    /// (PULL_OWN). Only at the very end, among them, one big wave runs in along all of them at once: from PULL_FROM (blocks) at
-    /// PULL_STARTS, in the middle at PULL_THERE, just before the disc touches down (ticks). How many times as high as the rest it is.
-    public static final float PULL_OWN = 90.0F;
-    public static final float PULL_EVERY = 28.0F;
-    public static final float PULL_FROM = 40.0F;
-    public static final float PULL_STARTS = 36.0F;
-    public static final float PULL_THERE = 46.5F;
+    /// And one big wave, from the far ends of all the cracks and of new ones, setting off at PULL_STARTS and in the middle this
+    /// long after the circle that turns the colours round has closed (ticks). How many times as high as the rest it is.
+    public static final float PULL_STARTS = 24.0F;
+    public static final float PULL_AFTER = 1.5F;
     public static final float PULL_BIG = 1.4F;
 
-    /// How far crack k's own waves have come by a time (blocks): some a bit quicker than others.
-    public static float pulledOwn(int k, float t) {
-        return pulled(t) * PULL_OWN / PULL * (0.92F + 0.16F * (k * 5 % 7) / 6.0F);
-    }
-
-    /// How far along the big wave is (0 to 1 in the middle, and on past it; below 0 before it sets off), and how far out (blocks).
+    /// How far along the big wave is (0 to 1 in the middle, and on past it; below 0 before it sets off), and what is left of its
+    /// way in (share; past the middle: below 0).
     public static float bigAlong(float t) {
-        return (t - PULL_STARTS) / (PULL_THERE - PULL_STARTS);
+        return (t - PULL_STARTS) / (shellCloses(INVERTS + 1) + PULL_AFTER - PULL_STARTS);
     }
 
-    public static float pulledBig(float t) {
+    public static float bigLeft(float t) {
         float s = bigAlong(t);
-        return PULL_FROM * (1.0F - s * (float) Math.sqrt(s));
+        return 1.0F - s * (float) Math.sqrt(s);
     }
 
     /// How strong such a wave is this far along its crack (on top of its own strength, less the further out): stronger and
