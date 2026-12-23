@@ -273,7 +273,7 @@ public final class CosmicDiscs {
                 }
             }
             case TELEPORT -> {
-                Vec3 at = eye.add(look.scale(HOVER_AHEAD)).subtract(0.0, MusicDiscEntity.RENDER_HEIGHT, 0.0);
+                Vec3 at = hoverSpot(user);
                 if (disc != null) {
                     CosmicPortal.boom(here, disc.position());
                 } else {
@@ -498,6 +498,28 @@ public final class CosmicDiscs {
         ServerPlayer owner = onlineOwner(from.getServer(), stack);
         if (owner != null && safe(owner)) arrive(owner, stack);
         else waitFor(from.getServer(), stack);
+    }
+
+    /// Brought back before its owner (online, safe) through a portal to hang still there, not picked up (see
+    /// MusicDiscEntity#hoverAt); with them away, it waits for them as through any portal.
+    public static void hoverBack(ServerLevel from, Vec3 pos, ItemStack stack) {
+        CosmicPortal.boom(from, pos);
+        ServerPlayer owner = onlineOwner(from.getServer(), stack);
+        if (owner == null || !safe(owner)) {
+            waitFor(from.getServer(), stack);
+            return;
+        }
+        ServerLevel level = (ServerLevel) owner.level();
+        Vec3 at = hoverSpot(owner);
+        MusicDiscEntity disc = new MusicDiscEntity(level, owner, stack, 0, true, true);
+        level.addFreshEntity(disc);
+        disc.hoverAt(owner, at);
+        CosmicPortal.boom(level, at);
+    }
+
+    /// Where a disc brought before its owner hangs.
+    public static Vec3 hoverSpot(ServerPlayer owner) {
+        return owner.getEyePosition().add(owner.getLookAngle().scale(HOVER_AHEAD)).subtract(0.0, MusicDiscEntity.RENDER_HEIGHT, 0.0);
     }
 
     /// The disc comes out of a cosmic portal by its owner and flies to them.

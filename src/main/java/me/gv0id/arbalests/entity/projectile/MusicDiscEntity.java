@@ -649,8 +649,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private int cosmicFlightTicks;
     private static final int COSMIC_FLIGHT_LIMIT = 300;
 
-    /// Its chunk unloaded under it while it flew (out of everyone's reach): it goes home through a portal, and the copy
-    /// saved with the chunk vanishes when loaded again.
+    /// Its chunk unloaded under it while it flew (out of everyone's reach): it comes back through a portal to hang
+    /// before its owner (not picked up), and the copy saved with the chunk vanishes when loaded again.
     public void unloadedAway() {
         if (!(this.level() instanceof ServerLevel level) || !this.isCosmicDisc() || this.isInert() || this.grounded
                 || this.inGroundTime > 0) return;
@@ -662,8 +662,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Once the unload is through: only then is the saved copy marked to vanish, so it is never lost both ways
         level.getServer().execute(() -> {
             CosmicDiscs.markGone(level.getServer(), id);
-            CosmicDiscs.portalAway(level, at, stack);
+            CosmicDiscs.hoverBack(level, at, stack);
         });
+    }
+
+    /// Whether this active (flying) Cosmic Disc is out of its online owner's sight: past their render distance (less a
+    /// chunk), or in another dimension.
+    private boolean outOfOwnersSight(ServerLevel level) {
+        if (this.isInert() || this.grounded || this.inGroundTime > 0 || this.returning() || this.hoverTicks > 0) return false;
+        ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
+        if (owner == null || owner.isSpectator()) return false;
+        if (owner.level() != level) return true;
+        int chunks = Math.min(level.getServer().getPlayerList().getViewDistance(), owner.requestedViewDistance());
+        double reach = Math.max(2, chunks - 1) * 16.0;
+        double dx = this.getX() - owner.getX(), dz = this.getZ() - owner.getZ();
+        return dx * dx + dz * dz > reach * reach;
     }
 
     private boolean tickCosmicDisc() {
@@ -673,6 +686,22 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return true;
         }
         if (this.tickCount % 10 == 1) CosmicDiscs.track(this);
+        if (this.outOfOwnersSight(level)) {
+            // Flying out of its owner's render distance (or off in another dimension): it can't be out of sight while
+            // active, so it comes back through a portal to hang before them
+            me.gv0id.arbalests.util.CosmicPortal.boom(level, this.position());
+            ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
+            if (owner != null && owner.level() == level) {
+                Vec3 at = CosmicDiscs.hoverSpot(owner);
+                this.hoverAt(owner, at);
+                me.gv0id.arbalests.util.CosmicPortal.boom(level, at);
+            } else {
+                ItemStack stack = this.getStack().copy();
+                this.discard();
+                CosmicDiscs.hoverBack(level, this.position(), stack);
+            }
+            return true;
+        }
         if (this.isInert()) this.restingWaves();
         Compat.loadChunksAround(level, this);
         if (this.getY() < level.getMinY() - 8.0) {
