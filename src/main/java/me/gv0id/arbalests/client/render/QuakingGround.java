@@ -234,10 +234,12 @@ public final class QuakingGround {
         if (pullIn < 1.0F) waves.add(new Wave(out, 1.0F - pullIn, 1.0F, id));
         for (int n = 0; n < SPOTS; n++) {
             int which = id * 131 + n;
-            float lasts = Mth.lerp(chance(which, 1), SPOT_SHORTEST, SPOT_LONGEST);
+            float ramp = (float) Math.pow((n + chance(which, 2)) / SPOTS, SPOT_RAMP);
+            // (the quicker, the shorter)
+            float lasts = Mth.lerp(chance(which, 1), SPOT_SHORTEST, SPOT_LONGEST) * (1.0F - 0.5F * ramp);
             // (each crack's one after the other, and still each at a time of its own)
             // (more and more of them, until no more come)
-            float s = (claim - me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS * (float) Math.pow((n + chance(which, 2)) / SPOTS, SPOT_RAMP)) / lasts;
+            float s = (claim - me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS * ramp) / lasts;
             if (s <= 0.0F || s >= 1.0F) continue;
             // (never where the last ones were: the ground would stay up there)
             float from = Mth.lerp((float) Math.pow(Mth.frac(chance(id, 3) + n * 0.618034F + 0.1F * chance(which, 3)), SPOT_CROWDED), SPOT_NEAREST, SPOT_FURTHEST);
@@ -262,16 +264,16 @@ public final class QuakingGround {
     /// The short waves as the disc comes down: how many each crack has in all, how long each lasts (ticks), how far out they
     /// come up (blocks), how much more of them do so close to the disc (1: no more than elsewhere), and how fast they run in at
     /// first and in the end (blocks a tick).
-    private static final int SPOTS = 15;
+    private static final int SPOTS = 26;
     /// How they come on: 1 evenly, less more and more toward the end.
-    private static final double SPOT_RAMP = 0.45;
+    private static final double SPOT_RAMP = 0.4;
     private static final float SPOT_SHORTEST = 5.0F;
     private static final float SPOT_LONGEST = 9.0F;
-    private static final float SPOT_NEAREST = 9.0F;
-    private static final float SPOT_FURTHEST = 60.0F;
-    private static final float SPOT_SLOWEST = 0.6F;
-    private static final float SPOT_QUICKEST = 4.0F;
-    private static final double SPOT_CROWDED = 2.2;
+    private static final float SPOT_NEAREST = 14.0F;
+    private static final float SPOT_FURTHEST = 70.0F;
+    private static final float SPOT_SLOWEST = 1.2F;
+    private static final float SPOT_QUICKEST = 9.0F;
+    private static final double SPOT_CROWDED = 1.3;
 
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();

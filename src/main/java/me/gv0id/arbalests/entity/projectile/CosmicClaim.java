@@ -189,8 +189,9 @@ public final class CosmicClaim {
     }
 
     /// The cracks in the ground as it comes down: short waves come up at random spots along them, run in a way and
-    /// soon fade away, more and more of them; from PULL_STOPS (ticks) on no more come up.
-    public static final float PULL_STOPS = 30.0F;
+    /// soon fade away, more and more of them; until the circle that turns the colours round has closed,
+    /// at PULL_STOPS (ticks).
+    public static final float PULL_STOPS = 42.0F;
 
     /// How much stronger they are then, and how near the disc they start to die down (blocks), to this much right at it.
     public static final float PULL_STRENGTH = 3.9F;
@@ -200,9 +201,9 @@ public final class CosmicClaim {
     public static final float PULL_TAIL = 3.0F;
     public static final float PULL_IN = 6.0F;
 
-    /// Then one big wave, nothing of the cracks left behind it, from the far ends of all the cracks and of new ones, setting off at PULL_STARTS and in the middle this
+    /// Then the last and quickest of them, one big wave, nothing of the cracks left behind it, from the far ends of all the cracks and of new ones, setting off at PULL_STARTS and in the middle this
     /// long after the circle that turns the colours round has closed (ticks). How many times as high as the rest it is.
-    public static final float PULL_STARTS = 34.0F;
+    public static final float PULL_STARTS = 39.0F;
     public static final float PULL_AFTER = 1.5F;
     public static final float PULL_BIG = 1.15F;
     /// How far behind it the cracks stay up (blocks): a thin front, not all of the ground.
