@@ -380,7 +380,9 @@ public final class QuakingGround {
         if (waiting) me.gv0id.arbalests.client.sound.DiscGlitchSound.tick(disc, claim);
         if (waiting) shake(disc, waved);
         if (waiting && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FADE) sparks(disc);
-        // (neither slowed nor pushed once its owner has clicked it)
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (waiting && player != null && me.gv0id.arbalests.util.CosmicForces.moves(player)) me.gv0id.arbalests.util.CosmicForces.disc(disc, claim, player);
+        // (neither slowed nor knocked back by its shockwaves once its owner has clicked it)
         if (waiting && claim < 0.0F && disc.ownerNearness() > 0.0F) push(disc, waved);
 
         Quake quake = QUAKES.get(disc.getId());

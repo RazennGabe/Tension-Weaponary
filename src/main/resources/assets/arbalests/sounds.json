@@ -256,6 +256,8 @@
       "arbalests:copper_disc/end_flash8"
     ]
   },
+  "entity.cosmic_portal.echo_opened": {"subtitle": "subtitles.arbalests.entity.cosmic_portal.echo", "sounds": [{"name": "arbalests:cosmic_disc/portal_echo", "attenuation_distance": 400}]},
+  "entity.cosmic_portal.echo": {"subtitle": "subtitles.arbalests.entity.cosmic_portal.echo", "sounds": [{"name": "arbalests:cosmic_disc/portal_echo", "attenuation_distance": 200}]},
   "entity.cosmic_portal.glitch": {
     "subtitle": "subtitles.arbalests.entity.cosmic_portal.glitch",
     "sounds": [

@@ -94,7 +94,11 @@ public class CosmicSphereEntity extends Entity {
 
     /// How far out the middle of the far shockwave's ring is (blocks; below 0 when there is none), and how far either side.
     public float farRadius(float partialTick) {
-        float age = this.tickCount + partialTick - FAR_AFTER;
+        return farRadiusAt(this.tickCount + partialTick);
+    }
+
+    public static float farRadiusAt(float age) {
+        age -= FAR_AFTER;
         if (age <= 0.0F) return -1.0F;
         return age < FAR_STEADY ? FAR_FIRST / FAR_QUICKENS * (float) Math.expm1(FAR_QUICKENS * age) : FAR_STEADY_AT + (age - FAR_STEADY) * FAR_FASTEST;
     }
@@ -186,6 +190,12 @@ public class CosmicSphereEntity extends Entity {
     /// The second sphere's radius now (blocks; below 0 before it sets off).
     public float clearRadius(float partialTick) {
         return MAX_RADIUS * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((this.tickCount + partialTick - CLEAR_AFTER) / (MEET - CLEAR_AFTER));
+    }
+
+    /// How old it is as the second gets this far out (ticks).
+    public static float clearedAt(double distance) {
+        double k = me.gv0id.arbalests.entity.projectile.CosmicClaim.OPEN_K;
+        return CLEAR_AFTER + (MEET - CLEAR_AFTER) * (float) (Math.log1p(distance / MAX_RADIUS * Math.expm1(k)) / k);
     }
 
     /// How much of the outer edge (and the dark sphere past it) and of the inner edge still shows (1 to 0).
@@ -283,8 +293,24 @@ public class CosmicSphereEntity extends Entity {
         return (me.gv0id.arbalests.client.sound.StareSound.Watch) this.watch;
     }
 
+    /// Whether the far shockwave has shoved this client's player.
+    private boolean shoved;
+
+    /// Lifts this client's player while within it, and shoves them as its far shockwave gets to them (see CosmicForces).
+    private void move() {
+        net.minecraft.world.entity.player.Player player = net.minecraft.client.Minecraft.getInstance().player;
+        if (player == null) return;
+        boolean moves = me.gv0id.arbalests.util.CosmicForces.moves(player);
+        if (!this.shoved && this.farRadius(0.0F) >= player.position().distanceTo(this.centre)) {
+            this.shoved = true;
+            if (moves) me.gv0id.arbalests.util.CosmicForces.shove(this.centre, player);
+        }
+        if (moves) me.gv0id.arbalests.util.CosmicForces.sphere(this.centre, this.tickCount, player);
+    }
+
     private void arrive() {
         if (!this.level().isClientSide()) return;
+        this.move();
         double distance = me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre);
         // (a tremble meanwhile, as long as there is a boom to look at: it stays longer from far off)
         float lasts = distance > MAX_RADIUS + sight() ? GONE : MEET;

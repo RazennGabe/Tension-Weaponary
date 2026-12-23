@@ -30,6 +30,9 @@ public final class ModSounds {
     public static final SoundEvent COPPER_DISC_COSMIC_BOOM = register("entity.copper_disc.cosmic_boom");
     /// The glitch of something going through a cosmic portal.
     public static final SoundEvent COSMIC_PORTAL_GLITCH = register("entity.cosmic_portal.glitch");
+    /// A claimed disc's explosion echoing out of an end portal, opened or not (see PortalEcho).
+    public static final SoundEvent COSMIC_PORTAL_ECHO_OPENED = register("entity.cosmic_portal.echo_opened", me.gv0id.arbalests.util.PortalEcho.OPENED_HEARD);
+    public static final SoundEvent COSMIC_PORTAL_ECHO = register("entity.cosmic_portal.echo", me.gv0id.arbalests.util.PortalEcho.UNOPENED_HEARD);
 
     /// The far shockwave of a claimed Cosmic Disc getting to whoever hears it (see ClaimBoomSound): the hit of it, the blast
     /// under that, and its rumble trailing off (all vanilla's).
@@ -50,6 +53,12 @@ public final class ModSounds {
     public static final SoundEvent COSMIC_DISC_RAMP_UP = register("entity.cosmic_disc.ramp_up");
 
     private ModSounds() {
+    }
+
+    /// One heard to just this far off (blocks; sounds.json has it too, for how it fades).
+    private static SoundEvent register(String name, float range) {
+        return Registry.register(BuiltInRegistries.SOUND_EVENT, Arbalests.identifierOf(name),
+                SoundEvent.createFixedRangeEvent(Arbalests.identifierOf(name), range));
     }
 
     private static SoundEvent register(String name) {

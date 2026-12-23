@@ -8,3 +8,4 @@ OpenGameArt.org, CC0 1.0 (public domain dedication), https://creativecommons.org
                     https://opengameart.org/content/spell-sounds
 
 far_flash1..4.ogg <- ../copper_disc/end_flash4, 3, 2 and 8, made louder.
+portal_echo.ogg <- explosion.ogg, muffled, repeating and with an echo added.

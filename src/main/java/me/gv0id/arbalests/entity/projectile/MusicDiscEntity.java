@@ -1774,6 +1774,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.launchBoom = true;
     }
 
+    /// Claimed: how far out its far shockwave has shoved things (blocks).
+    private double shoved;
+    /// Whether its explosion has echoed out of the end portals.
+    private boolean echoed;
+
     /// Hitting a block slower than this (blocks per tick) ends the bouncing.
     private static final double MIN_BOUNCE_SPEED = 0.3;
     /// Ticks a returning disc waits for a missing owner (a relog) before it gives up and falls.
@@ -1801,6 +1806,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.isInert() && this.claimTime(0.0F) >= CosmicClaim.OVER) {
             if (!this.level().isClientSide()) this.claimOver();
             return;
+        }
+        if (this.isInert() && this.isCosmicDisc() && this.level() instanceof ServerLevel server) {
+            boolean echoes = this.claimTime(0.0F) >= CosmicClaim.EXPAND + me.gv0id.arbalests.util.PortalEcho.AFTER;
+            if (echoes && !this.echoed) me.gv0id.arbalests.util.PortalEcho.play(server.getServer());
+            this.echoed = echoes;
+            this.shoved = me.gv0id.arbalests.util.CosmicForces.tick(server, this, this.claimTime(0.0F), this.shoved);
         }
         if (this.isGiven() && this.level() instanceof ServerLevel server) {
             // (nothing more happens to it: whatever did could make a second one)
