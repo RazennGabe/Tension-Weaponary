@@ -44,14 +44,17 @@ public class CosmicSphereEntity extends Entity {
     private static final float FAR_STEADY = (float) Math.log(FAR_FASTEST / FAR_FIRST) / FAR_QUICKENS;
     private static final float FAR_STEADY_AT = (FAR_FASTEST - FAR_FIRST) / FAR_QUICKENS;
     public static final float FAR_TIME = FAR_STEADY + (FAR_SIZE - FAR_STEADY_AT) / FAR_FASTEST;
-    /// Seen from far off, its wall keeps its full size a while (HOLDS ticks), then swells and sags, unevenly, hardly at
-    /// first, then quicker, wilder and smaller all along, as if about to
-    /// collapse on itself (ticks; how much of its size it flickers by, a swell about every FLICKER_TIME ticks; how
-    /// much smaller it gets in all); then it bursts out to this many times its full size, fading as it does (ticks).
+    /// Seen from far off, its wall keeps its full size a while (HOLDS ticks), then flickers, hardly at first and harder all
+    /// along (LINGERS ticks), getting smaller, as if about to collapse on itself: lots of small flutters (how much of its
+    /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
+    /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
+    /// out to BURSTS times its full size, fading as it does (LINGER_FADES ticks).
     public static final float HOLDS = 30.0F;
     public static final float LINGERS = 80.0F;
-    public static final float FLICKERS = 0.2F;
-    public static final float FLICKER_TIME = 7.0F;
+    public static final float FLUTTERS = 0.07F;
+    public static final float FLUTTER_TIME = 1.8F;
+    public static final float LURCHES = 0.32F;
+    public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 14.0F;
     public static final float BURSTS = 1.2F;
@@ -160,8 +163,9 @@ public class CosmicSphereEntity extends Entity {
         if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES);
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
-        float much = (float) Math.pow(on, 1.4) * smooth((LINGERS - since) / 5.0F);
-        return 1.0F - COLLAPSES * (float) Math.pow(on, 1.6) + FLICKERS * much * unrest(since / FLICKER_TIME * (1.0F + 0.6F * on));
+        float still = smooth((LINGERS - since) / 5.0F);
+        return 1.0F - COLLAPSES * (float) Math.pow(on, 1.6)
+                + still * (FLUTTERS * (float) Math.pow(on, 0.8) * this.flutter(since / FLUTTER_TIME) + LURCHES * (float) Math.pow(on, 0.8) * this.lurch(since / LURCH_EVERY));
     }
 
     private static float smooth(float s) {
@@ -169,11 +173,32 @@ public class CosmicSphereEntity extends Entity {
         return s * s * (3.0F - 2.0F * s);
     }
 
-    /// Swells over each other that never line up the same way, hurrying and dragging, stronger and weaker (about -1 to 1).
-    private static float unrest(float at) {
-        double turn = 2.0 * Math.PI * (at + 0.16 * Math.sin(at * 2.3) + 0.03 * Math.sin(at * 5.1 + 1.0));
-        double swell = 0.68 * Math.sin(turn) + 0.3 * Math.sin(turn * 1.73 + 1.7) + 0.07 * Math.sin(turn * 2.91 + 0.6);
-        return (float) (swell * (0.8 + 0.3 * Math.sin(at * 1.7 + 2.0)));
+    /// This boom's own randomness.
+    private final int unrest = this.random.nextInt(1000);
+
+    private float chance(int k, int what) {
+        double x = Math.sin(k * 12.9898 + what * 37.719 + this.unrest * 78.233) * 43758.5453;
+        return (float) (x - Math.floor(x));
+    }
+
+    /// Small and all the time, smoothly in and out by turns, no two as far (-1 to 1).
+    private float flutter(float at) {
+        int k = (int) at;
+        float side = k % 2 == 0 ? -1.0F : 1.0F;
+        float from = side * (0.25F + 0.75F * this.chance(k, 0)), to = -side * (0.25F + 0.75F * this.chance(k + 1, 0));
+        return from + (to - from) * smooth(at - k);
+    }
+
+    /// Now and then, a big one: in at random, and back (-1 to 1).
+    private float lurch(float at) {
+        int k = (int) at;
+        // (never two stretches in a row without)
+        if (this.chance(k, 1) > 0.6F && this.chance(k - 1, 1) <= 0.6F) return 0.0F;
+        float lasts = 0.35F + 0.35F * this.chance(k, 2);
+        float s = (at - k - (1.0F - lasts) * this.chance(k, 3)) / lasts;
+        if (s <= 0.0F || s >= 1.0F) return 0.0F;
+        float swing = (float) Math.sin(Math.PI * s);
+        return (this.chance(k, 4) < 0.7F ? -1.0F : 0.7F) * (0.7F + 0.3F * this.chance(k, 5)) * swing * swing;
     }
 
     public float innerShows(float partialTick) {

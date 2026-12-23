@@ -185,8 +185,10 @@ const P = [
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
   ['HOLDS','From far off: keeps its full size for (ticks)',0,200,1,30,'CosmicSphereEntity'],
   ['LINGERS','From far off: then flickers, building up, for (ticks)',1,300,1,80,'CosmicSphereEntity'],
-  ['FLICKERS','From far off: flickers by at most (share of its size)',0,0.4,0.01,0.2,'CosmicSphereEntity'],
-  ['FLICKER_TIME','From far off: one swell takes about, at first (ticks)',1,20,0.1,7,'CosmicSphereEntity'],
+  ['FLUTTERS','From far off: small flickers, by at most (share of its size)',0,0.3,0.005,0.07,'CosmicSphereEntity'],
+  ['FLUTTER_TIME','From far off: a small flicker every (ticks)',0.5,10,0.1,1.8,'CosmicSphereEntity'],
+  ['LURCHES','From far off: big flickers, by at most (share of its size)',0,0.6,0.01,0.32,'CosmicSphereEntity'],
+  ['LURCH_EVERY','From far off: about one big flicker every (ticks)',4,60,1,13,'CosmicSphereEntity'],
   ['COLLAPSES','From far off: shrinks by in all as it flickers (share)',0,0.9,0.01,0.25,'CosmicSphereEntity'],
   ['LINGER_FADES','From far off: then bursts out and fades over (ticks)',1,60,1,14,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.05,1.2,'CosmicSphereEntity'],
@@ -232,12 +234,16 @@ const bloom = age => age <= 0 ? 0 : Math.min(V.MAX_RADIUS, V.MAX_RADIUS * openin
 const farOut = age => { const most = Math.max(V.FAR_FIRST, V.FAR_FASTEST), steady = Math.log(most / V.FAR_FIRST) / V.FAR_QUICKENS;
  return age < steady ? V.FAR_FIRST / V.FAR_QUICKENS * Math.expm1(V.FAR_QUICKENS * age) : (most - V.FAR_FIRST) / V.FAR_QUICKENS + (age - steady) * most; };
 const easing = s => { s = Math.max(0, Math.min(1, s)); return s * s * (3 - 2 * s); };
-const unrest = at => { const turn = 2 * Math.PI * (at + 0.16 * Math.sin(at * 2.3) + 0.03 * Math.sin(at * 5.1 + 1));
- return (0.68 * Math.sin(turn) + 0.3 * Math.sin(turn * 1.73 + 1.7) + 0.07 * Math.sin(turn * 2.91 + 0.6)) * (0.8 + 0.3 * Math.sin(at * 1.7 + 2)); };
+let unrest = Math.floor(Math.random() * 1000);
+const chance = (k, what) => { const x = Math.sin(k * 12.9898 + what * 37.719 + unrest * 78.233) * 43758.5453; return x - Math.floor(x); };
+const flutter = at => { const k = Math.floor(at), side = k % 2 ? 1 : -1, from = side * (0.25 + 0.75 * chance(k, 0)), to = -side * (0.25 + 0.75 * chance(k + 1, 0)); return from + (to - from) * easing(at - k); };
+const lurch = at => { const k = Math.floor(at); if (chance(k, 1) > 0.6 && chance(k - 1, 1) <= 0.6) return 0;
+ const lasts = 0.35 + 0.35 * chance(k, 2), s = (at - k - (1 - lasts) * chance(k, 3)) / lasts; if (s <= 0 || s >= 1) return 0;
+ return (chance(k, 4) < 0.7 ? -1 : 0.7) * (0.7 + 0.3 * chance(k, 5)) * Math.sin(Math.PI * s) ** 2; };
 // (the end of the preview: long enough to see all of the Bloom from far off)
 const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.LINGER_FADES + 10 : 0));
 const collapse = p => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS; if (p >= V.LINGERS) return left + (V.BURSTS - left) * opening((p - V.LINGERS) / V.LINGER_FADES);
- return 1 - V.COLLAPSES * Math.pow(on, 1.6) + V.FLICKERS * Math.pow(on, 1.4) * easing((V.LINGERS - p) / 5) * unrest(p / V.FLICKER_TIME * (1 + 0.6 * on)); };
+ return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.SHOCK_TIME, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
@@ -533,7 +539,7 @@ $('click').addEventListener('click', () => { t = 0; if (!playing) $('play').clic
 $('reset').addEventListener('click', () => { V = {...D}; document.querySelectorAll('[id^=p-]').forEach(e => e.value = V[e.id.slice(2)]); sync(); });
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('out').textContent); $('copied').textContent = 'Copied. Paste it to Claude in the chat.'; } catch (e) { $('copied').textContent = 'Copy was blocked: select the text below and copy it by hand.'; } });
 let last = 0;
-function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > endAt()) t = -80; draw(); requestAnimationFrame(loop); }
+function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > endAt()) { t = -80; unrest = Math.floor(Math.random() * 1000); } draw(); requestAnimationFrame(loop); }
 let dragging = false;
 const toMap = e => { const r = top.getBoundingClientRect(), reach = +$('zoom').value, s = Math.min(r.width, r.height) / 2 / reach; return {x: (e.clientX - r.left - r.width / 2) / s, z: (e.clientY - r.top - r.height / 2) / s}; };
 top.addEventListener('pointerdown', e => { dragging = true; top.setPointerCapture(e.pointerId); you = toMap(e); draw(); });
