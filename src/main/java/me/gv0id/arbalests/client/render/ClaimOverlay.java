@@ -7,11 +7,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
 /// The layers closing in on a Cosmic Disc as it is claimed (see CosmicClaim): each over the screen wherever the view
-/// passes through it, but for the ground inside the second circle. Worked out over the screen in small cells:
-/// each cell's ray through the sphere and onto the ground (flat, at the disc's height).
+/// passes through it, but for the ground inside the second circle. Worked out over the screen ray by ray: each through
+/// the sphere and onto the ground (flat, at the disc's height).
 public final class ClaimOverlay {
-    /// How many cells across the screen it is worked out in (the layers' colours are CosmicClaim's).
-    private static final int CELLS = 160;
+    /// How many times across the screen each row is worked out (and then to the pixel where it changes).
+    private static final int SAMPLES = 96;
     /// How far under the disc's height the ground can be and still end a view ray there (blocks).
     private static final double GROUND_BELOW = 6.0;
 
@@ -29,6 +29,37 @@ public final class ClaimOverlay {
         return from < to ? new double[] {from, to} : null;
     }
 
+    /// The view this frame: the ray through a point of the screen, and whether it shows a layer.
+    private record View(Minecraft minecraft, Vec3 eye, org.joml.Vector3fc look, org.joml.Vector3fc up, org.joml.Vector3fc left,
+                        int width, int height, double tanX, double tanY, double groundY, double ox, double oy, double oz,
+                        float second) {
+        /// The ray through (x, y) on the screen, and where it meets the ground (the plane at the disc's height, only
+        /// where there is ground under that spot: over the void it goes on): {dx, dy, dz, end}.
+        double[] ray(double x, double y) {
+            double u = 2.0 * (x + 0.5) / this.width - 1.0, v = 1.0 - 2.0 * (y + 0.5) / this.height;
+            // (u right, v up: left points left, so right is -left)
+            double dx = this.look.x() - u * this.tanX * this.left.x() + v * this.tanY * this.up.x();
+            double dy = this.look.y() - u * this.tanX * this.left.y() + v * this.tanY * this.up.y();
+            double dz = this.look.z() - u * this.tanX * this.left.z() + v * this.tanY * this.up.z();
+            double end = Double.MAX_VALUE, k = this.groundY - this.eye.y;
+            if (dy * k > 0.0) {
+                double s = k / dy;
+                int gx = (int) Math.floor(this.eye.x + dx * s), gz = (int) Math.floor(this.eye.z + dz * s);
+                int ground = this.minecraft.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, gx, gz);
+                if (ground >= this.groundY - GROUND_BELOW) end = s;
+            }
+            return new double[] {dx, dy, dz, end};
+        }
+
+        /// Whether the ray passes through a layer of this radius outside the second circle, before the ground.
+        boolean shows(double[] ray, float radius) {
+            double[] in = through(this.ox, this.oy, this.oz, ray[0], ray[1], ray[2], radius, ray[3]);
+            if (in == null) return false;
+            double[] in2 = through(this.ox, this.oy, this.oz, ray[0], ray[1], ray[2], this.second, ray[3]);
+            return in2 == null || in2[0] > in[0] + 1.0E-3 || in2[1] < in[1] - 1.0E-3;
+        }
+    }
+
     //? if >=26.1 {
     /*public static void render(net.minecraft.client.gui.GuiGraphicsExtractor graphics, float partialTick) {
     *///?} else {
@@ -43,7 +74,7 @@ public final class ClaimOverlay {
         org.joml.Vector3fc look = camera.forwardVector(), up = camera.upVector(), left = camera.leftVector();
         *///?} else {
         Vec3 eye = camera.getPosition();
-        org.joml.Vector3f look = camera.getLookVector(), up = camera.getUpVector(), left = camera.getLeftVector();
+        org.joml.Vector3fc look = camera.getLookVector(), up = camera.getUpVector(), left = camera.getLeftVector();
         //?}
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         double tanY = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0);
@@ -57,59 +88,48 @@ public final class ClaimOverlay {
             double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
             // (none of it seen from inside the second circle)
             if (ox * ox + oz * oz < second * (double) second) continue;
-            // The ground: a flat plane at the disc's height
-            double k = at.y - eye.y;
-            int cell = Math.max(1, width / CELLS);
-            // Each cell's ray, and where it meets the ground (the plane at the disc's height, only where there is ground
-            // under that spot: over the void it goes on)
-            int columns = (width + cell - 1) / cell, rows = (height + cell - 1) / cell;
-            double[][] rays = new double[columns * rows][];
-            for (int row = 0; row < rows; row++) {
-                double v = 1.0 - 2.0 * (row * cell + cell * 0.5) / height;
-                for (int column = 0; column < columns; column++) {
-                    double u = 2.0 * (column * cell + cell * 0.5) / width - 1.0;
-                    // (u right, v up: left points left, so right is -left)
-                    double dx = look.x() - u * tanX * left.x() + v * tanY * up.x();
-                    double dy = look.y() - u * tanX * left.y() + v * tanY * up.y();
-                    double dz = look.z() - u * tanX * left.z() + v * tanY * up.z();
-                    double end = Double.MAX_VALUE;
-                    if (dy * k > 0.0) {
-                        double s = k / dy;
-                        int gx = net.minecraft.util.Mth.floor(eye.x + dx * s), gz = net.minecraft.util.Mth.floor(eye.z + dz * s);
-                        int ground = minecraft.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, gx, gz);
-                        if (ground >= at.y - GROUND_BELOW) end = s;
-                    }
-                    rays[row * columns + column] = new double[] {dx, dy, dz, end};
-                }
-            }
-            for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
-                float radius = CosmicClaim.layer(t, layer);
+            View view = new View(minecraft, eye, look, up, left, width, height, tanX, tanY, at.y, ox, oy, oz, second);
+            double distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
+            int layers = CosmicClaim.LAYERS;
+            float[] radius = new float[layers];
+            int[] colour = new int[layers];
+            boolean any = false;
+            for (int layer = 0; layer < layers; layer++) {
+                radius[layer] = CosmicClaim.layer(t, layer);
                 // Not seen from inside it; from outside, coming into view as it closes in (see CosmicClaim)
-                double distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
-                if (distance < radius) continue;
-                int alpha = (int) (CosmicClaim.LAYER_ALPHA * CosmicClaim.layerShows(t, layer));
-                if (alpha <= 0) continue;
-                int colour = (alpha << 24) | CosmicClaim.LAYER_COLOUR[layer];
-                for (int row = 0, y = 0; y < height; row++, y += cell) {
-                    int runFrom = -1;
-                    for (int column = 0, x = 0; x <= width; column++, x += cell) {
-                        boolean shown = false;
-                        if (x < width) {
-                            double[] ray = rays[row * columns + column];
-                            double dx = ray[0], dy = ray[1], dz = ray[2], end = ray[3];
-                            // Where the view passes through the layer outside the second circle, up to the ground
-                            double[] in = through(ox, oy, oz, dx, dy, dz, radius, end);
-                            if (in != null) {
-                                double[] in2 = through(ox, oy, oz, dx, dy, dz, second, end);
-                                shown = in2 == null || in2[0] > in[0] + 1.0E-3 || in2[1] < in[1] - 1.0E-3;
-                            }
+                int alpha = distance < radius[layer] ? 0 : (int) (CosmicClaim.LAYER_ALPHA * CosmicClaim.layerShows(t, layer));
+                colour[layer] = (alpha << 24) | CosmicClaim.LAYER_COLOUR[layer];
+                any |= alpha > 0;
+            }
+            if (!any) continue;
+            // Row by row (a GUI pixel high): worked out every so often across, and where that changes, to the pixel
+            int step = Math.max(1, width / SAMPLES), samples = (width + step - 1) / step + 1;
+            boolean[][] shown = new boolean[layers][samples];
+            for (int y = 0; y < height; y++) {
+                for (int i = 0; i < samples; i++) {
+                    double[] ray = view.ray(Math.min(width, i * step), y);
+                    for (int layer = 0; layer < layers; layer++) shown[layer][i] = colour[layer] >>> 24 != 0 && view.shows(ray, radius[layer]);
+                }
+                for (int layer = 0; layer < layers; layer++) {
+                    if (colour[layer] >>> 24 == 0) continue;
+                    boolean[] row = shown[layer];
+                    int runFrom = row[0] ? 0 : -1;
+                    for (int i = 1; i < samples; i++) {
+                        if (row[i] == row[i - 1]) continue;
+                        // Where it changes between the two samples, to the pixel
+                        int lo = (i - 1) * step, hi = Math.min(width, i * step);
+                        while (hi - lo > 1) {
+                            int mid = (lo + hi) >>> 1;
+                            if (view.shows(view.ray(mid, y), radius[layer]) == row[i - 1]) lo = mid;
+                            else hi = mid;
                         }
-                        if (shown && runFrom < 0) runFrom = x;
-                        if (!shown && runFrom >= 0) {
-                            graphics.fill(runFrom, y, Math.min(x, width), Math.min(y + cell, height), colour);
+                        if (row[i]) runFrom = hi;
+                        else {
+                            graphics.fill(runFrom, y, hi, y + 1, colour[layer]);
                             runFrom = -1;
                         }
                     }
+                    if (runFrom >= 0) graphics.fill(runFrom, y, width, y + 1, colour[layer]);
                 }
             }
         }
