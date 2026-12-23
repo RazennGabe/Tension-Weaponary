@@ -31,11 +31,14 @@ public final class QuakingGround {
     private static final float TURN_SPEED = 0.025F;
     /// A shockwave's wave through the ground: how high (blocks, at most), how fast it runs out (blocks a tick), how
     /// wide it is (blocks) and the share of blocks it lifts.
-    private static final float WAVE = 0.35F;
+    private static final float WAVE = 0.22F;
     private static final float WAVE_SPEED = 0.45F;
-    /// How far out a shockwave runs through the ground (blocks), and how far out it is down to a third.
+    /// How far out a shockwave's ring of starfield runs (blocks). The blocks it lifts come up this far behind it, down to a
+    /// third this far out, and stop before it does: this far out at most, much sooner some ways out than others.
     private static final float WAVE_REACH = 28.0F;
-    private static final float WAVE_FALLOFF = 8.0F;
+    private static final float WAVE_BEHIND = 3.5F;
+    private static final float WAVE_FALLOFF = 14.0F;
+    private static final float WAVE_LIFTS = 22.0F;
     /// How uneven the blocks a shockwave lifts are: how far its front bends ahead and behind (blocks), how far each block is
     /// early or late besides (blocks), and how much higher or lower than the rest (a share).
     private static final float WAVE_BEND = 1.3F;
@@ -293,6 +296,15 @@ public final class QuakingGround {
         return discs;
     }
 
+    /// How much of this shockwave's lift is left this far out: less and less, gone nearer or further out by which way out it
+    /// is and by the block, differently every wave.
+    private static float left(BlockPos middle, BlockPos pos, float distance, int wave) {
+        float angle = (float) Math.atan2(pos.getZ() - middle.getZ(), pos.getX() - middle.getX());
+        float bend = 0.6F * Mth.sin(angle * 2.0F - wave * 1.9F) + 0.4F * Mth.sin(angle * 5.0F + wave * 3.3F);
+        float end = WAVE_LIFTS * (0.72F + 0.18F * bend + 0.1F * (2.0F * picked(pos.above(53), wave) - 1.0F));
+        return distance >= end ? 0.0F : (float) (Math.exp(-distance / WAVE_FALLOFF) * Math.sqrt(1.0F - distance / end));
+    }
+
     /// How far off the round front of this shockwave a block goes by (blocks): the front bent, by which way out it is, and
     /// each block a bit of its own. Hardly any right by the disc.
     private static float uneven(BlockPos middle, BlockPos pos, float distance, int wave) {
@@ -360,11 +372,11 @@ public final class QuakingGround {
                 if (Math.abs(behind) < frontHalf(since * WAVE_SPEED)) cosmic = true;
                 // (its blocks come up unevenly: the front of them runs ahead here and lags there, each early or late and
                 // higher or lower of its own, differently every wave)
-                float off = (behind + uneven(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k])) / WAVE_WIDTH;
+                float off = (behind + WAVE_BEHIND + uneven(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k])) / WAVE_WIDTH;
                 if (off < -3.0F || off > 3.0F) continue;
                 if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
                 float high = 1.0F + WAVE_ROUGH * (2.0F * picked(block.pos().above(37), quake.waveNumber[k]) - 1.0F);
-                lift += wave * (float) Math.exp(-block.distance() / WAVE_FALLOFF) * high * (float) Math.exp(-off * off);
+                lift += wave * left(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
             }
             // The middle of the ground rises up under the disc as its owner closes in
             if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * ramp * (1.0F - block.distance() / CENTER_RADIUS);
@@ -394,15 +406,15 @@ public final class QuakingGround {
             }
             float aside = 2.0F * WAVE_WIDTH + WAVE_BEND + WAVE_JITTER;
             for (int k = 0; k < quake.waveAt.length; k++) {
-                float front = (time - quake.waveAt[k]) * WAVE_SPEED;
-                if (quake.waveAt[k] == Long.MIN_VALUE || front < RADIUS - aside || front > WAVE_REACH + aside) continue;
+                float front = (time - quake.waveAt[k]) * WAVE_SPEED - WAVE_BEHIND;
+                if (quake.waveAt[k] == Long.MIN_VALUE || front < RADIUS - aside || front > WAVE_LIFTS + aside) continue;
                 for (int i = firstPast(quake.ground, front - aside); i < quake.ground.size(); i++) {
                     Cracked block = quake.ground.get(i);
                     if (block.along() > front + aside) break;
                     if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
                     float off = (block.along() - front + uneven(disc.blockPosition(), block.pos(), block.along(), quake.waveNumber[k])) / WAVE_WIDTH;
                     float high = 1.0F + WAVE_ROUGH * (2.0F * picked(block.pos().above(37), quake.waveNumber[k]) - 1.0F);
-                    float lift = wave * (float) Math.exp(-block.along() / WAVE_FALLOFF) * high * (float) Math.exp(-off * off);
+                    float lift = wave * left(disc.blockPosition(), block.pos(), block.along(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
                     if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
                 }
             }
@@ -438,11 +450,11 @@ public final class QuakingGround {
     private static List<Cracked> ground(Level level, BlockPos at) {
         List<Cracked> ground = new ArrayList<>();
         RandomSource random = RandomSource.create(at.asLong());
-        int reach = Mth.ceil(WAVE_REACH);
+        int reach = Mth.ceil(WAVE_LIFTS);
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
                 int square = dx * dx + dz * dz, x = at.getX() + dx, z = at.getZ() + dz;
-                if (square <= RADIUS * RADIUS + 1 || square > WAVE_REACH * WAVE_REACH || !level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
+                if (square <= RADIUS * RADIUS + 1 || square > WAVE_LIFTS * WAVE_LIFTS || !level.getChunkSource().hasChunk(x >> 4, z >> 4)) continue;
                 Cracked block = surface(level, x, z, Mth.sqrt(square), 1.0F, random);
                 if (block != null) ground.add(block);
             }
