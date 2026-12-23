@@ -205,11 +205,13 @@ public final class CosmicClaim {
     }
 
     /// Each crack's waves come in at times of their own all along, one every so far (PULL_EVERY blocks) and this far in all
-    /// (PULL_OWN). Over them, once, one big wave runs in along all of them at once, in the middle at PULL_THERE, a bit before the
-    /// disc touches down (ticks), taking in what it runs over: how many times as high as the rest it is.
+    /// (PULL_OWN). Only at the very end, among them, one big wave runs in along all of them at once: from PULL_FROM (blocks) at
+    /// PULL_STARTS, in the middle at PULL_THERE, just before the disc touches down (ticks). How many times as high as the rest it is.
     public static final float PULL_OWN = 90.0F;
-    public static final float PULL_EVERY = 42.0F;
-    public static final float PULL_THERE = 43.0F;
+    public static final float PULL_EVERY = 28.0F;
+    public static final float PULL_FROM = 40.0F;
+    public static final float PULL_STARTS = 36.0F;
+    public static final float PULL_THERE = 46.5F;
     public static final float PULL_BIG = 1.4F;
 
     /// How far crack k's own waves have come by a time (blocks): some a bit quicker than others.
@@ -217,9 +219,14 @@ public final class CosmicClaim {
         return pulled(t) * PULL_OWN / PULL * (0.92F + 0.16F * (k * 5 % 7) / 6.0F);
     }
 
-    /// How far out the big wave is (blocks; past the middle: below 0).
+    /// How far along the big wave is (0 to 1 in the middle, and on past it; below 0 before it sets off), and how far out (blocks).
+    public static float bigAlong(float t) {
+        return (t - PULL_STARTS) / (PULL_THERE - PULL_STARTS);
+    }
+
     public static float pulledBig(float t) {
-        return pulled(PULL_THERE) - pulled(t);
+        float s = bigAlong(t);
+        return PULL_FROM * (1.0F - s * (float) Math.sqrt(s));
     }
 
     /// How strong such a wave is this far along its crack (on top of its own strength, less the further out): stronger and
@@ -227,7 +234,7 @@ public final class CosmicClaim {
     public static float pull(float t, float along) {
         if (t >= LAND) return 0.0F;
         float s = Math.min(1.0F, along / PULL_WEAK);
-        return (1.0F + Math.min(1.0F, t / PULL_IN) * (PULL_STRENGTH - 1.0F)) * (PULL_CENTRE + (1.0F - PULL_CENTRE) * s * s * (3.0F - 2.0F * s)) * Math.min(1.0F, (LAND - t) / 4.0F);
+        return (1.0F + Math.min(1.0F, t / PULL_IN) * (PULL_STRENGTH - 1.0F)) * (PULL_CENTRE + (1.0F - PULL_CENTRE) * s * s * (3.0F - 2.0F * s)) * Math.min(1.0F, (LAND - t) / 1.5F);
     }
 
     /// Shockwaves the other way round as it comes down: rings of starfield running in to it, one with each circle on the
