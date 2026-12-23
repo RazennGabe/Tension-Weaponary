@@ -20,12 +20,12 @@ public final class CosmicClaim {
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
     public static final float SIZE = 80.0F;
     /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
-    public static final int SECOND_GROW = 16;
+    public static final int SECOND_GROW = 10;
     public static final float CORE_AHEAD = 8.0F;
     /// How long the Veil takes to close in over the ground (ticks), and how steeply (fast, then slow).
-    public static final int CLOSING = 14;
+    public static final int CLOSING = 18;
     /// How long the Core takes (ticks): setting off with the Veil, slower, so a ring of starfield is left between them.
-    public static final int CORE_CLOSING = 19;
+    public static final int CORE_CLOSING = 24;
     public static final double CLOSE_K = 2.0;
     /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, one
     /// that turns the colours round, really dark green). Each closes in from 2X as the one inside it is halfway, the last meeting the disc as it lands. The next
@@ -38,8 +38,8 @@ public final class CosmicClaim {
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0xFFFFFF, 0x2A7A42};
     /// How long every circle takes to close in (ticks), how long after one the next sets off (two of them closing at once),
     /// and how steeply they do (fast, then slow).
-    public static final float SHELL_TIME = 8.0F;
-    public static final float SHELL_NEXT = 4.0F;
+    public static final float SHELL_TIME = 10.0F;
+    public static final float SHELL_NEXT = 5.0F;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
     /// fading in round the Veil.
