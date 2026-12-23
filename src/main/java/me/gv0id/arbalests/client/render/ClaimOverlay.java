@@ -181,7 +181,7 @@ public final class ClaimOverlay {
             Vec3 at = claim.at();
             double ox = eye.x - at.x, oy = eye.y - at.y, oz = eye.z - at.z, distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
             if (distance >= CosmicClaim.SEEN_LAST || distance < 1.0E-3) continue;
-            CosmicClaim.Rings rings = CosmicClaim.rings(t, distance);
+            CosmicClaim.Rings rings = CosmicClaim.rings(t);
             if (rings == null) continue;
             // Which way the disc is: across the screen, up it and into it
             double rx = -ox / distance, ry = -oy / distance, rz = -oz / distance;

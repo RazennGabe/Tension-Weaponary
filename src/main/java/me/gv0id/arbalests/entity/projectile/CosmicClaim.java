@@ -59,10 +59,6 @@ public final class CosmicClaim {
     /// all be the same flat grey half way.
     public static final double[] SEEN_TURNS = {5.0, 2.2, 0.9};
 
-    /// From further off than this (blocks) the first circle isn't left by the Veil closing in: it grows out from the disc,
-    /// from the click until the next sets off.
-    public static final float SEEN_GROWS = 1500.0F;
-
     /// The colours there are round the disc: how far round from it each ends (the cosine of that, from the innermost out), and which
     /// layer's each is (-1: none), the last one's going on all the way round.
     public record Rings(double[] ends, int[] layers) {
@@ -74,17 +70,15 @@ public final class CosmicClaim {
         }
     }
 
-    /// Those there are at this time (null: none), seen from this far off.
-    public static Rings rings(float t, double distance) {
+    /// Those there are at this time (null: none).
+    public static Rings rings(float t) {
         if (t < 0.0F || t >= LAND && t < EXPAND || t >= FLASH_OVER) return null;
         if (t >= EXPAND) return new Rings(new double[]{Math.cos(Math.PI * flash(t, true)), Math.cos(Math.PI * flash(t, false))}, new int[]{-1, INVERTS, -1});
-        boolean grows = distance > SEEN_GROWS;
-        if (grows && t <= shellCloses(0)) return new Rings(new double[]{Math.cos(Math.PI * opening(t / shellCloses(0)))}, new int[]{0, -1});
         if (t <= shellCloses(-1)) return null;
         // From the innermost circle still closing in: each one's colour within it, up to the one inside it
         double[] ends = new double[LAYERS + 1];
         int[] layers = new int[LAYERS + 2];
-        int count = 0, k = grows ? 0 : -1;
+        int count = 0, k = -1;
         while (k < LAYERS && shellClosed(t, k) >= 1.0F) k++;
         for (; k < LAYERS; k++) {
             layers[count] = k;
