@@ -44,12 +44,12 @@ public class CosmicSphereEntity extends Entity {
     private static final float FAR_STEADY = (float) Math.log(FAR_FASTEST / FAR_FIRST) / FAR_QUICKENS;
     private static final float FAR_STEADY_AT = (FAR_FASTEST - FAR_FIRST) / FAR_QUICKENS;
     public static final float FAR_TIME = FAR_STEADY + (FAR_SIZE - FAR_STEADY_AT) / FAR_FASTEST;
-    /// Seen from far off, its wall flickers hard once at its full size, a little smaller with every flicker, as if about to
-    /// collapse on itself (ticks; how much of its size it flickers by, one way or the other every FLICKER_TIME ticks; how
+    /// Seen from far off, its wall swells and sags once at its full size, unevenly, wilder and smaller all along, as if about to
+    /// collapse on itself (ticks; how much of its size it flickers by, a swell about every FLICKER_TIME ticks; how
     /// much smaller it gets in all); then it bursts out to this many times its full size, fading as it does (ticks).
-    public static final float LINGERS = 34.0F;
-    public static final float FLICKERS = 0.12F;
-    public static final float FLICKER_TIME = 1.5F;
+    public static final float LINGERS = 40.0F;
+    public static final float FLICKERS = 0.16F;
+    public static final float FLICKER_TIME = 5.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 14.0F;
     public static final float BURSTS = 1.6F;
@@ -156,17 +156,22 @@ public class CosmicSphereEntity extends Entity {
         if (since <= 0.0F) return 1.0F;
         float left = 1.0F - COLLAPSES;
         if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES);
-        float at = since / FLICKER_TIME;
-        int k = (int) at;
-        float jolt = jolt(k) + (jolt(k + 1) - jolt(k)) * (at - k);
-        // (harder as it goes, still again just as it bursts)
-        return 1.0F - COLLAPSES * since / LINGERS + FLICKERS * jolt * (0.5F + 0.5F * since / LINGERS) * Math.min(1.0F, Math.min(since, LINGERS - since) / 2.0F);
+        float on = since / LINGERS;
+        // (coming on smoothly, still again just as it bursts)
+        float much = smooth(since / 5.0F) * smooth((LINGERS - since) / 5.0F) * (0.45F + 0.55F * on);
+        return 1.0F - COLLAPSES * on * (0.6F + 0.4F * on) + FLICKERS * much * unrest(since / FLICKER_TIME * (1.0F + 0.35F * on));
     }
 
-    /// In and out by turns, no two as far.
-    private static float jolt(int k) {
-        double x = Math.sin(k * 12.9898) * 43758.5453;
-        return (k % 2 == 0 ? -1.0F : 1.0F) * (0.45F + 0.55F * (float) (x - Math.floor(x)));
+    private static float smooth(float s) {
+        s = Math.max(0.0F, Math.min(1.0F, s));
+        return s * s * (3.0F - 2.0F * s);
+    }
+
+    /// Swells over each other that never line up the same way, hurrying and dragging, stronger and weaker (about -1 to 1).
+    private static float unrest(float at) {
+        double turn = 2.0 * Math.PI * (at + 0.16 * Math.sin(at * 2.3) + 0.03 * Math.sin(at * 5.1 + 1.0));
+        double swell = 0.68 * Math.sin(turn) + 0.3 * Math.sin(turn * 1.73 + 1.7) + 0.07 * Math.sin(turn * 2.91 + 0.6);
+        return (float) (swell * (0.8 + 0.3 * Math.sin(at * 1.7 + 2.0)));
     }
 
     public float innerShows(float partialTick) {
