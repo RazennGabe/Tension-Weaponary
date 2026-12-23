@@ -3231,10 +3231,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.claimGets(CosmicClaim.EXPAND, t)) {
             // All of it closed in on it: a band of starfield sweeps out over the ground
-            // (for everyone there, however far)
+            // (for everyone there, however far, its sound with it: see ClaimBoomSound)
             Vec3 middle = this.position().add(0.0, 0.5, 0.0);
             me.gv0id.arbalests.util.CosmicPortal.send(level, ModParticles.COSMIC_SPHERE, middle, -1.0);
-            this.endFlashSound(1.2F);
         }
         if (!this.isShow() && this.claimGets(CosmicClaim.FLY - 1, t)) {
             // About to come to them: only if they are here (else it goes back to waiting)
