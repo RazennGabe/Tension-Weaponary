@@ -24,8 +24,16 @@ public class CosmicSphereEntity extends Entity {
     public static final float SPEED = 4.0F;
     public static final float MAX_RADIUS = 300.0F;
     public static final int CLEAR_AFTER = 25;
-    /// When the second catches the first up, as far out as it goes (ticks).
-    public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, MAX_RADIUS / SPEED);
+    /// It would be all grown after GROWS ticks; but from this share of them on it loses its speed, evenly, still just as it
+    /// gets to its full size.
+    private static final float GROWS = MAX_RADIUS / SPEED;
+    public static final float SLOWS = 0.8F;
+    private static final float SLOWS_AT = me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(SLOWS);
+    /// (twice as long as at the speed it had, for what was left)
+    private static final float SLOWING = 2.0F * GROWS * (1.0F - SLOWS_AT)
+            / ((me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(SLOWS + 0.005F) - me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(SLOWS - 0.005F)) / 0.01F);
+    /// When it is at its full size, and the second catches it up (ticks).
+    public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, GROWS * SLOWS + SLOWING);
     /// The last of it, both edges and the dark sphere fading as they meet (ticks), and when it is gone.
     public static final int FADING = 5;
     /// The far shockwave, a ring of starfield setting off with it and always ahead of it: when (ticks) and how far it runs
@@ -60,7 +68,7 @@ public class CosmicSphereEntity extends Entity {
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 20.0F;
-    public static final float BURSTS = 1.2F;
+    public static final float BURSTS = 1.05F;
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.05F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
@@ -149,7 +157,10 @@ public class CosmicSphereEntity extends Entity {
     }
 
     public static float radiusAt(float age) {
-        return age <= 0.0F ? 0.0F : Math.min(MAX_RADIUS, MAX_RADIUS * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(age / MEET));
+        if (age <= 0.0F) return 0.0F;
+        if (age < GROWS * SLOWS) return MAX_RADIUS * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(age / GROWS);
+        float left = Math.max(0.0F, 1.0F - (age - GROWS * SLOWS) / SLOWING);
+        return MAX_RADIUS * (1.0F - (1.0F - SLOWS_AT) * left * left);
     }
 
     /// The second sphere's radius now (blocks; below 0 before it sets off).

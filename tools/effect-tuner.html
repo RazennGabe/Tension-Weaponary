@@ -179,6 +179,7 @@ const P = [
  ['Bloom (expansion)', [
   ['SPEED','Outer edge speed (the inner one catches it at max radius)',0.1,10,0.1,4,'CosmicSphereEntity'],
   ['MAX_RADIUS','Max radius',4,500,1,300,'CosmicSphereEntity'],
+  ['SLOWS','Starts to slow down toward its full size after (share of its growing)',0.3,0.98,0.01,0.8,'CosmicSphereEntity'],
   ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
   ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
@@ -198,7 +199,7 @@ const P = [
   ['FALTER_EARLY','From far off: starts to falter before it bursts by (ticks)',1,80,1,24,'CosmicSphereEntity'],
   ['FALTERS','From far off: falters as it fades, by at most (share)',0,1,0.01,0.35,'CosmicSphereEntity'],
   ['FALTER_TIME','From far off: falters every, about (ticks)',0.5,15,0.1,4.5,'CosmicSphereEntity'],
-  ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.05,1.2,'CosmicSphereEntity'],
+  ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.05,1.05,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
   ['FAR_FIRST','Far shockwave sets off at (blocks/tick)',0.2,10,0.1,2.1,'CosmicSphereEntity'],
@@ -236,8 +237,10 @@ const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(
 const OPEN_K = 2, opening = s => Math.expm1(OPEN_K * s) / Math.expm1(OPEN_K);
 // (how far out a pulse this old is, and the Bloom)
 const front = age => V.WAVE_REACH * opening(age * V.WAVE_SPEED / V.WAVE_REACH);
-const meetAt = () => Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
-const bloom = age => age <= 0 ? 0 : Math.min(V.MAX_RADIUS, V.MAX_RADIUS * opening(age / meetAt()));
+const slowing = () => { const s = V.SLOWS; return 2 * V.MAX_RADIUS / V.SPEED * (1 - opening(s)) / ((opening(s + 0.005) - opening(s - 0.005)) / 0.01); };
+const meetAt = () => Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED * V.SLOWS + slowing());
+const bloom = age => { const grows = V.MAX_RADIUS / V.SPEED; if (age <= 0) return 0; if (age < grows * V.SLOWS) return V.MAX_RADIUS * opening(age / grows);
+ const left = Math.max(0, 1 - (age - grows * V.SLOWS) / slowing()); return V.MAX_RADIUS * (1 - (1 - opening(V.SLOWS)) * left * left); };
 const farOut = age => { const most = Math.max(V.FAR_FIRST, V.FAR_FASTEST), steady = Math.log(most / V.FAR_FIRST) / V.FAR_QUICKENS;
  return age < steady ? V.FAR_FIRST / V.FAR_QUICKENS * Math.expm1(V.FAR_QUICKENS * age) : (most - V.FAR_FIRST) / V.FAR_QUICKENS + (age - steady) * most; };
 const easing = s => { s = Math.max(0, Math.min(1, s)); return s * s * (3 - 2 * s); };
@@ -440,7 +443,7 @@ function draw() {
  for (const [a, b] of shocks(tt)) fields.push([a, b, 1]);
  for (const [at] of waveAt) { const r = front(tt - at), half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH) * settled(tt); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
  if (tt >= EXPAND) {
-  const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
+  const b = tt - EXPAND, meet = meetAt();
   if (b < meet) {
    const out = bloom(b), inn = V.MAX_RADIUS * opening((b - V.CLEAR_AFTER) / (meet - V.CLEAR_AFTER)), of = Math.max(0, Math.min(1, (meet - b) / V.FADING));
    fields.push([Math.max(0, inn), out, 1]);
