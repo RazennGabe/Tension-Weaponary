@@ -34,6 +34,11 @@ public final class QuakingGround {
     /// How fast the movement dies away out from the middle (blocks: down to about a third this far out).
     private static final float CENTER_FALLOFF = 2.5F;
     private static final float TURN_SPEED = 0.025F;
+    /// The bobbing's rings running out: how fast (radians a tick), how far apart (radians a block: a ring every
+    /// 2 pi / BOB_SPREAD blocks), and how far out of step each block is (of its random phase).
+    private static final float BOB_OUT_SPEED = 0.06F;
+    private static final float BOB_SPREAD = 0.9F;
+    private static final float BOB_RANDOM = 0.15F;
     /// A block bobs while its slow wave is over this (0.9: about a seventh of the time, so a few at once).
     private static final float TURN_OVER = 0.9F;
     /// A shockwave's wave through the ground: how high (blocks, at most), how fast it runs out (blocks a tick), how
@@ -236,7 +241,8 @@ public final class QuakingGround {
         // All of it coming on along the same steep curve as its owner closes in
         float ramp = MusicDiscEntity.ramp(quake.nearness);
         float claim = disc.claimTime(partialTick);
-        if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.fade(claim);
+        // (claimed: the ground settles back as it floats down)
+        if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
         float jitter = JITTER * ramp;
         float wave = WAVE * ramp;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
@@ -244,7 +250,8 @@ public final class QuakingGround {
         for (Block block : quake.blocks) {
             boolean cosmic = block.distance() < cosmicRadius;
             // Its turn at bobbing: a slow wave of its own, only its top part counts (so a few at a time, taking turns)
-            float turn = Mth.sin(time * block.turnSpeed() + block.turnPhase());
+            // (rings of it running out from the middle, a little out of step block to block)
+            float turn = Mth.sin(time * BOB_OUT_SPEED - block.distance() * BOB_SPREAD + block.turnPhase() * BOB_RANDOM);
             float on = Mth.clamp((turn - TURN_OVER) / (1.0F - TURN_OVER), 0.0F, 1.0F);
             // Its own bobbing: two quicker waves of its own, up only (down would open the ground)
             float own = 0.5F + 0.25F * Mth.sin(time * block.speed() + block.phase()) + 0.25F * Mth.sin(time * block.speed2() + block.phase2());

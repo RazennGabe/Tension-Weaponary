@@ -18,6 +18,17 @@ public final class ClaimOverlay {
     private ClaimOverlay() {
     }
 
+    /// Where along a view ray (from o, off the sphere's middle, along d; up to end) it is inside a sphere of radius r:
+    /// {from, to}, or null if it never is.
+    private static double[] through(double ox, double oy, double oz, double dx, double dy, double dz, float r, double end) {
+        double a = dx * dx + dy * dy + dz * dz, b = ox * dx + oy * dy + oz * dz, c = ox * ox + oy * oy + oz * oz - r * (double) r;
+        double disc = b * b - a * c;
+        if (disc <= 0.0) return null;
+        double root = Math.sqrt(disc);
+        double from = Math.max(0.0, (-b - root) / a), to = Math.min(end, (-b + root) / a);
+        return from < to ? new double[] {from, to} : null;
+    }
+
     //? if >=26.1 {
     /*public static void render(net.minecraft.client.gui.GuiGraphicsExtractor graphics, float partialTick) {
     *///?} else {
@@ -44,8 +55,6 @@ public final class ClaimOverlay {
             float third = CosmicClaim.third(t), second = CosmicClaim.second(t);
             Vec3 at = disc.getPosition(partialTick);
             double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
-            double oo = ox * ox + oy * oy + oz * oz;
-            boolean insideThird = oo < third * (double) third;
             // The ground: a flat plane at the disc's height
             double k = at.y - eye.y;
             int cell = Math.max(1, width / CELLS);
@@ -61,14 +70,13 @@ public final class ClaimOverlay {
                         double dx = look.x() - u * tanX * left.x() + v * tanY * up.x();
                         double dy = look.y() - u * tanX * left.y() + v * tanY * up.y();
                         double dz = look.z() - u * tanX * left.z() + v * tanY * up.z();
-                        double dd = dx * dx + dy * dy + dz * dz;
-                        double od = ox * dx + oy * dy + oz * dz;
-                        green = insideThird || (od < 0.0 && od * od - dd * (oo - third * (double) third) > 0.0);
-                        if (green && dy * k > 0.0) {
-                            // Onto the ground in front: not green there inside the second circle
-                            double s = k / dy;
-                            double gx = eye.x + dx * s - at.x, gz = eye.z + dz * s - at.z;
-                            if (gx * gx + gz * gz < second * (double) second) green = false;
+                        // Green where the view passes through the third sphere outside the second (both round the
+                        // disc), up to where it meets the ground
+                        double end = dy * k > 0.0 ? k / dy : Double.MAX_VALUE;
+                        double[] in3 = through(ox, oy, oz, dx, dy, dz, third, end);
+                        if (in3 != null) {
+                            double[] in2 = through(ox, oy, oz, dx, dy, dz, second, end);
+                            green = in2 == null || in2[0] > in3[0] + 1.0E-3 || in2[1] < in3[1] - 1.0E-3;
                         }
                     }
                     if (green && runFrom < 0) runFrom = x;
