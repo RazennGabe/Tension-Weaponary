@@ -68,7 +68,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Only two colours are ever seen, the Veil counting as one: the next fades in once the innermost has closed completely, and is all there as the one now innermost gets down to X. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Only two colours are ever seen, the Veil counting as one: the one closing, and the next round it, which fades in as that one goes from 2X to X, and sets off itself once it has closed. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -98,8 +98,8 @@ const P = [
   ['CLOSING','Veil closing time (on the ground)',5,150,1,60,'CosmicClaim'],
   ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,90,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['SHELL_CLOSING','Screen circle closing time (each)',5,150,1,46,'CosmicClaim'],
-  ['SHELL_K','Screen circle curve (below 0: speeds up)',-5,-0.1,0.1,-1.2,'CosmicClaim'],
+  ['SHELL_CLOSING','Screen circle closing time (each, one after the other)',5,60,1,35,'CosmicClaim'],
+  ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,2.1,'CosmicClaim'],
   ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
   ['COSMIC_REACH','Core while waiting (max)',0,12,0.1,5.5,'QuakingGround'],
@@ -159,9 +159,9 @@ const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K * V.SHELL_CLOSING;
-const shellCloses = k => V.LAND - V.SHELL_CLOSING - (2 - k) * halved();
+const shellCloses = k => V.LAND - (3 - k) * V.SHELL_CLOSING;
 const veil = t => t < 0 ? 0 : t < shellCloses(0) ? V.SIZE * rising(Math.min(1, t / V.SECOND_GROW)) : V.SIZE * closing((t - shellCloses(0)) / V.CLOSING);
-const layerShows = (t, k) => Math.max(0, Math.min(1, 1 + (t - shellCloses(k)) / Math.max(1, 2 * halved() - V.SHELL_CLOSING)));
+const layerShows = (t, k) => Math.max(0, Math.min(1, (t - shellCloses(k - 1)) / halved()));
 const layer = (t, k) => t < shellCloses(k) ? 2 * V.SIZE : 2 * V.SIZE * closing((t - shellCloses(k)) / V.SHELL_CLOSING, V.SHELL_K);
 const mix = (a, b, s) => a.map((x, i) => Math.round(x + s * (b[i] - x)));
 const coreR = (t, waiting) => {
