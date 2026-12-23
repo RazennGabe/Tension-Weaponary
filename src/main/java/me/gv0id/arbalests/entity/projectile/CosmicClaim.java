@@ -199,11 +199,11 @@ public final class CosmicClaim {
 
     /// And one big wave, from the far ends of all the cracks and of new ones, setting off at PULL_STARTS and in the middle this
     /// long after the circle that turns the colours round has closed (ticks). How many times as high as the rest it is.
-    public static final float PULL_STARTS = 24.0F;
+    public static final float PULL_STARTS = 32.0F;
     public static final float PULL_AFTER = 1.5F;
     public static final float PULL_BIG = 1.15F;
     /// How far behind it the cracks stay up (blocks): a thin front, not all of the ground.
-    public static final float PULL_BIG_TAIL = 1.8F;
+    public static final float PULL_BIG_TAIL = 2.5F;
 
     /// How far along the big wave is (0 to 1 in the middle, and on past it; below 0 before it sets off), and what is left of its
     /// way in (share; past the middle: below 0).
