@@ -14,18 +14,18 @@ package me.gv0id.arbalests.entity.projectile;
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
 public final class CosmicClaim {
-    public static final int LAND = 120;
+    public static final int LAND = 80;
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
     public static final float SIZE = 80.0F;
     /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
-    public static final int SECOND_GROW = 24;
+    public static final int SECOND_GROW = 16;
     public static final float CORE_AHEAD = 8.0F;
     /// How long the Veil takes to close in over the ground (ticks), and how steeply (fast, then slow).
-    public static final int CLOSING = 60;
+    public static final int CLOSING = 40;
     /// How long the Core takes (ticks): setting off with the Veil, slower, so a ring of starfield is left between them.
-    public static final int CORE_CLOSING = 80;
+    public static final int CORE_CLOSING = 56;
     public static final double CLOSE_K = 2.0;
     /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, one
     /// that turns the colours round, really dark green). Each closes in from 2X once the one inside it has closed, the last meeting the disc as it lands. Only
