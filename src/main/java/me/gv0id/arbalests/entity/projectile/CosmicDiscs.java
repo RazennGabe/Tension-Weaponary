@@ -359,6 +359,20 @@ public final class CosmicDiscs {
 
     /// The recovery compass becomes a Cosmic Compass: it points to where the Cosmic Disc was made, in the End, and
     /// spins anywhere else.
+    /// Turns a recovery compass into a Cosmic Compass tied to the disc (made in place: one compass).
+    public static void makeCompass(ItemStack compass, ItemStack disc) {
+        compass.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_compass"));
+        compass.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+        compass.set(DataComponents.RARITY, Rarity.EPIC);
+        UUID id = discId(disc);
+        if (id != null) compass.set(ModDataComponentTypes.COSMIC_COMPASS, id);
+    }
+
+    /// Whether this is a recovery compass that a Cosmic Disc can be tied to (not one tied already).
+    public static boolean compassFor(ItemStack compass) {
+        return compass.is(net.minecraft.world.item.Items.RECOVERY_COMPASS) && !compass.has(ModDataComponentTypes.COSMIC_COMPASS);
+    }
+
     public static void bindCompass(Player player, int slot, net.minecraft.core.BlockPos at, ItemStack disc) {
         net.minecraft.world.entity.player.Inventory inventory = player.getInventory();
         // (still a recovery compass: the client points it at the tracker's spot, see RecoveryCompassMixin)

@@ -55,12 +55,33 @@ public class CopperDiscItem extends Item {
         super(settings);
     }
 
+    private static void tieSound(Player player) {
+        player.playSound(net.minecraft.sounds.SoundEvents.LODESTONE_COMPASS_LOCK, 1.0F, 1.0F);
+    }
+
     public static boolean isCharged(ItemStack stack) {
         return !Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES)).isEmpty();
     }
 
     @Override
     public boolean overrideStackedOnOther(ItemStack stack, Slot slot, ClickAction clickType, Player player){
+        // A Cosmic Disc right clicked onto a recovery compass ties it to itself (its owner's)
+        if (clickType == ClickAction.SECONDARY && me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack)
+                && me.gv0id.arbalests.entity.projectile.CosmicDiscs.ownedBy(stack, player)
+                && me.gv0id.arbalests.entity.projectile.CosmicDiscs.compassFor(slot.getItem())) {
+            ItemStack compasses = slot.getItem();
+            if (compasses.getCount() == 1) {
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.makeCompass(compasses, stack);
+                slot.setChanged();
+            } else {
+                ItemStack one = compasses.split(1);
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.makeCompass(one, stack);
+                if (!player.getInventory().add(one)) player.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), one));
+                slot.setChanged();
+            }
+            tieSound(player);
+            return true;
+        }
         // (a Cosmic or Revengeful Disc takes no music disc)
         if (me.gv0id.arbalests.entity.projectile.CosmicDiscs.isBound(stack)) return super.overrideStackedOnOther(stack, slot, clickType, player);
         ChargedProjectiles chargedProjectilesComponent = stack.get(DataComponents.CHARGED_PROJECTILES);
@@ -90,6 +111,20 @@ public class CopperDiscItem extends Item {
 
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack otherStack, Slot slot, ClickAction clickType, Player player, SlotAccess cursorStackReference){
+        // A recovery compass right clicked onto a Cosmic Disc is tied to it (its owner's)
+        if (clickType == ClickAction.SECONDARY && me.gv0id.arbalests.entity.projectile.CosmicDiscs.is(stack)
+                && me.gv0id.arbalests.entity.projectile.CosmicDiscs.ownedBy(stack, player)
+                && me.gv0id.arbalests.entity.projectile.CosmicDiscs.compassFor(otherStack)) {
+            if (otherStack.getCount() == 1) {
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.makeCompass(otherStack, stack);
+            } else {
+                ItemStack one = otherStack.split(1);
+                me.gv0id.arbalests.entity.projectile.CosmicDiscs.makeCompass(one, stack);
+                if (!player.getInventory().add(one)) player.level().addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(player.level(), player.getX(), player.getY(), player.getZ(), one));
+            }
+            tieSound(player);
+            return true;
+        }
         if ((clickType == ClickAction.PRIMARY) || otherStack.isEmpty() || me.gv0id.arbalests.entity.projectile.CosmicDiscs.isBound(stack)) return false;
 
         if (DISCS.test(otherStack)) {
