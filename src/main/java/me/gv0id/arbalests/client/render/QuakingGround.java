@@ -83,6 +83,17 @@ public final class QuakingGround {
     public record Open(BlockPos pos, int faces, int quaking) {
     }
 
+    /// One of the cracks (with its branches): which of its waves this is (each runs along a new one), the columns it runs
+    /// through (see crack), and the ground it runs through past the quaking blocks.
+    private record Crack(long wave, Map<Long, float[]> columns, List<Cracked> cracked) {
+    }
+
+    /// How far crack k's waves have run by a time, all of them together (blocks): each sets off at a time of its own,
+    /// and at a speed of its own, so they never keep step.
+    private static float crackRun(int k, float time) {
+        return time * CRACK_SPEED * (0.75F + 0.5F * Mth.frac(k * 0.7549F + 0.3F)) + Mth.frac(k * 0.618034F) * CRACK_REPEAT;
+    }
+
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
         List<Open> open = new ArrayList<>();
@@ -95,12 +106,8 @@ public final class QuakingGround {
         /// Whether every chunk its quaking blocks can be in was there when they were picked (if not, they are picked
         /// again once those chunks are in).
         boolean blocksWhole;
-        /// The cracks the wave running out now follows (see cracks), and which wave that is: each wave gets cracks of
-        /// its own, gone once it has run out.
-        Map<Long, float[]> cracks = Map.of();
-        long crackWave = Long.MIN_VALUE;
-        /// The ground those cracks run through past the quaking blocks.
-        List<Cracked> cracked = List.of();
+        /// The cracks running out now, each on a time of its own.
+        final Crack[] cracks = new Crack[CRACKS];
         int lingering = -1;
         /// The last few shockwaves: when each went off and which it was (to pick the blocks it lifts).
         final long[] waveAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
@@ -289,14 +296,17 @@ public final class QuakingGround {
         float wave = WAVE * ramp;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (cosmicRadius > 0.05F) cosmicRadius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, cosmicRadius);
-        // Each wave along cracks of its own: new ones as the last has run out
-        long crackWave = (long) Math.floor(time * CRACK_SPEED / CRACK_REPEAT);
-        if (crackWave != quake.crackWave) {
-            quake.crackWave = crackWave;
-            quake.cracks = cracks(disc.blockPosition(), RandomSource.create(disc.getId() * 7919L + crackWave * 104729L));
-            quake.cracked = cracked(disc.level(), disc.blockPosition(), quake.cracks);
+        // Each on its own time, along a new crack as its last wave has run out
+        float[] fronts = new float[CRACKS];
+        for (int k = 0; k < CRACKS; k++) {
+            float run = crackRun(k, time);
+            long crackWave = (long) Math.floor(run / CRACK_REPEAT);
+            if (quake.cracks[k] == null || quake.cracks[k].wave() != crackWave) {
+                Map<Long, float[]> columns = columns(disc.blockPosition(), k, RandomSource.create(disc.getId() * 7919L + crackWave * 104729L + k * 1299709L));
+                quake.cracks[k] = new Crack(crackWave, columns, cracked(disc.level(), disc.blockPosition(), columns));
+            }
+            fronts[k] = run - crackWave * CRACK_REPEAT;
         }
-        float front = time * CRACK_SPEED - crackWave * CRACK_REPEAT;
         for (Block block : quake.blocks) {
             boolean cosmic = block.distance() < cosmicRadius;
             // Its own flicker: two quicker waves of its own (so no two blocks move quite alike)
@@ -304,13 +314,17 @@ public final class QuakingGround {
             // (most in the middle, dying away out from it)
             float centre = (float) Math.exp(-block.distance() / CENTER_FALLOFF);
             float lift = 0.0F;
-            float[] crack = quake.cracks.get(columnKey(block.pos().getX(), block.pos().getZ()));
-            if (crack != null) {
-                // Along the cracks: a wave running out from the middle, up each crack and its branches, weaker the
-                // further it has gone
-                float off = (crack[0] - front) / CRACK_WIDTH;
-                lift += CRACK_LIFT * ramp * crack[1] * own * (float) Math.exp(-off * off);
+            // Along the cracks: a wave running out from the middle, up each crack and its branches, weaker the further
+            // it has gone (where they cross, the highest)
+            long column = columnKey(block.pos().getX(), block.pos().getZ());
+            float highest = 0.0F;
+            for (int k = 0; k < CRACKS; k++) {
+                float[] crack = quake.cracks[k].columns().get(column);
+                if (crack == null) continue;
+                float off = (crack[0] - fronts[k]) / CRACK_WIDTH;
+                highest = Math.max(highest, crack[1] * (float) Math.exp(-off * off));
             }
+            lift += CRACK_LIFT * ramp * own * highest;
             // The shockwaves running out through the ground
             for (int k = 0; k < quake.waveAt.length; k++) {
                 float since = time - quake.waveAt[k];
@@ -327,13 +341,18 @@ public final class QuakingGround {
         }
         // The cracks on past them (after them: the starfield goes by their order), dying down at once when claimed
         float on = claim >= 0.0F ? Math.max(0.0F, 1.0F - claim / 10.0F) : 1.0F;
-        for (Cracked block : quake.cracked) {
-            float off = (block.along() - front) / CRACK_WIDTH;
-            if (off < -2.5F || off > 2.5F) continue;
-            float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
-            float lift = CRACK_LIFT * ramp * on * block.strength() * own * (float) Math.exp(-off * off);
-            if (lift > 0.01F) drawn.add(new Drawn(block.pos(), block.state(), lift, false));
+        // (a block two of them lift at once is drawn once, the higher)
+        Map<BlockPos, Drawn> lifted = new HashMap<>();
+        for (int k = 0; k < CRACKS; k++) {
+            for (Cracked block : quake.cracks[k].cracked()) {
+                float off = (block.along() - fronts[k]) / CRACK_WIDTH;
+                if (off < -2.5F || off > 2.5F) continue;
+                float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
+                float lift = CRACK_LIFT * ramp * on * block.strength() * own * (float) Math.exp(-off * off);
+                if (lift > 0.01F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
+            }
         }
+        drawn.addAll(lifted.values());
         return drawn;
     }
 
@@ -463,16 +482,14 @@ public final class QuakingGround {
     /// How far round the disc the starfield's sphere can reach (blocks).
     private static final float STARFIELD_REACH = me.gv0id.arbalests.entity.projectile.CosmicClaim.SIZE + 1.0F;
 
-    /// Cracks running out through the ground from at: a few, wandering, branching now and then, each branch weaker.
+    /// Crack k running out through the ground from at, wandering, branching now and then, each branch weaker.
     /// By column (see columnKey): how far along its crack it is from the middle (blocks) and how strong it is there.
-    private static Map<Long, float[]> cracks(BlockPos at, RandomSource random) {
-        Map<Long, float[]> cracks = new HashMap<>();
-        float start = random.nextFloat() * Mth.TWO_PI;
-        for (int k = 0; k < CRACKS; k++) {
-            float heading = start + k * Mth.TWO_PI / CRACKS + (random.nextFloat() - 0.5F) * 0.6F;
-            crack(cracks, random, at.getX() + 0.5F, at.getZ() + 0.5F, heading, 0.0F, 1.0F, CRACK_REACH, 0);
-        }
-        return cracks;
+    private static Map<Long, float[]> columns(BlockPos at, int k, RandomSource random) {
+        Map<Long, float[]> columns = new HashMap<>();
+        // (anywhere in its own share of the way round, so they stay spread out)
+        float heading = (k + random.nextFloat()) * Mth.TWO_PI / CRACKS;
+        crack(columns, random, at.getX() + 0.5F, at.getZ() + 0.5F, heading, 0.0F, 1.0F, CRACK_REACH, 0);
+        return columns;
     }
 
     private static void crack(Map<Long, float[]> cracks, RandomSource random, float x, float z, float heading, float along, float strength, float length, int depth) {
@@ -501,8 +518,8 @@ public final class QuakingGround {
     public static final float CRACK_REACH = 48.0F;
     /// The cracks: how many run out, how much they wander (radians a step), the chance a step branches, how much weaker
     /// a branch is, and how far out a crack is down to a third (blocks). Their wave: how high (blocks, at most), how
-    /// fast it runs out (blocks a tick), how wide it is (blocks), and how far it runs before the next sets off (blocks).
-    private static final int CRACKS = 5;
+    /// fast it runs out (blocks a tick), how wide it is (blocks), and how far it runs before that crack's next sets off (blocks).
+    private static final int CRACKS = 12;
     private static final float CRACK_WANDER = 0.35F;
     private static final float CRACK_BRANCHES = 0.05F;
     private static final float CRACK_BRANCH_STRENGTH = 0.7F;

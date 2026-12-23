@@ -122,15 +122,15 @@ const P = [
   ['CENTER_RADIUS','Centre rise radius',0,8,0.1,2.6,'QuakingGround'],
   ['CENTER_RISE','Centre rise height',0,2,0.05,0.7,'QuakingGround'],
   ['CRACK_REACH','How far cracks run',5,100,1,48,'QuakingGround'],
-  ['CRACKS','Cracks',0,12,1,5,'QuakingGround'],
+  ['CRACKS','Cracks (each on its own time)',0,24,1,12,'QuakingGround'],
   ['CRACK_WANDER','Wander',0,2,0.05,0.35,'QuakingGround'],
   ['CRACK_BRANCHES','Branch chance per step',0,0.5,0.01,0.05,'QuakingGround'],
   ['CRACK_BRANCH_STRENGTH','Branch strength',0,1,0.05,0.7,'QuakingGround'],
   ['CRACK_FADE','Fade distance',1,60,0.5,24,'QuakingGround'],
   ['CRACK_LIFT','Crack wave lift',0,2,0.05,0.45,'QuakingGround'],
-  ['CRACK_SPEED','Crack wave speed',0.05,2,0.05,0.6,'QuakingGround'],
+  ['CRACK_SPEED','Crack wave speed (each a bit different)',0.05,2,0.05,0.6,'QuakingGround'],
   ['CRACK_WIDTH','Crack wave width',0.2,5,0.1,1.2,'QuakingGround'],
-  ['CRACK_REPEAT','Crack wave run (new cracks after)',2,120,1,52,'QuakingGround'],
+  ['CRACK_REPEAT','Crack wave run (that crack\u2019s next after)',2,120,1,52,'QuakingGround'],
   ['SEED','Crack pattern (seed)',1,99,1,7,'tuner only']]],
  ['Bloom (expansion)', [
   ['SPEED','Outer edge speed (the inner one catches it at max radius)',0.1,10,0.1,4,'CosmicSphereEntity'],
@@ -145,7 +145,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {SHOCK_TIME: [12], SHOCK_SIZE: [32], SHOCK_THICK: [5], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {CRACKS: [5], SHOCK_TIME: [12], SHOCK_SIZE: [32], SHOCK_THICK: [5], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -186,11 +186,21 @@ const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
 
 // Cracks, as QuakingGround makes them (own seeded random)
 let cracks = null;
-// (each wave along cracks of its own, new ones once the last has run out)
-const waveOf = tt => Math.floor((tt + 1000) * V.CRACK_SPEED / V.CRACK_REPEAT);
-function cracksFor(tt) { const w = waveOf(tt); if (!cracks || cracks.w !== w) { cracks = makeCracks(w); cracks.w = w; } return cracks; }
-function makeCracks(w) {
- let s = (V.SEED * 9301 + 49297 + w * 7919) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+// (each on a time and at a speed of its own, along a new crack once its last wave has run out)
+const frac = v => v - Math.floor(v);
+const crackRun = (k, tt) => (tt + 1000) * V.CRACK_SPEED * (0.75 + 0.5 * frac(k * 0.7549 + 0.3)) + frac(k * 0.618034) * V.CRACK_REPEAT;
+const hash = (x, z) => { let h = (x * 73856093) ^ (z * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+function cracksFor(tt) {
+ if (!cracks) cracks = [];
+ for (let k = 0; k < V.CRACKS; k++) {
+  const run = crackRun(k, tt), w = Math.floor(run / V.CRACK_REPEAT);
+  if (!cracks[k] || cracks[k].w !== w) { cracks[k] = makeCrack(w, k); cracks[k].w = w; }
+  cracks[k].front = run - w * V.CRACK_REPEAT;
+ }
+ return cracks;
+}
+function makeCrack(w, k) {
+ let s = (V.SEED * 9301 + 49297 + w * 7919 + k * 1299709) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
  const map = new Map(), lines = [];
  const crack = (x, z, h, along, str, len, depth) => {
   const pts = [[x, z]];
@@ -203,10 +213,9 @@ function makeCracks(w) {
   }
   lines.push([pts, str]);
  };
- const start = rnd() * Math.PI * 2;
- for (let k = 0; k < V.CRACKS; k++) crack(0.5, 0.5, start + k * Math.PI * 2 / V.CRACKS + (rnd() - 0.5) * 0.6, 0, 1, V.CRACK_REACH, 0);
- const hash = (x, z) => { let h = (x * 73856093) ^ (z * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
- return {map, lines, hash};
+ rnd(); rnd();
+ crack(0.5, 0.5, (k + rnd()) * Math.PI * 2 / V.CRACKS, 0, 1, V.CRACK_REACH, 0);
+ return {map, lines};
 }
 
 let t = -20, you = {x: 9, z: 4}, playing = false, waveAt = [];
@@ -215,13 +224,15 @@ const near = () => Math.max(0, Math.min(1, 1 - Math.hypot(you.x, you.z) / V.OWNE
 function lift(x, z, d, tt, nearness) {
  cracksFor(tt);
  let r = ramp(nearness); if (tt >= 0) r *= upright(tt);
- const centre = Math.exp(-d / V.CENTER_FALLOFF), c = cracks.map.get(x + ',' + z);
+ const centre = Math.exp(-d / V.CENTER_FALLOFF);
  let l = 0;
- if (c) { const front = (tt + 1000) * V.CRACK_SPEED - waveOf(tt) * V.CRACK_REPEAT, off = (c[0] - front) / V.CRACK_WIDTH; l += V.CRACK_LIFT * r * c[1] * 0.8 * Math.exp(-off * off); }
+ let highest = 0;
+ for (const k of cracks) { const c = k.map.get(x + ',' + z); if (!c) continue; const off = (c[0] - k.front) / V.CRACK_WIDTH; highest = Math.max(highest, c[1] * Math.exp(-off * off)); }
+ l += V.CRACK_LIFT * r * 0.8 * highest;
  for (const [at, n] of waveAt) {
   const since = tt - at; if (since < 0) continue;
   const off = (d - since * V.WAVE_SPEED) / 1.1; if (Math.abs(off) > 3) continue;
-  if (cracks.hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
+  if (hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
   l += V.WAVE * r * centre * Math.exp(-off * off);
  }
  if (d < V.CENTER_RADIUS) l += V.CENTER_RISE * r * (1 - d / V.CENTER_RADIUS);
@@ -283,12 +294,12 @@ function draw() {
  // Cracks
  cracksFor(tt);
  // (past the pedestal: only the blocks the wave is lifting)
- if (tt < FLY) for (const key of cracks.map.keys()) {
+ if (tt < FLY) for (const key of new Set(cracks.flatMap(c => [...c.map.keys()]))) {
   const [x, z] = key.split(',').map(Number); if (x * x + z * z <= R * R + 1) continue;
   const l = lift(x, z, 1e9, tt, nearness) * (tt >= 0 ? Math.max(0, 1 - tt / 10) : 1); if (l < 0.01) continue;
   const b = Math.min(1, l / 0.3); g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
- g.lineWidth = 1; for (const [pts, str] of cracks.lines) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
+ g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // Core: starfield from the Veil out to its edge
  if (cR > vR && cR > 0) {
   g.save(); g.beginPath(); g.arc(cx, cy, cR * s, 0, 7); g.closePath(); g.arc(cx, cy, vR * s, 0, 2 * Math.PI); g.clip('evenodd');
