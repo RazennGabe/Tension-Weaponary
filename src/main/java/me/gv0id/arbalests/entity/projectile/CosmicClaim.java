@@ -197,7 +197,7 @@ public final class CosmicClaim {
     public static final float PULL_WEAK = 3.0F;
     public static final float PULL_CENTRE = 0.1F;
     /// How far behind such a wave its crack stays up (blocks), and how long after the click all this takes to come on (ticks).
-    public static final float PULL_TAIL = 5.0F;
+    public static final float PULL_TAIL = 3.0F;
     public static final float PULL_IN = 6.0F;
 
     /// Then one big wave, nothing of the cracks left behind it, from the far ends of all the cracks and of new ones, setting off at PULL_STARTS and in the middle this

@@ -239,7 +239,8 @@ public final class QuakingGround {
             // (more and more of them, until no more come)
             float s = (claim - me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS * (float) Math.pow((n + chance(which, 2)) / SPOTS, SPOT_RAMP)) / lasts;
             if (s <= 0.0F || s >= 1.0F) continue;
-            float at = Mth.lerp((float) Math.pow(chance(which, 3), 1.4), SPOT_NEAREST, SPOT_FURTHEST) - Mth.lerp(chance(which, 4), SPOT_SLOWEST, SPOT_QUICKEST) * lasts * s;
+            // (never where the last ones were: the ground would stay up there)
+            float at = Mth.lerp((float) Math.pow(Mth.frac(chance(id, 3) + n * 0.618034F + 0.1F * chance(which, 3)), 1.4), SPOT_NEAREST, SPOT_FURTHEST) - Mth.lerp(chance(which, 4), SPOT_SLOWEST, SPOT_QUICKEST) * lasts * s;
             waves.add(new Wave(at, (float) Math.sqrt(Mth.sin(s * Mth.PI)), 1.0F, id + (n + 1) * 1009));
         }
         big(waves, id, claim);
