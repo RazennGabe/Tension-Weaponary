@@ -10,7 +10,7 @@ package me.gv0id.arbalests.entity.projectile;
 ///    with the green one; as it gets down to X the purple starts closing in from 2X, then likewise the last, which
 ///    meets the disc at the very spot it lands just as it touches down: LAND. The Core sets off with the
 ///    Veil, slower.
-/// 3. LAND: a shockwave of starfield runs out over the ground, and a little bounce; then EXPAND: a band of starfield sweeps out over the ground (see
+/// 3. LAND: shockwaves of starfield run out over the ground, and a little bounce; then EXPAND: a band of starfield sweeps out over the ground (see
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
 public final class CosmicClaim {
@@ -47,11 +47,13 @@ public final class CosmicClaim {
     /// fading in round the Veil.
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
-    /// The shockwave as it lands: how long it runs before the big one goes off (ticks), how far, and how thick a ring of
-    /// starfield it is as it sets off (blocks; thinner the further out it is, down to nothing as it gets there).
+    /// The shockwaves as it lands, all setting off at once: how long before the big one goes off (ticks); how far each runs
+    /// (blocks) and how long it takes (ticks: at most SHOCK_TIME), so each is at a speed of its own; and how thick a ring
+    /// of starfield the furthest is as it sets off, the others less (blocks; thinner the further out, down to nothing).
     public static final int SHOCK_TIME = 16;
-    public static final float SHOCK_SIZE = 80.0F;
-    public static final float SHOCK_THICK = 8.0F;
+    public static final float[] SHOCK_SIZES = {80.0F, 60.0F, 43.0F, 29.0F, 18.0F};
+    public static final float[] SHOCK_TIMES = {16.0F, 15.0F, 14.0F, 13.0F, 12.0F};
+    public static final float SHOCK_THICK = 4.5F;
     public static final int EXPAND = LAND + SHOCK_TIME;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
@@ -139,28 +141,35 @@ public final class CosmicClaim {
         return core * closing((t - shellCloses(-1)) / (LAND - shellCloses(-1)));
     }
 
-    /// The outer edge of the landing's shockwave (blocks): fast, then slow. 0 when there is none.
-    public static float shock(float t) {
-        if (t < LAND || t >= EXPAND) return 0.0F;
-        return SHOCK_SIZE * (1.0F - closing((t - LAND) / SHOCK_TIME));
+    /// How far out the middle of the landing's shockwave k is (blocks): fast, then slow. Below 0 when it isn't there.
+    public static float shock(int k, float t) {
+        float s = (t - LAND) / SHOCK_TIMES[k];
+        return s <= 0.0F || s >= 1.0F ? -1.0F : SHOCK_SIZES[k] * (1.0F - closing(s));
     }
 
-    /// Its inner edge.
-    public static float shockInner(float t) {
-        float outer = shock(t);
-        return Math.max(0.0F, outer - SHOCK_THICK * (1.0F - outer / SHOCK_SIZE));
+    /// How far either side of that its ring reaches.
+    public static float shockHalf(int k, float t) {
+        return 0.5F * SHOCK_THICK * (float) Math.sqrt(SHOCK_SIZES[k] / SHOCK_SIZES[0]) * (1.0F - shock(k, t) / SHOCK_SIZES[k]);
     }
 
-    /// How far the ground this far out is lifted behind the landing's shockwave (blocks): up at once as its inner edge has
-    /// gone by, then settling, all of it down as the big one goes off.
-    public static final float SHOCK_LIFT = 0.45F;
-    public static final float SHOCK_TRAIL = 14.0F;
+    /// The one wave of blocks behind them all: how high (blocks), how far it runs in all, how far behind that it is, and
+    /// how soon the ground settles after it (blocks). Next to nothing nearer than SHOCK_CALM, where its owner stands, and
+    /// strongest at SHOCK_BEST, less and less from there.
+    public static final float SHOCK_LIFT = 0.8F;
+    public static final float SHOCK_BLOCKS = 27.0F;
+    public static final float SHOCK_BEHIND = 3.5F;
+    public static final float SHOCK_TRAIL = 4.0F;
+    public static final float SHOCK_CALM = 3.0F;
+    public static final float SHOCK_BEST = 8.0F;
+    public static final float SHOCK_CENTRE = 0.04F;
 
     public static float shockLift(float t, float distance) {
         if (t < LAND || t >= EXPAND) return 0.0F;
-        float since = shockInner(t) - distance;
+        float since = SHOCK_BLOCKS * (1.0F - closing((t - LAND) / SHOCK_TIME)) - SHOCK_BEHIND - distance;
         if (since <= 0.0F) return 0.0F;
-        return SHOCK_LIFT * Math.min(1.0F, since / 2.0F) * (float) Math.exp(-since / SHOCK_TRAIL) * Math.min(1.0F, (EXPAND - t) / 5.0F);
+        float s = Math.max(0.0F, Math.min(1.0F, (distance - SHOCK_CALM) / (SHOCK_BEST - SHOCK_CALM)));
+        float here = SHOCK_CENTRE + (1.0F - SHOCK_CENTRE) * s * s * (3.0F - 2.0F * s);
+        return SHOCK_LIFT * here * Math.min(1.0F, since / 1.5F) * (float) Math.exp(-since / SHOCK_TRAIL) * Math.min(1.0F, (EXPAND - t) / 4.0F);
     }
 
     /// The cracks in the ground as it comes down: their waves turn round and run back in to it. How far they have come by

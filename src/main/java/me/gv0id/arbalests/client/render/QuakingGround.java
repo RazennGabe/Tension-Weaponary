@@ -230,20 +230,18 @@ public final class QuakingGround {
     }
 
     /// Where the ground shows the end's starfield now: inside a circle round the disc (radius, blocks), and along each
-    /// shockwave's front (a ring each, at these radii, frontHalf either side). How white the edges of the first are.
+    /// shockwave's front (a ring each, at these radii, frontHalf either side).
     /// Inside clear (the second circle, as it is claimed) none of it shows.
-    public record Starfield(float radius, float[] fronts, float clear, float white, float thin) {
-        /// How far either side of a front its ring reaches now (all of them thinning away as it is claimed).
-        public float half(float front) {
-            return frontHalf(front) * this.thin;
-        }
+    /// halves: how far either side of each front its ring reaches.
+    public record Starfield(float radius, float[] fronts, float[] halves, float clear) {
+        public static final Starfield NONE = new Starfield(0.0F, new float[0], new float[0], 0.0F);
 
         /// The distances it shows at: from, to for each stretch of them.
         public float[][] bands() {
             float[][] bands = new float[this.fronts.length + 1][];
             bands[0] = new float[] {this.clear, this.radius};
             for (int k = 0; k < this.fronts.length; k++) {
-                bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - this.half(this.fronts[k])), this.fronts[k] + this.half(this.fronts[k])};
+                bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - this.halves[k]), this.fronts[k] + this.halves[k]};
             }
             return bands;
         }
@@ -252,7 +250,7 @@ public final class QuakingGround {
         public int covers(double near, double far) {
             if (far <= this.clear) return -1;
             boolean crossed = false;
-            for (float front : this.fronts) if (far > front - this.half(front) && near < front + this.half(front)) crossed = true;
+            for (int k = 0; k < this.fronts.length; k++) if (far > this.fronts[k] - this.halves[k] && near < this.fronts[k] + this.halves[k]) crossed = true;
             if (far < this.radius && !crossed) return near >= this.clear ? 1 : 0;
             if (near >= this.radius && !crossed) return -1;
             return 0;
@@ -268,7 +266,7 @@ public final class QuakingGround {
 
     public static Starfield starfield(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());
-        if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0], 0.0F, 0.0F, 1.0F);
+        if (quake == null || quake.lingering >= 0) return Starfield.NONE;
         float time = disc.tickCount + partialTick;
         float radius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (radius > 0.05F) radius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, radius);
@@ -278,12 +276,28 @@ public final class QuakingGround {
             float clear = me.gv0id.arbalests.entity.projectile.CosmicClaim.second(claim);
             radius = me.gv0id.arbalests.entity.projectile.CosmicClaim.first(claim, radius);
             if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND) {
-                // Landed: its shockwave, a ring of it running out
-                return new Starfield(me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(claim), new float[0], me.gv0id.arbalests.entity.projectile.CosmicClaim.shockInner(claim), 1.0F, 1.0F);
+                // Landed: its shockwaves, rings of it running out
+                int count = me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_SIZES.length;
+                float[] shocks = new float[count], halves = new float[count];
+                int n = 0;
+                for (int k = 0; k < count; k++) {
+                    float front = me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(k, claim);
+                    if (front < 0.0F) continue;
+                    shocks[n] = front;
+                    halves[n++] = me.gv0id.arbalests.entity.projectile.CosmicClaim.shockHalf(k, claim);
+                }
+                return new Starfield(0.0F, java.util.Arrays.copyOf(shocks, n), java.util.Arrays.copyOf(halves, n), 0.0F);
             }
-            return new Starfield(radius, fronts(quake, time), clear, 0.0F, settled(claim));
+            return waves(quake, time, radius, clear, settled(claim));
         }
-        return new Starfield(radius, fronts(quake, time), 0.0F, 0.0F, 1.0F);
+        return waves(quake, time, radius, 0.0F, 1.0F);
+    }
+
+    /// The starfield round the disc with the rings of the shockwaves still running, this much of how thick they are left.
+    private static Starfield waves(Quake quake, float time, float radius, float clear, float left) {
+        float[] fronts = fronts(quake, time), halves = new float[fronts.length];
+        for (int k = 0; k < fronts.length; k++) halves[k] = frontHalf(fronts[k]) * left;
+        return new Starfield(radius, fronts, halves, clear);
     }
 
     /// How much is left of the shockwaves already out as it is claimed (no more set off): gone in a moment, not at once.

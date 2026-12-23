@@ -42,11 +42,10 @@ public final class StarfieldPass {
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) {
             QuakingGround.Starfield field = QuakingGround.starfield(disc, partialTick);
             net.minecraft.world.phys.Vec3 middle = disc.getPosition(partialTick).subtract(eye);
-            if (field.radius() > Math.max(0.0F, field.clear())) bands.add(new Band(middle, field.clear(), field.radius(), field.white(), field.white()));
-            for (float front : field.fronts()) {
-                float half = field.half(front);
-                if (half <= 0.0F) continue;
-                bands.add(new Band(middle, front - half, front + half, 1.0F, 1.0F));
+            if (field.radius() > Math.max(0.0F, field.clear())) bands.add(new Band(middle, field.clear(), field.radius(), 0.0F, 0.0F));
+            for (int k = 0; k < field.fronts().length; k++) {
+                float front = field.fronts()[k], half = field.halves()[k];
+                if (half > 0.0F) bands.add(new Band(middle, front - half, front + half, 1.0F, 1.0F));
             }
         }
         if (bands.isEmpty()) return;

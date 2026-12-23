@@ -88,13 +88,28 @@ const P = [
   ['LAND','Landing (touchdown)',20,300,1,48,'CosmicClaim'],
   ['BOUNCE','Bounce length',0,40,1,12,'CosmicClaim'],
   ['BOUNCE_HEIGHT','Bounce height (blocks)',0,1.5,0.05,0.3,'CosmicClaim'],
-  ['SHOCK_TIME','Delay before the Bloom (starfield shockwave runs)',1,60,1,16,'CosmicClaim'],
-  ['SHOCK_SIZE','Shockwave reaches (blocks)',4,200,1,80,'CosmicClaim'],
-  ['SHOCK_THICK','Shockwave thickness as it sets off (blocks)',0.5,20,0.5,8,'CosmicClaim'],
-  ['SHOCK_LIFT','Blocks lift behind that shockwave (blocks)',0,2,0.05,0.45,'CosmicClaim'],
-  ['SHOCK_TRAIL','They settle over (blocks behind it)',1,60,1,14,'CosmicClaim'],
+  ['SHOCK_TIME','Delay before the Bloom (touchdown shockwaves run)',1,60,1,16,'CosmicClaim'],
   ['FADE_AFTER','Settle starts after Bloom',0,200,1,60,'CosmicClaim'],
   ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
+ ['Touchdown shockwaves', [
+  ['SHOCK_SIZE_1','Ring 1 reaches (blocks)',2,200,1,80,'CosmicClaim'],
+  ['SHOCK_TIME_1','Ring 1 takes (ticks, less is faster)',1,60,0.5,16,'CosmicClaim'],
+  ['SHOCK_SIZE_2','Ring 2 reaches (blocks)',2,200,1,60,'CosmicClaim'],
+  ['SHOCK_TIME_2','Ring 2 takes (ticks, less is faster)',1,60,0.5,15,'CosmicClaim'],
+  ['SHOCK_SIZE_3','Ring 3 reaches (blocks)',2,200,1,43,'CosmicClaim'],
+  ['SHOCK_TIME_3','Ring 3 takes (ticks, less is faster)',1,60,0.5,14,'CosmicClaim'],
+  ['SHOCK_SIZE_4','Ring 4 reaches (blocks)',2,200,1,29,'CosmicClaim'],
+  ['SHOCK_TIME_4','Ring 4 takes (ticks, less is faster)',1,60,0.5,13,'CosmicClaim'],
+  ['SHOCK_SIZE_5','Ring 5 reaches (blocks)',2,200,1,18,'CosmicClaim'],
+  ['SHOCK_TIME_5','Ring 5 takes (ticks, less is faster)',1,60,0.5,12,'CosmicClaim'],
+  ['SHOCK_THICK','Ring 1 thickness as it sets off (others less)',0.5,20,0.5,4.5,'CosmicClaim'],
+  ['SHOCK_LIFT','Block wave lift (blocks)',0,3,0.05,0.8,'CosmicClaim'],
+  ['SHOCK_BLOCKS','Block wave runs (blocks)',5,60,1,27,'CosmicClaim'],
+  ['SHOCK_BEHIND','Block wave behind by (blocks)',0,12,0.5,3.5,'CosmicClaim'],
+  ['SHOCK_TRAIL','Blocks settle over (blocks behind it)',0.5,30,0.5,4,'CosmicClaim'],
+  ['SHOCK_CALM','Block wave next to nothing within (blocks)',0,15,0.5,3,'CosmicClaim'],
+  ['SHOCK_BEST','Block wave strongest at (blocks)',1,20,0.5,8,'CosmicClaim'],
+  ['SHOCK_CENTRE','Block wave strength left at the disc',0,1,0.01,0.04,'CosmicClaim']]],
  ['Veil, Core and shells', [
   ['SIZE','X: Core and Veil spread to (shells start at 2X)',4,200,1,80,'CosmicClaim'],
   ['SECOND_GROW','Veil spread time',1,120,1,8,'CosmicClaim'],
@@ -158,7 +173,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {WAVE_BEND: [1.3], WAVE: [0.35, 0.22], WAVE_SHARE: [0.4], WAVE_FALLOFF: [8], CRACKS: [5, 12, 18], CRACK_REACH: [48], SHOCK_TIME: [12], SHOCK_SIZE: [32], SHOCK_THICK: [5], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08, 0.05, 0.03, 0.012], CRACK_BRANCHES_NEAR: [0.3, 0.25], CRACK_NEAR: [7], CRACK_FADE: [6, 24], CRACK_SPEED: [0.3], CRACK_REPEAT: [20, 52], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {WAVE_BEND: [1.3], WAVE: [0.35, 0.22], WAVE_SHARE: [0.4], WAVE_FALLOFF: [8], CRACKS: [5, 12, 18], CRACK_REACH: [48], SHOCK_TIME: [12], SHOCK_THICK: [5, 8], SHOCK_LIFT: [0.45], SHOCK_TRAIL: [14], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08, 0.05, 0.03, 0.012], CRACK_BRANCHES_NEAR: [0.3, 0.25], CRACK_NEAR: [7], CRACK_FADE: [6, 24], CRACK_SPEED: [0.3], CRACK_REPEAT: [20, 52], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -192,9 +207,16 @@ const coreR = (t, waiting) => {
  const v = V.SIZE * rising(Math.max(0, Math.min(1, t / V.SECOND_GROW)));
  return Math.min(V.SIZE, v + waiting + (V.CORE_AHEAD - waiting) * Math.max(0, Math.min(1, t / 10))) * closing((t - shellCloses(-1)) / (V.LAND - shellCloses(-1)));
 };
-const shock = t => t < V.LAND || t >= T().EXPAND ? 0 : V.SHOCK_SIZE * (1 - closing((t - V.LAND) / V.SHOCK_TIME));
-const shockInner = t => Math.max(0, shock(t) - V.SHOCK_THICK * (1 - shock(t) / V.SHOCK_SIZE));
-const shockLift = (t, d) => { const since = shockInner(t) - d; return t < V.LAND || t >= T().EXPAND || since <= 0 ? 0 : V.SHOCK_LIFT * Math.min(1, since / 2) * Math.exp(-since / V.SHOCK_TRAIL) * Math.min(1, (T().EXPAND - t) / 5); };
+// The touchdown's rings: [from, to] of each still running
+const shocks = t => [1, 2, 3, 4, 5].flatMap(k => {
+ const u = (t - V.LAND) / V['SHOCK_TIME_' + k], size = V['SHOCK_SIZE_' + k]; if (u <= 0 || u >= 1 || t >= T().EXPAND) return [];
+ const at = size * (1 - closing(u)), half = 0.5 * V.SHOCK_THICK * Math.sqrt(size / V.SHOCK_SIZE_1) * (1 - at / size); return [[Math.max(0, at - half), at + half]];
+});
+const shockLift = (t, d) => {
+ const since = V.SHOCK_BLOCKS * (1 - closing((t - V.LAND) / V.SHOCK_TIME)) - V.SHOCK_BEHIND - d; if (t < V.LAND || t >= T().EXPAND || since <= 0) return 0;
+ const s = Math.max(0, Math.min(1, (d - V.SHOCK_CALM) / Math.max(0.01, V.SHOCK_BEST - V.SHOCK_CALM)));
+ return V.SHOCK_LIFT * (V.SHOCK_CENTRE + (1 - V.SHOCK_CENTRE) * s * s * (3 - 2 * s)) * Math.min(1, since / 1.5) * Math.exp(-since / V.SHOCK_TRAIL) * Math.min(1, (T().EXPAND - t) / 4);
+};
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
 
@@ -305,7 +327,7 @@ function phaseName(tt) {
  const {EXPAND, FADE, FLY} = T();
  if (tt < 0) return 'Waiting (nearness ' + near().toFixed(2) + ')';
  if (tt < V.LAND) return 'Descent: Veil, Core, Shells closing';
- if (tt < EXPAND) return 'Touchdown: starfield shockwave';
+ if (tt < EXPAND) return 'Touchdown: starfield shockwaves';
  if (tt < FADE) return 'Bloom';
  if (tt < FLY) return 'Settle';
  return 'Return to you';
@@ -327,7 +349,7 @@ function draw() {
  // Island (end stone) as far as it reaches in view
  g.fillStyle = '#2a2716'; g.beginPath(); g.arc(cx, cy, Math.min(reach, 60) * s, 0, 7); g.fill();
  const waiting = V.COSMIC_REACH * ramp(nearness) + (tt < V.LAND ? Math.sin((tt + 200) * 0.07) * V.COSMIC_BREATH * Math.min(1, V.COSMIC_REACH * ramp(nearness)) : 0);
- const vR = tt >= V.LAND ? shockInner(tt) : veil(tt), cR = tt >= V.LAND ? shock(tt) : coreR(tt, Math.max(0, waiting));
+ const vR = tt >= V.LAND ? 0 : veil(tt), cR = tt >= V.LAND ? 0 : coreR(tt, Math.max(0, waiting));
  // Blocks the ground lifts (all the ground is one colour: only how high a block is shows, brighter the higher)
  const R = V.RADIUS, W = Math.ceil(V.WAVE_REACH);
  for (let x = -W; x <= W; x++) for (let z = -W; z <= W; z++) {
@@ -347,7 +369,8 @@ function draw() {
  g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // The starfield, all of it one shape (as the shader draws it): the Core or landing shockwave, the pulses, the Bloom
  const fields = [];
- if (cR > vR && cR > 0) fields.push([Math.max(0, vR), cR, tt >= V.LAND ? 1 : 0]);
+ if (cR > vR && cR > 0) fields.push([Math.max(0, vR), cR, 0]);
+ for (const [a, b] of shocks(tt)) fields.push([a, b, 1]);
  for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH) * settled(tt); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
  if (tt >= EXPAND) {
   const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
