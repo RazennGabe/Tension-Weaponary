@@ -151,4 +151,19 @@ public class CosmicBoomParticle extends ArbParticle {
             return spark;
         }
     }
+
+    /// No particle: sets off a Cosmic Disc's claiming sphere where it is sent (see CosmicSphereEntity).
+    public static class SphereFactory implements ParticleProvider<SimpleParticleType> {
+        public SphereFactory(SpriteSet spriteProvider) {
+        }
+
+        //? if >=1.21.9 {
+        /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
+        *///?} else {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
+        //?}
+            me.gv0id.arbalests.entity.effect.CosmicSphereEntity.spawn(clientWorld, d, e, f);
+            return null;
+        }
+    }
 }

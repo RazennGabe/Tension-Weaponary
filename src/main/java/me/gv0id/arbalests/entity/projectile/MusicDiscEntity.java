@@ -3050,6 +3050,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (player.getInventory().add(taken)) {
                 player.take(this, 1);
                 this.cueBreakShake();
+                // Claimed: a sphere of the end's starfield sweeps out through the ground from where it lay
+                if (this.level() instanceof ServerLevel server) {
+                    Compat.sendFar(server, ModParticles.COSMIC_SPHERE, this.getX(), this.getY() + RENDER_HEIGHT, this.getZ(), 1, 0, 0, 0, 0);
+                }
                 this.discard();
             }
         }

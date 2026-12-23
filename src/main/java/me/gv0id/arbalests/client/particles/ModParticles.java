@@ -94,6 +94,7 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_BOOM, CosmicBoomParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_SPARK, CosmicBoomParticle.SparkFactory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_RESTING_SPARK, CosmicBoomParticle.FloatingSparkFactory::new);
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_SPHERE, CosmicBoomParticle.SphereFactory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SMALL_COSMIC_BOOM, CosmicBoomParticle.SmallFactory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_BOOM_EMITTER, new CosmicBoomEmiterParticle.Factory( 5, 6, 0));
         registrar.register(me.gv0id.arbalests.particle.ModParticles.COSMIC_FAR_BOOM, new CosmicBoomEmiterParticle.FarFactory(false));

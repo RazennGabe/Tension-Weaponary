@@ -34,6 +34,7 @@ public final class ModEntityRenderers {
         registrar.register(ModEntityType.CUSTOM_EGG, ThrownItemRenderer::new);
         registrar.register(ModEntityType.SONIC_BOOM_PROJECTILE, SonicBoomProjectileRenderer::new);
         registrar.register(ModEntityType.WAKE_RING, WakeRingRenderer::new);
+        registrar.register(ModEntityType.COSMIC_SPHERE, CosmicSphereRenderer::new);
         // A little screen shake for everyone who sees a flick land or a cosmic disc boom: within 32 blocks, in front
         // of them, nothing in the way; less the further off it is
         me.gv0id.arbalests.entity.projectile.MusicDiscEntity.SHAKE = (disc, degrees) -> {

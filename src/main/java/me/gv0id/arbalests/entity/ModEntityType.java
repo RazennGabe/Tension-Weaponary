@@ -102,6 +102,18 @@ public class ModEntityType {
                     .updateInterval(20)
     );
 
+    /// Client-only: the starfield sphere of a Cosmic Disc being claimed (see CosmicSphereEntity).
+    public static final EntityType<me.gv0id.arbalests.entity.effect.CosmicSphereEntity> COSMIC_SPHERE = register(
+            "cosmic_sphere",
+            EntityType.Builder.<me.gv0id.arbalests.entity.effect.CosmicSphereEntity>of(me.gv0id.arbalests.entity.effect.CosmicSphereEntity::new, MobCategory.MISC)
+                    .sized(1.0F, 1.0F)
+                    .noSave()
+                    .noSummon()
+                    .fireImmune()
+                    .clientTrackingRange(0)
+                    .updateInterval(20)
+    );
+
     private static <T extends Entity> EntityType<T> register(ResourceKey<EntityType<?>> key, EntityType.Builder<T> type) {
         //? if >=1.21.2 {
         return Registry.register(BuiltInRegistries.ENTITY_TYPE, key, type.noLootTable().build(key));

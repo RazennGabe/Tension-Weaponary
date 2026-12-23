@@ -81,6 +81,8 @@ public class ModParticles{
     public static final ModParticleType COSMIC_SPARK = register("cosmic_spark", true);
     /// A cosmic spark floating slowly up off the ground round a waiting Cosmic Disc.
     public static final ModParticleType COSMIC_RESTING_SPARK = register("cosmic_resting_spark", true);
+    /// Sets off a CosmicSphereEntity where it is sent (a Cosmic Disc claimed); nothing of its own.
+    public static final ModParticleType COSMIC_SPHERE = register("cosmic_sphere", true);
     public static final ModParticleType SMALL_COSMIC_BOOM = register("small_cosmic_boom", true);
     public static final ModParticleType COSMIC_BOOM_EMITTER = register("cosmic_boom_emitter", true);
     /// A cosmic explosion seen from further than the explosion itself reaches (any distance, no chunk needed).
