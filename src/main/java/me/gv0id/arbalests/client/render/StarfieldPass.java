@@ -52,7 +52,7 @@ public final class StarfieldPass {
                 if (half > 0.0F) bands.add(new Band(middle, front - half, front + half, 1.0F, 1.0F));
             }
         }
-        if (bands.isEmpty() && lifted.stream().noneMatch(block -> block.touched() > 0.01F)) return;
+        if (bands.isEmpty() && lifted.stream().noneMatch(block -> block.lift() * 16.0F >= 1.0F)) return;
         begin(minecraft, eye, lifted);
         draw(bands);
         end();
@@ -82,13 +82,19 @@ public final class StarfieldPass {
 
     /// How far off its place in the texture's grid each lifted block is, into the colour of the depth's copy: a pixel's
     /// share (0 to 1, red) and whole pixels (green) wherever one of them is what shows, so the shader can follow their own;
-    /// and how much of it shows the starfield anyway (blue), at which of its pixels (alpha: its own randomness).
+    /// and up to which of its pixels each side shows the starfield anyway (blue): low in the gap it opens above the block
+    /// beside it, no more than half of what sticks out (but a pixel at least).
     private static void grid(net.minecraft.world.phys.Vec3 eye, java.util.List<QuakingGround.Drawn> lifted) {
         depth.bindWrite(false);
         com.mojang.blaze3d.systems.RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
         com.mojang.blaze3d.systems.RenderSystem.clear(org.lwjgl.opengl.GL11.GL_COLOR_BUFFER_BIT, net.minecraft.client.Minecraft.ON_OSX);
         com.mojang.blaze3d.vertex.BufferBuilder boxes = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+        java.util.Map<Long, Float> lifts = new java.util.HashMap<>();
+        for (QuakingGround.Drawn block : lifted) lifts.merge(block.pos().asLong(), block.lift(), Math::max);
+        net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+        // (the sides in the order of the corners below)
+        net.minecraft.core.Direction[] sides = {null, null, net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.EAST};
         for (QuakingGround.Drawn block : lifted) {
             if (block.lift() <= 0.0F) continue;
             double x = block.pos().getX() - eye.x, y = block.pos().getY() + block.lift() - eye.y, z = block.pos().getZ() - eye.z;
@@ -100,7 +106,17 @@ public final class StarfieldPass {
                     {x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1},
                     {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}, {x1, y0, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1},
                     {x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {x1, y0, z1}};
-            for (float[] c : corners) boxes.addVertex(c[0], c[1], c[2]).setColor(share, whole, Math.min(1.0F, block.touched()), block.odds());
+            for (int side = 0; side < 6; side++) {
+                float starry = 0.0F;
+                if (sides[side] != null) {
+                    net.minecraft.core.BlockPos beside = block.pos().relative(sides[side]);
+                    float out = (block.lift() - lifts.getOrDefault(beside.asLong(), 0.0F)) * 16.0F;
+                    if (out >= 1.0F && level.getBlockState(beside).isSolidRender(level, beside)) {
+                        starry = (16 - (int) out + Math.min(QuakingGround.SIDE_PIXELS, Math.max(1, (int) out / 2))) / 255.0F;
+                    }
+                }
+                for (int k = side * 4; k < side * 4 + 4; k++) boxes.addVertex(corners[k][0], corners[k][1], corners[k][2]).setColor(share, whole, starry, 1.0F);
+            }
         }
         com.mojang.blaze3d.vertex.MeshData mesh = boxes.build();
         if (mesh == null) return;

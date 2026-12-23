@@ -63,21 +63,12 @@ public final class QuakingGround {
     private record Cracked(BlockPos pos, BlockState state, float along, float strength, float speed, float phase) {
     }
 
-    /// A block as drawn now: where it is, how far up, and whether it shows the end's starfield; if not, how much of it
-    /// does all the same (a crack's wave under it: see StarfieldPass).
-    public record Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic, float touched) {
-        public Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic) {
-            this(pos, state, lift, cosmic, 0.0F);
-        }
-
-        /// Its own randomness (0 to 1).
-        public float odds() {
-            return picked(this.pos, 71);
-        }
+    /// A block as drawn now: where it is, how far up, and whether it shows the end's starfield.
+    public record Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic) {
     }
 
-    /// How much of a block shows the starfield where a crack's wave is at its strongest (a quarter of its pixels at this).
-    private static final float CRACK_COSMIC = 0.35F;
+    /// The most of a lifted block's side that shows the starfield, up from the block beside it (pixels).
+    public static final int SIDE_PIXELS = 3;
 
     /// The share of the time a block shows the starfield at most (right by the disc, its owner right by it), and how
     /// slowly blocks take turns at it.
@@ -486,7 +477,7 @@ public final class QuakingGround {
                 if (off < 1.0F) up = Math.max(up, cluster.high() * (1.0F - off) * (0.55F + 0.45F * picked(block.pos(), cluster.which())));
             }
             lift += up * ramp * (0.4F + own * 0.6F);
-            drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic, CRACK_COSMIC * crackRamp * highest));
+            drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
         // The cracks on past them (after them: the starfield goes by their order)
         // (a block two of them lift at once is drawn once, the higher)
@@ -501,7 +492,7 @@ public final class QuakingGround {
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                 float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
                 float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = CRACK_LIFT * much * own;
-                if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false, CRACK_COSMIC * much), (a, b) -> a.lift() >= b.lift() ? a : b);
+                if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
         // The shockwaves on past them too

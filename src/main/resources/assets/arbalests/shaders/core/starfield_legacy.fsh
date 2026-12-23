@@ -14,7 +14,7 @@
 #define SMALLEST 0.0625
 
 // The world's depth, the end sky, the stars, how far off the grid what shows is lifted (red: a pixel's share, green: whole
-// ones), how much of it shows the starfield anyway (blue) and its own randomness (alpha)
+// ones) and up to which of its pixels a side of it shows the starfield anyway (blue)
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
@@ -213,20 +213,13 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
     return false;
 }
 
-float odds(vec3 at) {
-    at = fract(at * vec3(0.1031, 0.1030, 0.0973));
-    at += dot(at, at.yxz + 33.33);
-    return fract((at.x + at.y) * at.z);
-}
-
-// Whether this pixel of a block shows the starfield by itself, where a crack runs under it: a few of them, in clumps.
-bool touched(ivec2 pixel, vec3 place) {
+// Whether this pixel of a lifted block's side shows the starfield by itself: low down, in the gap above the block beside it.
+bool gap(ivec2 pixel, vec3 place) {
     vec4 block = texelFetch(Sampler3, pixel, 0);
-    if (block.b < 0.01) return false;
-    // (which of its block's pixels it is, wherever the camera is)
-    vec3 at = mod(floor((place + Eye) * PIXELS - vec3(0.0, block.r + floor(block.g * 255.0 + 0.5), 0.0) + 0.25), 16.0);
-    float own = floor(block.a * 255.0 + 0.5) * 17.0;
-    return 0.6 * odds(floor(at / 3.0) + own) + 0.4 * odds(at + own + 40.0) < block.b;
+    float top = floor(block.b * 255.0 + 0.5);
+    if (top < 0.5) return false;
+    // (which of its block's pixels it is, from the bottom up)
+    return mod(floor((place.y + Eye.y) * PIXELS - block.r - floor(block.g * 255.0 + 0.5) + 0.25), 16.0) < top;
 }
 
 void main() {
@@ -254,7 +247,7 @@ void main() {
     // All of a pixel, or none of it
     vec2 here = inside(place, join);
     bool alone = here.x < 0.0;
-    if (alone && !(whole && touched(pixel, place))) discard;
+    if (alone && !(whole && gap(pixel, place))) discard;
 
     // The white edge, one pixel wide, all white or not at all: the pixels with one beside them, on the same side of the
     // block, that the starfield doesn't cover (the block's pixels, or the screen's where those are the bigger)
