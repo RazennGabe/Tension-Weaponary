@@ -717,7 +717,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (claim >= 0.0F) this.tickClaim(level, (int) claim);
             else this.claimTicked = -1;
             if (this.rejectCooldown > 0) this.rejectCooldown--;
-            if (claim < CosmicClaim.FADE) this.restingWaves();
+            // (its shockwaves stop once it is claimed)
+            if (claim < 0.0F) this.restingWaves();
             // Time slows round it as its owner closes in (back to normal once they claim it: that keeps its own time)
             float near = claim < 0.0F ? this.ownerNearness() : 0.0F;
             if (near > 0.0F) me.gv0id.arbalests.util.TimeDilation.pulse(level, this.position(), me.gv0id.arbalests.util.TimeDilation.WAITING_RADIUS,

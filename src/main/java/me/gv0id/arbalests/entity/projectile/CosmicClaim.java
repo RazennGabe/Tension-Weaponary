@@ -151,6 +151,27 @@ public final class CosmicClaim {
         return Math.max(0.0F, outer - SHOCK_THICK * (1.0F - outer / SHOCK_SIZE));
     }
 
+    /// The cracks in the ground as it comes down: their waves turn round and run back in to it. How far they have come by
+    /// a time (blocks), quicker and quicker.
+    public static final float PULL = 130.0F;
+    /// How much stronger they are then, and how near the disc they start to die down (blocks), to this much right at it.
+    public static final float PULL_STRENGTH = 1.7F;
+    public static final float PULL_WEAK = 9.0F;
+    public static final float PULL_CENTRE = 0.05F;
+
+    public static float pulled(float t) {
+        float s = Math.max(0.0F, Math.min(1.0F, t / LAND));
+        return PULL * s * (float) Math.sqrt(s);
+    }
+
+    /// How strong such a wave is this far along its crack (on top of its own strength, less the further out): stronger and
+    /// stronger on its way in, then next to nothing as it gets to the middle. All gone as the disc touches down.
+    public static float pull(float t, float along) {
+        if (t >= LAND) return 0.0F;
+        float s = Math.min(1.0F, along / PULL_WEAK);
+        return PULL_STRENGTH * (PULL_CENTRE + (1.0F - PULL_CENTRE) * s * s * (3.0F - 2.0F * s)) * Math.min(1.0F, (LAND - t) / 4.0F);
+    }
+
     /// How high the disc is, from how high it floated as it waited: floating slowly down, then a little bounce.
     public static float height(float t, float waiting) {
         if (t < LAND) return waiting * (1.0F - t / LAND);

@@ -297,6 +297,10 @@ public final class QuakingGround {
         // All of it coming on along the same steep curve as its owner closes in
         float ramp = MusicDiscEntity.ramp(quake.nearness);
         float claim = disc.claimTime(partialTick);
+        // The cracks' waves run out from the disc; once claimed they turn round and run back in to it, wider (they are quicker)
+        boolean pulled = claim >= 0.0F;
+        float crackRamp = pulled ? Math.max(ramp, 0.4F) : ramp;
+        float width = pulled ? CRACK_WIDTH * 1.6F : CRACK_WIDTH;
         // (claimed: the ground settles back as it floats down)
         if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
         float wave = WAVE * ramp;
@@ -305,7 +309,7 @@ public final class QuakingGround {
         // Each on its own time, along a new crack as its last wave has run out
         float[] fronts = new float[CRACKS];
         for (int k = 0; k < CRACKS; k++) {
-            float run = crackRun(k, time);
+            float run = pulled ? crackRun(k, time - claim) - me.gv0id.arbalests.entity.projectile.CosmicClaim.pulled(claim) : crackRun(k, time);
             long crackWave = (long) Math.floor(run / CRACK_REPEAT);
             if (quake.cracks[k] == null || quake.cracks[k].wave() != crackWave) {
                 Map<Long, float[]> columns = columns(disc.blockPosition(), k, RandomSource.create(disc.getId() * 7919L + crackWave * 104729L + k * 1299709L));
@@ -327,12 +331,13 @@ public final class QuakingGround {
             for (int k = 0; k < CRACKS; k++) {
                 float[] crack = quake.cracks[k].columns().get(column);
                 if (crack == null) continue;
-                float off = (crack[0] - fronts[k]) / CRACK_WIDTH;
-                highest = Math.max(highest, crack[1] * (float) Math.exp(-off * off));
+                float off = (crack[0] - fronts[k]) / width;
+                float strength = pulled ? crack[1] * me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, crack[0]) : crack[1];
+                highest = Math.max(highest, strength * (float) Math.exp(-off * off));
             }
-            lift += CRACK_LIFT * ramp * own * highest;
-            // The shockwaves running out through the ground
-            for (int k = 0; k < quake.waveAt.length; k++) {
+            lift += CRACK_LIFT * crackRamp * own * highest;
+            // The shockwaves running out through the ground (none as it comes down, claimed)
+            for (int k = 0; k < quake.waveAt.length && !(pulled && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND); k++) {
                 float since = time - quake.waveAt[k];
                 if (quake.waveAt[k] == Long.MIN_VALUE || since < 0.0F) continue;
                 float off = (block.distance() - since * WAVE_SPEED) / WAVE_WIDTH;
@@ -345,19 +350,19 @@ public final class QuakingGround {
             if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * ramp * (1.0F - block.distance() / CENTER_RADIUS);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
-        // The cracks on past them (after them: the starfield goes by their order), dying down at once when claimed
-        float on = claim >= 0.0F ? Math.max(0.0F, 1.0F - claim / 10.0F) : 1.0F;
+        // The cracks on past them (after them: the starfield goes by their order)
         // (a block two of them lift at once is drawn once, the higher)
         Map<BlockPos, Drawn> lifted = new HashMap<>();
         for (int k = 0; k < CRACKS; k++) {
             // (in order along the crack: only those the wave is at are looked at)
             List<Cracked> along = quake.cracks[k].cracked();
-            for (int i = firstPast(along, fronts[k] - 2.5F * CRACK_WIDTH); i < along.size(); i++) {
+            for (int i = firstPast(along, fronts[k] - 2.5F * width); i < along.size(); i++) {
                 Cracked block = along.get(i);
-                float off = (block.along() - fronts[k]) / CRACK_WIDTH;
+                float off = (block.along() - fronts[k]) / width;
                 if (off > 2.5F) break;
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
-                float lift = CRACK_LIFT * ramp * on * block.strength() * own * (float) Math.exp(-off * off);
+                float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
+                float lift = CRACK_LIFT * crackRamp * on * block.strength() * own * (float) Math.exp(-off * off);
                 if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }

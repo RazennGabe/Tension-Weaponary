@@ -134,6 +134,10 @@ const P = [
   ['CRACK_SPEED','Crack wave speed (each a bit different)',0.05,2,0.05,0.6,'QuakingGround'],
   ['CRACK_WIDTH','Crack wave width',0.2,5,0.1,1.2,'QuakingGround'],
   ['CRACK_REPEAT','Crack wave run (that crack\u2019s next after)',2,120,1,84,'QuakingGround'],
+  ['PULL','Landing: cracks run back in this far (blocks)',20,400,5,130,'CosmicClaim'],
+  ['PULL_STRENGTH','Landing: how much stronger they are',0,4,0.1,1.7,'CosmicClaim'],
+  ['PULL_WEAK','Landing: they weaken within (blocks)',1,30,0.5,9,'CosmicClaim'],
+  ['PULL_CENTRE','Landing: strength left at the disc',0,1,0.01,0.05,'CosmicClaim'],
   ['SEED','Crack pattern (seed)',1,99,1,7,'tuner only']]],
  ['Bloom (expansion)', [
   ['SPEED','Outer edge speed (the inner one catches it at max radius)',0.1,10,0.1,4,'CosmicSphereEntity'],
@@ -190,7 +194,9 @@ const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
 let cracks = null;
 // (each on a time and at a speed of its own, along a new crack once its last wave has run out)
 const frac = v => v - Math.floor(v);
-const crackRun = (k, tt) => (tt + 1000) * V.CRACK_SPEED * (0.75 + 0.5 * frac(k * 0.7549 + 0.3)) + frac(k * 0.618034) * V.CRACK_REPEAT;
+const pulled = tt => { const s = Math.max(0, Math.min(1, tt / V.LAND)); return V.PULL * s * Math.sqrt(s); };
+const pull = (tt, along) => { if (tt >= V.LAND) return 0; const s = Math.min(1, along / V.PULL_WEAK); return V.PULL_STRENGTH * (V.PULL_CENTRE + (1 - V.PULL_CENTRE) * s * s * (3 - 2 * s)) * Math.min(1, (V.LAND - tt) / 4); };
+const crackRun = (k, tt) => tt > 0 ? crackRun(k, 0) - pulled(tt) : (tt + 1000) * V.CRACK_SPEED * (0.75 + 0.5 * frac(k * 0.7549 + 0.3)) + frac(k * 0.618034) * V.CRACK_REPEAT;
 const hash = (x, z) => { let h = (x * 73856093) ^ (z * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
 function cracksFor(tt) {
  if (!cracks) cracks = [];
@@ -230,8 +236,8 @@ function lift(x, z, d, tt, nearness) {
  const centre = Math.exp(-d / V.CENTER_FALLOFF);
  let l = 0;
  let highest = 0;
- for (const k of cracks) { const c = k.map.get(x + ',' + z); if (!c) continue; const off = (c[0] - k.front) / V.CRACK_WIDTH; highest = Math.max(highest, c[1] * Math.exp(-off * off)); }
- l += V.CRACK_LIFT * r * 0.8 * highest;
+ for (const k of cracks) { const c = k.map.get(x + ',' + z); if (!c) continue; const off = (c[0] - k.front) / (V.CRACK_WIDTH * (tt >= 0 ? 1.6 : 1)); highest = Math.max(highest, c[1] * (tt >= 0 ? pull(tt, c[0]) : 1) * Math.exp(-off * off)); }
+ l += V.CRACK_LIFT * (tt >= 0 ? Math.max(ramp(nearness), 0.4) : r) * 0.8 * highest;
  for (const [at, n] of waveAt) {
   const since = tt - at; if (since < 0) continue;
   const off = (d - since * V.WAVE_SPEED) / 1.1; if (Math.abs(off) > 3) continue;
@@ -247,12 +253,12 @@ function pulses(tt, nearness) {
  const list = []; let at = -100; let n = 0;
  const {FADE} = T();
  while (at <= tt) {
-  if (at >= FADE) break;
+  if (at >= 0) break;
   list.push([at, n++]);
   at += Math.round(V.RESTING_WAVE_FAR + (V.RESTING_WAVE_NEAR - V.RESTING_WAVE_FAR) * ramp(nearness));
  }
  if (tt >= V.LAND) list.push([V.LAND, 999]);
- return list.filter(([a]) => tt - a < 40);
+ return list.filter(([a]) => tt - a < 40 && !(tt >= 0 && a < V.LAND));
 }
 
 // White edges of stretches of starfield [from, to, how white], only round the outside of all of them together: one
@@ -319,7 +325,7 @@ function draw() {
  // (past the pedestal: only the blocks the wave is lifting)
  if (tt < FLY) for (const key of new Set(cracks.flatMap(c => [...c.map.keys()]))) {
   const [x, z] = key.split(',').map(Number); if (x * x + z * z <= R * R + 1) continue;
-  const l = lift(x, z, 1e9, tt, nearness) * (tt >= 0 ? Math.max(0, 1 - tt / 10) : 1); if (l < 0.01) continue;
+  const l = lift(x, z, 1e9, tt, nearness); if (l < 0.02) continue;
   const b = Math.min(1, l / 0.3); g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
  g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
