@@ -156,7 +156,6 @@ public class CosmicSphereEntity extends Entity {
         entity.follow();
         level.addEntity(entity);
         ALIVE.add(entity);
-        me.gv0id.arbalests.client.particles.cosmic.CosmicBoomEmiterParticle.claimed(level, x, y, z);
     }
 
     /// Those there are now.

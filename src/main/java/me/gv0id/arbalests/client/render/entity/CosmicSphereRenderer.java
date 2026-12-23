@@ -293,11 +293,11 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         return sight.x() * sight.x() + sight.y() * sight.y() + sight.z() * sight.z() < r * r;
     }
 
-    /// Its wall: the starfield from outside, black from within. Further off than anything is drawn, it is brought nearer
-    /// and smaller, looking the same: seen from anywhere.
+    /// Its wall: the starfield from outside, black from within. Further off than anything is drawn, every bit of it is
+    /// brought nearer, looking the same: seen from anywhere, behind all that is nearer (see ClientCompat.drawnAt).
     private static void wall(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state, boolean within) {
         ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
-        double away = away(sight), r = within ? state.radius + WALL_PAST : shown(state, away), nearer = nearer(away, r);
+        double away = away(sight), r = within ? state.radius + WALL_PAST : shown(state, away);
         // (where on STARFIELD_FADE it shows this much)
         float shows = ((int) (255 * state.wall) + 0.5F) / 256.0F;
         for (int i = 0; i < RINGS; i++) {
@@ -309,8 +309,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
                     double a = (a0 + a1) / 2, b = (b0 + b1) / 2;
                     if (Math.cos(a) * Math.cos(b) * sight.x() + Math.sin(a) * sight.y() + Math.cos(a) * Math.sin(b) * sight.z() < r - r * 0.01 - 1.0) continue;
                 }
-                float[] p0 = point(state, sight, r, nearer, a0, b0), p1 = point(state, sight, r, nearer, a0, b1),
-                        p2 = point(state, sight, r, nearer, a1, b1), p3 = point(state, sight, r, nearer, a1, b0);
+                float[] p0 = point(state, sight, r, a0, b0), p1 = point(state, sight, r, a0, b1),
+                        p2 = point(state, sight, r, a1, b1), p3 = point(state, sight, r, a1, b0);
                 // (both ways round: whichever way it is seen from)
                 for (float[] p : new float[][] {p0, p1, p2, p3, p3, p2, p1, p0}) {
                     if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.wall));
@@ -335,15 +335,10 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         return away > plain ? Math.min(away * 0.95, r * state.flicker * Math.max(1.0, SMALLEST * away / CosmicSphereEntity.MAX_RADIUS)) : r;
     }
 
-    /// How much nearer it is brought (what is drawn stops four times as far off as the chunks do).
-    private static double nearer(double away, double r) {
-        return Math.min(1.0, chunks() * 3.5 / (away + r));
-    }
-
     /// The white line round it, as seen from outside: a ring where the camera's sight just touches it.
     private static void outline(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state) {
         ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
-        double away = away(sight), r = shown(state, away), nearer = nearer(away, r);
+        double away = away(sight), r = shown(state, away);
         if (away <= r) return;
         double nx = sight.x() / away, ny = sight.y() / away, nz = sight.z() / away;
         // (two ways across the way to it)
@@ -364,15 +359,23 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
                 double cos = Math.cos(c[0]) * c[1], sin = Math.sin(c[0]) * c[1];
                 double x = nx * middle + ax * cos + bx * sin - sight.x(), y = ny * middle + ay * cos + by * sin - sight.y(), z = nz * middle + az * cos + bz * sin - sight.z();
                 int white = white(x, y, z, 1.0F);
+                double nearer = nearer(x, y, z);
                 out.addVertex(pose, (float) (state.ox + sight.x() + x * nearer), (float) (state.oy + sight.y() + y * nearer), (float) (state.oz + sight.z() + z * nearer))
                         .setColor(white >> 16 & 0xFF, white >> 8 & 0xFF, white & 0xFF, (int) (255 * state.wall));
             }
         }
     }
 
+    /// How much nearer something this way from the camera is brought.
+    private static double nearer(double x, double y, double z) {
+        double distance = Math.max(1.0E-3, Math.sqrt(x * x + y * y + z * z));
+        return ClientCompat.drawnAt(distance) / distance;
+    }
+
     /// A point of its wall, from where the entity is.
-    private static float[] point(State state, ClientCompat.Sight sight, double r, double nearer, double a, double b) {
+    private static float[] point(State state, ClientCompat.Sight sight, double r, double a, double b) {
         double x = r * Math.cos(a) * Math.cos(b), y = r * Math.sin(a), z = r * Math.cos(a) * Math.sin(b);
+        double nearer = nearer(x - sight.x(), y - sight.y(), z - sight.z());
         return new float[] {(float) (state.ox + sight.x() + (x - sight.x()) * nearer), (float) (state.oy + sight.y() + (y - sight.y()) * nearer),
                 (float) (state.oz + sight.z() + (z - sight.z()) * nearer)};
     }

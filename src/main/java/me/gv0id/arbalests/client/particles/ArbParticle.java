@@ -59,6 +59,31 @@ public abstract class ArbParticle
         return false;
     }
 
+    /// Drawn this many times further from the camera than it is, and as many times bigger: it looks the same, but is behind
+    /// what is nearer (for one standing in for something far off).
+    private float farther = 1.0F;
+
+    public void drawFarther(float times) {
+        this.farther = times;
+    }
+
+    /// Where it is drawn, along one axis from the camera.
+    protected float drawn(float offset) {
+        return offset * this.farther;
+    }
+
+    @Override
+    public float getQuadSize(float tickDelta) {
+        return super.getQuadSize(tickDelta) * this.farther;
+    }
+
+    //? if <1.21.9 {
+    @Override
+    protected void renderRotatedQuad(VertexConsumer vertexConsumer, Quaternionf quaternionf, float x, float y, float z, float tickDelta) {
+        super.renderRotatedQuad(vertexConsumer, quaternionf, this.drawn(x), this.drawn(y), this.drawn(z), tickDelta);
+    }
+    //?}
+
     private TextureAtlasSprite drawnSprite() {
         return this.isCosmic() ? CosmicParticles.sprite(this.sprite) : this.sprite;
     }
@@ -117,6 +142,9 @@ public abstract class ArbParticle
     }
 
     protected void renderRotatedQuad(VertexConsumer vertexConsumer, Quaternionf quaternionf, float x, float y, float z, float tickDelta) {
+        x = this.drawn(x);
+        y = this.drawn(y);
+        z = this.drawn(z);
         float size = this.getQuadSize(tickDelta);
         float u0 = this.getU0();
         float u1 = this.getU1();

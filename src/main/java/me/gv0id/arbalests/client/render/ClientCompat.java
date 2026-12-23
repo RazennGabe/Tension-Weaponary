@@ -209,6 +209,15 @@ public final class ClientCompat {
         *///?}
     }
 
+    /// How far off to draw something this far off (blocks), to be seen from anywhere yet behind all that is nearer: right
+    /// where it is, past any ground there is; beyond, what is further is still drawn further, but all of it short of where
+    /// drawing stops (four times as far as the chunks go).
+    public static double drawnAt(double distance) {
+        double chunks = net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+        double plain = chunks * 2.5, room = chunks * 1.1;
+        return distance <= plain ? distance : plain + room * (distance - plain) / (distance - plain + room);
+    }
+
     /// What the camera can see this frame, from (x, y, z): to leave out what is off the screen or turned away.
     public record Sight(double x, double y, double z, double lookX, double lookY, double lookZ, double cos) {
         /// Whether a block with its middle here could be on the screen (a little more than is).

@@ -31,6 +31,12 @@ public final class ModSounds {
     /// The glitch of something going through a cosmic portal.
     public static final SoundEvent COSMIC_PORTAL_GLITCH = register("entity.cosmic_portal.glitch");
 
+    /// The far shockwave of a claimed Cosmic Disc getting to whoever hears it (see ClaimBoomSound): the hit of it, the blast
+    /// under that, and its rumble trailing off (all vanilla's).
+    public static final SoundEvent COSMIC_WAVE_HIT = register("entity.cosmic_wave.hit");
+    public static final SoundEvent COSMIC_WAVE_BLAST = register("entity.cosmic_wave.blast");
+    public static final SoundEvent COSMIC_WAVE_RUMBLE = register("entity.cosmic_wave.rumble");
+
     private ModSounds() {
     }
 

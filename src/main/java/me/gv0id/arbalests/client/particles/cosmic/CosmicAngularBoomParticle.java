@@ -86,6 +86,9 @@ public class CosmicAngularBoomParticle extends ArbParticle {
 
     @Override
     protected void renderRotatedQuad(VertexConsumer vertexConsumer, Quaternionf quaternionf, float f, float g, float h, float i) {
+        f = this.drawn(f);
+        g = this.drawn(g);
+        h = this.drawn(h);
         float j = this.getQuadSize(i);
         float k = this.getU0();
         float l = this.getU1();
