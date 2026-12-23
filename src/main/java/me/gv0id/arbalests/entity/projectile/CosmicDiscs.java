@@ -228,11 +228,15 @@ public final class CosmicDiscs {
         if (stack == null) {
             Track track = TRACKS.get(id);
             if (track == null || track.holder() != null || !ownedBy(track.stack(), user)) return false;
+            // (one not claimed yet, waiting where it was made or still to be put there, isn't the compass's to move: it
+            // has to be claimed by hand first)
+            if (!claimed(server, track.stack())) return false;
             if (track.entity() != null) {
                 ServerLevel level = server.getLevel(track.pos().dimension());
                 net.minecraft.world.entity.Entity entity = level == null ? null : level.getEntity(track.entity());
                 if (entity instanceof MusicDiscEntity found && found.isAlive()) {
-                    if (level == here && !found.isInert()) {
+                    if (found.isInert()) return false;
+                    if (level == here) {
                         disc = found;
                     } else {
                         CosmicPortal.boom(level, found.position());
@@ -249,11 +253,7 @@ public final class CosmicDiscs {
                 stack = track.stack().copy();
             }
         }
-        if (disc == null) {
-            TRACKS.remove(id);
-            // (called by its compass: it is claimed, waiting or not)
-            claim(server, stack);
-        }
+        if (disc == null) TRACKS.remove(id);
         save(server);
         Vec3 eye = user.getEyePosition();
         Vec3 look = user.getLookAngle();
