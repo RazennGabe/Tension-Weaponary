@@ -280,11 +280,13 @@ public final class QuakingGround {
                 int count = me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_SIZES.length;
                 float[] shocks = new float[count], halves = new float[count];
                 int n = 0;
+                // (the big one swallows them as its edge has gone over them)
+                float swallowed = swallowed(disc, partialTick);
                 for (int k = 0; k < count; k++) {
-                    float front = me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(k, claim);
-                    if (front < 0.0F) continue;
+                    float front = me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(k, claim), half = me.gv0id.arbalests.entity.projectile.CosmicClaim.shockHalf(k, claim);
+                    if (front < 0.0F || front + half <= swallowed) continue;
                     shocks[n] = front;
-                    halves[n++] = me.gv0id.arbalests.entity.projectile.CosmicClaim.shockHalf(k, claim);
+                    halves[n++] = half;
                 }
                 return new Starfield(0.0F, java.util.Arrays.copyOf(shocks, n), java.util.Arrays.copyOf(halves, n), 0.0F);
             }
@@ -298,6 +300,15 @@ public final class QuakingGround {
         float[] fronts = fronts(quake, time), halves = new float[fronts.length];
         for (int k = 0; k < fronts.length; k++) halves[k] = frontHalf(fronts[k]) * left;
         return new Starfield(radius, fronts, halves, clear);
+    }
+
+    /// How far out the big shockwave from where this disc lies has got (blocks; 0 before it goes off).
+    private static float swallowed(MusicDiscEntity disc, float partialTick) {
+        float radius = 0.0F;
+        for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(disc.level())) {
+            if (sphere.position().distanceToSqr(disc.position()) < 9.0) radius = Math.max(radius, sphere.radius(partialTick));
+        }
+        return radius;
     }
 
     /// How much is left of the shockwaves already out as it is claimed (no more set off): gone in a moment, not at once.

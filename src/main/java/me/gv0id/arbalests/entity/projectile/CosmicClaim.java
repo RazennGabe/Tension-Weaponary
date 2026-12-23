@@ -48,13 +48,15 @@ public final class CosmicClaim {
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
     /// The shockwaves as it lands, no two alike and in no order: how long before the big one goes off (ticks); how far each
-    /// runs (blocks), how long after landing it sets off and how long it takes (ticks: at most SHOCK_TIME in all); and how
-    /// thick a ring of starfield it is as it does (blocks; thinner the further out, down to nothing).
+    /// runs (blocks), how long after landing it sets off and how long it takes to get there (ticks); how thick a ring of
+    /// starfield it is as it sets off (blocks), and how long until it has thinned away to nothing (ticks). Some are still
+    /// there as the big one goes off: it swallows them as it gets to them, and they are gone.
     public static final int SHOCK_TIME = 16;
-    public static final float[] SHOCK_SIZES = {80.0F, 67.0F, 46.0F, 38.0F, 24.0F};
+    public static final float[] SHOCK_SIZES = {80.0F, 67.0F, 46.0F, 38.0F, 30.0F};
     public static final float[] SHOCK_WAITS = {0.0F, 2.5F, 0.5F, 1.5F, 0.0F};
-    public static final float[] SHOCK_TIMES = {16.0F, 10.5F, 14.0F, 8.0F, 13.0F};
+    public static final float[] SHOCK_TIMES = {26.0F, 14.0F, 24.0F, 10.0F, 20.0F};
     public static final float[] SHOCK_THICKS = {4.0F, 1.8F, 6.0F, 2.4F, 3.4F};
+    public static final float[] SHOCK_FADES = {60.0F, 11.0F, 34.0F, 8.0F, 27.0F};
     public static final int EXPAND = LAND + SHOCK_TIME;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
@@ -144,13 +146,13 @@ public final class CosmicClaim {
 
     /// How far out the middle of the landing's shockwave k is (blocks): fast, then slow. Below 0 when it isn't there.
     public static float shock(int k, float t) {
-        float s = (t - LAND - SHOCK_WAITS[k]) / SHOCK_TIMES[k];
-        return s <= 0.0F || s >= 1.0F ? -1.0F : SHOCK_SIZES[k] * (1.0F - closing(s));
+        float age = t - LAND - SHOCK_WAITS[k];
+        return age <= 0.0F || age >= SHOCK_FADES[k] ? -1.0F : SHOCK_SIZES[k] * (1.0F - closing(Math.min(1.0F, age / SHOCK_TIMES[k])));
     }
 
     /// How far either side of that its ring reaches.
     public static float shockHalf(int k, float t) {
-        return 0.5F * SHOCK_THICKS[k] * (1.0F - shock(k, t) / SHOCK_SIZES[k]);
+        return 0.5F * SHOCK_THICKS[k] * Math.max(0.0F, 1.0F - (t - LAND - SHOCK_WAITS[k]) / SHOCK_FADES[k]);
     }
 
     /// The one wave of blocks behind them all: how high (blocks), how far it runs in all, how far behind that it is, and
