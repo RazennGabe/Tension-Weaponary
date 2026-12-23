@@ -53,7 +53,7 @@ public final class CosmicClaim {
     /// there in full as that starts, and how much further it fades over (against half the screen's diagonal), and how
     /// steeply the first gets smaller.
     public static final float SEEN_FULL = 64.0F;
-    public static final float SEEN_LAST = 700.0F;
+    public static final float SEEN_LAST = 3000.0F;
     public static final float SEEN_MIDDLE = 2.0F;
     public static final float SEEN_FADES = 2.2F;
     public static final double SEEN_STEEP = 6.0;
