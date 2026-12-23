@@ -259,15 +259,20 @@ public final class ClaimOverlay {
 
     /// How far out round the disc all of it is there, where it has faded away, and the furthest corner (GUI pixels).
     private record Seen(double full, double out, double corner) {
-        /// How far along its fade it is this far out (1: all there, to 0).
-        private double at(double r) {
-            return Math.max(0.0, Math.min(1.0, (this.out - r) / Math.max(1.0E-3, this.out - this.full)));
+        /// How far along its fade it is this far out (0: all there, 1: gone, further on: only the darkness round it).
+        private double along(double r) {
+            return Math.max(0.0, (r - this.full) / Math.max(1.0E-3, this.out - this.full));
+        }
+
+        /// Where the darkness round it is gone too.
+        private double end() {
+            return this.full + (this.out - this.full) * CosmicClaim.SEEN_DARK_OUT;
         }
     }
 
     /// In how many pieces a soft ring is drawn: round it, and outward over where it fades.
     private static final int AROUND = 96;
-    private static final int FADES = 32;
+    private static final int FADES = 48;
 
     /// A ring as ring() draws, fading away outward as much as is seen of it.
     //? if >=26.1 {
@@ -275,26 +280,27 @@ public final class ClaimOverlay {
     *///?} else {
     private static void soft(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned, Seen seen) {
     //?}
-        double to = Math.min(r, seen.out());
+        double to = Math.min(r, seen.end());
         if (to <= hole) return;
         // (from its inner edge to its outer one, by where the fading changes)
         double[] radii = new double[FADES + 3];
         int count = 0;
         radii[count++] = hole;
         for (int k = 0; k <= FADES; k++) {
-            double at = seen.full() + (seen.out() - seen.full()) * k / FADES;
+            double at = seen.full() + (seen.end() - seen.full()) * k / FADES;
             if (at > hole && at < to) radii[count++] = at;
         }
         radii[count++] = to;
         radii = java.util.Arrays.copyOf(radii, count);
         int[] filter = new int[count], turn = new int[count];
         for (int k = 0; k < count; k++) {
-            double shows = seen.at(radii[k]);
-            filter[k] = 0xFF000000 | CosmicClaim.tinted(colour, shows);
-            turn[k] = 0xFF000000 | CosmicClaim.turned(turned, shows);
+            double along = seen.along(radii[k]);
+            filter[k] = 0xFF000000 | CosmicClaim.tinted(colour, along);
+            turn[k] = 0xFF000000 | CosmicClaim.turned(turned, along);
         }
-        if (colour != 0xFFFFFF) draw(graphics, width, height, new Soft(cx, cy, radii, filter), false);
+        // (the darkness round it all goes over the colours turned round)
         if (turned > 0.0F) draw(graphics, width, height, new Soft(cx, cy, radii, turn), true);
+        draw(graphics, width, height, new Soft(cx, cy, radii, filter), false);
     }
 
     /// Rings one round the other, their colours going over into each other.
@@ -383,7 +389,7 @@ public final class ClaimOverlay {
             shells(graphics, width, height, cx, cy, t, scale, seen);
             return;
         }
-        double reach = Math.min(seen.corner(), seen.out()) + 1.0;
+        double reach = Math.min(seen.corner(), seen.end()) + 1.0;
         ring(graphics, width, height, cx, cy, reach * CosmicClaim.flash(t, false), reach * CosmicClaim.flash(t, true), 0xFFFFFF, 1.0F, seen);
     }
 
@@ -401,7 +407,8 @@ public final class ClaimOverlay {
             // (one that hasn't set off is past the corners still, and so are those after it)
             boolean waits = t <= CosmicClaim.shellCloses(k);
             double r = waits ? all : Math.min(all, CosmicClaim.layer(t, k) * scale);
-            ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS ? 1.0F : 0.0F, seen);
+            // (nothing within the Veil)
+            if (k >= 0) ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS ? 1.0F : 0.0F, seen);
             if (waits) return;
             hole = r;
         }

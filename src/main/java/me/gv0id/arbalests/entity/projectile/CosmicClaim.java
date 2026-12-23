@@ -52,10 +52,10 @@ public final class CosmicClaim {
     /// screen, and it fades away round that; both smaller the further off, down to nothing at SEEN_LAST. How far out it is
     /// there in full as that starts, and how much further it fades over (against half the screen's diagonal), and how
     /// steeply the first gets smaller.
-    public static final float SEEN_FULL = 64.0F;
+    public static final float SEEN_FULL = 1500.0F;
     public static final float SEEN_LAST = 3000.0F;
     public static final float SEEN_MIDDLE = 2.0F;
-    public static final float SEEN_FADES = 2.2F;
+    public static final float SEEN_FADES = 3.0F;
     public static final double SEEN_STEEP = 6.0;
     /// How the stretch it fades over gets smaller (under 1: slowly at first), and how it fades over that (more: sooner,
     /// trailing off longer): a tint's darkness first, its colour lingering further out; and the colours turned round, red,
@@ -65,15 +65,28 @@ public final class CosmicClaim {
     public static final double SEEN_HUE = 2.6;
     public static final double[] SEEN_TURNS = {5.2, 3.2, 2.0};
 
-    /// How much of something fading that softly there is, this far along the fade (1: all of it, to 0).
+    /// All round where it fades, and on past it, what is seen is darkened: how much at most (share), how far along the fade
+    /// it is darkest, and where that is gone (1: where the rest of it is gone).
+    public static final double SEEN_DARKENS = 0.5;
+    public static final double SEEN_DARKEST = 0.5;
+    public static final double SEEN_DARK_OUT = 1.6;
+
+    /// How much light is left there, this far along the fade.
+    private static double light(double along) {
+        double s = along < SEEN_DARKEST ? along / SEEN_DARKEST : (SEEN_DARK_OUT - along) / (SEEN_DARK_OUT - SEEN_DARKEST);
+        return 1.0 - SEEN_DARKENS * soft(Math.max(0.0, Math.min(1.0, s)), 1.0);
+    }
+
+    /// How much of something fading that softly there is (1: all of it, to 0).
     private static double soft(double s, double softness) {
         return Math.pow(s * s * (3.0 - 2.0 * s), softness);
     }
 
-    /// A tint (RGB) this far along the fade.
-    public static int tinted(int colour, double s) {
+    /// A tint (RGB) this far along the fade (0: all of it, 1: gone), with the darkness round it all.
+    public static int tinted(int colour, double along) {
+        double s = Math.max(0.0, 1.0 - along);
         int most = Math.max(1, Math.max(colour >> 16 & 255, Math.max(colour >> 8 & 255, colour & 255)));
-        double dark = 1.0 + (most / 255.0 - 1.0) * soft(s, SEEN_DARK), hue = soft(s, SEEN_HUE);
+        double dark = light(along) * (1.0 + (most / 255.0 - 1.0) * soft(s, SEEN_DARK)), hue = soft(s, SEEN_HUE);
         int mixed = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
             mixed |= (int) Math.round(255.0 * dark * (1.0 + ((colour >> shift & 255) / (double) most - 1.0) * hue)) << shift;
@@ -82,7 +95,8 @@ public final class CosmicClaim {
     }
 
     /// How much each colour is turned round (RGB) this far along the fade, where it would be this much in the middle.
-    public static int turned(float turned, double s) {
+    public static int turned(float turned, double along) {
+        double s = Math.max(0.0, 1.0 - along);
         int mixed = 0;
         for (int k = 0; k < 3; k++) mixed |= (int) Math.round(255.0 * turned * soft(s, SEEN_TURNS[k])) << 16 - 8 * k;
         return mixed;
