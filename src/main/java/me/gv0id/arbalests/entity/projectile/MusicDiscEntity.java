@@ -668,6 +668,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return true;
         }
         if (this.tickCount % 10 == 1) CosmicDiscs.track(this);
+        if (this.isInert()) this.restingWaves();
         Compat.loadChunksAround(level, this);
         if (this.getY() < level.getMinY() - 8.0) {
             // Into the void: a new one is lost there; any other is sent through to its owner until they are safe
@@ -1198,21 +1199,60 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
     }
 
-    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks float up out of it now and then.
+    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks float up out of it now and then,
+    /// more the nearer its owner is.
     private void restingSparks() {
-        if (this.random.nextFloat() > RESTING_SPARK_CHANCE) return;
-        Vec3 at = this.position().add((this.random.nextDouble() - 0.5) * 0.4, RENDER_HEIGHT, (this.random.nextDouble() - 0.5) * 0.4);
-        // Slowly up, drifting a little
-        this.level().addParticle(ModParticles.COSMIC_SPARK, at.x, at.y, at.z,
-                (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT,
-                RESTING_SPARK_RISE * (0.6 + this.random.nextDouble() * 0.8),
-                (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT);
+        float near = this.ownerNearness();
+        float chance = RESTING_SPARK_CHANCE + near * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
+        for (; chance > 0.0F; chance -= 1.0F) {
+            if (this.random.nextFloat() > chance) return;
+            Vec3 at = this.position().add((this.random.nextDouble() - 0.5) * 0.4, RENDER_HEIGHT, (this.random.nextDouble() - 0.5) * 0.4);
+            // Slowly up, drifting a little
+            this.level().addParticle(ModParticles.COSMIC_SPARK, at.x, at.y, at.z,
+                    (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT,
+                    RESTING_SPARK_RISE * (0.6 + this.random.nextDouble() * 0.8),
+                    (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT);
+        }
     }
 
-    /// Chance a tick that a resting Cosmic Disc gives off a spark, how fast it rises and drifts (blocks per tick).
+    /// How near the owner of this (resting) Cosmic Disc is: 0 at OWNER_NEAR blocks or further (or not here), up to 1
+    /// on top of it.
+    private float ownerNearness() {
+        java.util.UUID owner = CosmicDiscs.owner(this.getStack());
+        Player player = owner == null ? null : this.level().getPlayerByUUID(owner);
+        if (player == null || player.isSpectator()) return 0.0F;
+        double distance = player.distanceTo(this);
+        return (float) Mth.clamp(1.0 - distance / OWNER_NEAR, 0.0, 1.0);
+    }
+
+    /// A resting Cosmic Disc whose owner is near: now and then a cosmic shockwave with a little screen shake, more
+    /// often the nearer they are (every RESTING_WAVE_FAR ticks at the edge, RESTING_WAVE_NEAR right by it).
+    private void restingWaves() {
+        float near = this.ownerNearness();
+        if (near <= 0.0F) {
+            this.restingWaveIn = 0;
+            return;
+        }
+        if (--this.restingWaveIn > 0) return;
+        this.restingWaveIn = Math.round(Mth.lerp(near, RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
+        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        this.sendShockwave(ModParticles.COSMIC_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.6F), 0xFFFFFF);
+        this.cueShake();
+        this.endFlashSound(0.3F + near * 0.5F);
+    }
+
+    private int restingWaveIn;
+    /// Chance a tick that a resting Cosmic Disc gives off a spark, with its owner far and right by it (past 1: more
+    /// than one a tick); how fast one rises and drifts (blocks per tick).
     private static final float RESTING_SPARK_CHANCE = 0.35F;
+    private static final float RESTING_SPARK_NEAR = 3.0F;
     private static final double RESTING_SPARK_RISE = 0.08;
     private static final double RESTING_SPARK_DRIFT = 0.02;
+    /// How near its owner has to be for a resting Cosmic Disc to stir (blocks).
+    private static final double OWNER_NEAR = 24.0;
+    private static final int RESTING_WAVE_FAR = 80;
+    private static final int RESTING_WAVE_NEAR = 25;
+    private static final float RESTING_WAVE_SIZE = 1.5F;
 
     /// A cosmic disc sets off cosmic sonic booms now and then as it flies.
     private void cosmicBooms() {
@@ -2704,6 +2744,40 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public void playerTouch(Player player) {
+        this.touchedBy(player);
+    }
+
+    /// A new Cosmic Disc waiting where it was made can be aimed at (to claim it with a right click).
+    @Override
+    public boolean isPickable() {
+        return this.isInert() && this.isCosmicDisc() || super.isPickable();
+    }
+
+    //? if >=26.1 {
+    /*@Override
+    public net.minecraft.world.InteractionResult interact(Player player, net.minecraft.world.InteractionHand hand, Vec3 location) {
+    *///?} else {
+    @Override
+    public net.minecraft.world.InteractionResult interact(Player player, net.minecraft.world.InteractionHand hand) {
+    //?}
+        if (!this.isInert() || !this.isCosmicDisc() || !CosmicDiscs.ownedBy(this.getStack(), player)) {
+            return net.minecraft.world.InteractionResult.PASS;
+        }
+        if (!this.level().isClientSide()) {
+            // Its owner claims it with a right click (with room for it)
+            ItemStack taken = this.getPickupItem();
+            if (!hasRoom(player, taken)) return net.minecraft.world.InteractionResult.FAIL;
+            if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
+            if (player.getInventory().add(taken)) {
+                player.take(this, 1);
+                this.cueBreakShake();
+                this.discard();
+            }
+        }
+        return net.minecraft.world.InteractionResult.SUCCESS;
+    }
+
+    private void touchedBy(Player player) {
         if (this.isRevengeful()) {
             // Anyone can take a Revengeful Disc lying about but the one it was taken from
             java.util.UUID previous = CosmicDiscs.previousOwner(this.getStack());
@@ -2721,7 +2795,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if (this.level().isClientSide() || !CosmicDiscs.ownedBy(this.getStack(), player)) return;
             // (one that just dropped out of its owner's inventory waits until they step off it)
             if (this.untilOwnerLeaves) return;
-            if (!this.returning() && !this.isInert() && !this.grounded && this.inGroundTime < 1) return;
+            // (a new one, waiting where it was made, is claimed with a right click: see interact)
+            if (this.isInert()) return;
+            if (!this.returning() && !this.grounded && this.inGroundTime < 1) return;
             ItemStack taken = this.getPickupItem();
             if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
             if (hasRoom(player, taken) && player.getInventory().add(taken)) {
