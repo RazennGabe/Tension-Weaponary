@@ -88,8 +88,8 @@ public class ReturnFlashParticle extends ArbParticle {
     /// how long it stays (ticks).
     private static final float SCREEN_SIZE = 0.03F;
     private static final double NEAR = 0.5;
-    private static final double MIN_DISTANCE = 2.0;
-    private static final double FADE_IN = 3.0;
+    private static final double MIN_DISTANCE = 24.0;
+    private static final double FADE_IN = 8.0;
     private static final int LIFETIME = 7;
 
     public static class Factory implements ParticleProvider<SimpleParticleType> {
