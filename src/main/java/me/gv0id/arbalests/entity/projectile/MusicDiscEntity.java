@@ -862,13 +862,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         if (flick) {
+            // (a true Cosmic Disc goes straight to the cosmic run: no rainbow run first)
+            boolean cosmicRun = this.hitCanReflect || this.isCosmicDisc();
             // Its effects follow the rainbow from now on, or the cosmic style once a special disc is reflected
-            this.setTheme(this.hitCanReflect ? THEME_COSMIC : THEME_RAINBOW);
+            this.setTheme(cosmicRun ? THEME_COSMIC : THEME_RAINBOW);
             this.chain.clear();
             this.flicker = player;
             this.lookRetargeted = false;
             Entity target;
-            if (this.hitCanReflect) {
+            if (cosmicRun) {
                 // Flicked again while tracking: it breaks at once, and goes back for its last owner if the player
                 // ends up facing them
                 this.cueBreakShake();
@@ -891,9 +893,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                 this.redirectedByPlayer();
                 target = this.flickTarget(player, endLook);
             }
-            if (this.hitCanReflect) this.cosmicStrike();
+            if (cosmicRun) this.cosmicStrike();
             else this.rainbowStrike();
-            if (this.hitCanReflect) {
+            if (cosmicRun) {
                 // Deflecting a special disc: it turns cosmic, and everyone who sees it gets a little screen shake
                 this.getEntityData().set(COSMIC, true);
                 this.getEntityData().set(FLICKER, player.getId());
