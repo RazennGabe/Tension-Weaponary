@@ -7,12 +7,12 @@
   "uniforms": [
     { "name": "Size", "type": "float", "count": 2, "values": [ 1.0, 1.0 ] },
     { "name": "Middle", "type": "float", "count": 2, "values": [ 0.0, 0.0 ] },
-    { "name": "Edge[0]", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
-    { "name": "Edge[1]", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
-    { "name": "Edge[2]", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
-    { "name": "Edge[3]", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
-    { "name": "Edge[4]", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
-    { "name": "Edge[5]", "type": "float", "count": 3, "values": [ 0.0, 0.0, 1.0 ] },
+    { "name": "Edge[0]", "type": "float", "count": 4, "values": [ 0.0, 0.0, 1.0, 0.0 ] },
+    { "name": "Edge[1]", "type": "float", "count": 4, "values": [ 0.0, 0.0, 1.0, 0.0 ] },
+    { "name": "Edge[2]", "type": "float", "count": 4, "values": [ 0.0, 0.0, 1.0, 0.0 ] },
+    { "name": "Edge[3]", "type": "float", "count": 4, "values": [ 0.0, 0.0, 1.0, 0.0 ] },
+    { "name": "Edge[4]", "type": "float", "count": 4, "values": [ 0.0, 0.0, 1.0, 0.0 ] },
+    { "name": "Edge[5]", "type": "float", "count": 4, "values": [ 0.0, 0.0, 1.0, 0.0 ] },
     { "name": "Count", "type": "float", "count": 1, "values": [ 0.0 ] },
     { "name": "Inside", "type": "float", "count": 1, "values": [ 0.0 ] }
   ]

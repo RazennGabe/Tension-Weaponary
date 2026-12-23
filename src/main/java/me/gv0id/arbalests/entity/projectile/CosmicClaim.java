@@ -61,10 +61,12 @@ public final class CosmicClaim {
 
     /// Round the edge of that sphere, and of each circle in it, what is on the screen is bent as light is round a black hole
     /// (see ClaimBend): how far right by it, and over how far that wears off (against the circle's radius, or half the
-    /// screen's diagonal where that is less), and how much of it there is inside the circle (share).
+    /// screen's diagonal where that is less), how much of it there is inside the circle (share),
+    /// and how far it is turned right by it, always clockwise (radians).
     public static final double BENDS = 0.42;
-    public static final double BENDS_OVER = 0.07;
+    public static final double BENDS_OVER = 0.035;
     public static final double BENDS_INSIDE = 0.35;
+    public static final double BENDS_TURN = 0.6;
     /// How long that takes to come on as the first sets off (ticks).
     private static final float BENDS_IN = 4.0F;
 
@@ -74,7 +76,8 @@ public final class CosmicClaim {
         return opening(Math.max(0.0F, Math.min(1.0F, t / shellCloses(0))));
     }
 
-    /// Each edge it is bent at: how far out, how far it is bent there and over how far that wears off. With the sphere's edge
+    /// Each edge it is bent at: how far out, how far it is bent there, over how far that wears off and how far it is
+    /// turned. With the sphere's edge
     /// (or the furthest corner) this far out, a circle this many times as big as layer() says, and half the screen's diagonal;
     /// whole: whether all of the sphere is seen.
     public static java.util.List<float[]> bends(float t, double edge, double scale, double half, double shows, boolean whole) {
@@ -105,8 +108,8 @@ public final class CosmicClaim {
     }
 
     private static void bend(java.util.List<float[]> bends, double r, double share, double half, double shows) {
-        double size = Math.min(r, half), far = BENDS * size * share * Math.sqrt(shows);
-        if (far > 0.05) bends.add(new float[]{(float) r, (float) far, (float) (BENDS_OVER * size)});
+        double size = Math.min(r, half), much = share * Math.sqrt(shows);
+        if (size * much > 0.1) bends.add(new float[]{(float) r, (float) (BENDS * size * much), (float) (BENDS_OVER * size), (float) (BENDS_TURN * much)});
     }
 
     /// How big that sphere looks from this far off (its radius on the screen, against how far off the screen is).

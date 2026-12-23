@@ -40,7 +40,7 @@ final class ClaimBend {
         shader.safeGetUniform("Middle").set((float) cx, (float) (height - cy));
         shader.safeGetUniform("Inside").set((float) me.gv0id.arbalests.entity.projectile.CosmicClaim.BENDS_INSIDE);
         int count = Math.min(6, edges.size());
-        for (int k = 0; k < count; k++) shader.safeGetUniform("Edge[" + k + "]").set(edges.get(k)[0], edges.get(k)[1], edges.get(k)[2]);
+        for (int k = 0; k < count; k++) shader.safeGetUniform("Edge[" + k + "]").set(edges.get(k)[0], edges.get(k)[1], edges.get(k)[2], edges.get(k)[3]);
         shader.safeGetUniform("Count").set((float) count);
         com.mojang.blaze3d.vertex.BufferBuilder screen = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION);
