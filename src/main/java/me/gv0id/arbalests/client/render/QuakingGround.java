@@ -80,7 +80,10 @@ public final class QuakingGround {
 
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
-        final List<Open> open = new ArrayList<>();
+        List<Open> open = new ArrayList<>();
+        /// Whether every chunk the starfield can reach was there when open was gathered (if not, it is gathered
+        /// again now and then: on arriving, the chunks round the disc come in one by one).
+        boolean openWhole;
         /// The cracks the wave running out now follows (see cracks), and which wave that is: each wave gets cracks of
         /// its own, gone once it has run out.
         Map<Long, float[]> cracks = Map.of();
@@ -120,6 +123,7 @@ public final class QuakingGround {
             QUAKES.put(disc.getId(), quake);
         }
         if (quake == null) return;
+        if (!quake.openWhole && quake.lingering < 0 && disc.tickCount % 10 == 0) findOpen(disc.level(), disc, quake);
         quake.nearness = nearness;
         quake.cosmicRadiusO = quake.cosmicRadius;
         quake.cosmicRadius += (COSMIC_REACH * MusicDiscEntity.ramp(nearness) - quake.cosmicRadius) * 0.08F;
@@ -334,6 +338,13 @@ public final class QuakingGround {
         for (int k = 0; k < quake.blocks.size(); k++) quaking.put(quake.blocks.get(k).pos().asLong(), k);
         BlockPos at = disc.blockPosition();
         int reach = (int) Math.ceil(STARFIELD_REACH);
+        List<Open> open = new ArrayList<>();
+        boolean whole = true;
+        for (int cx = (at.getX() - reach - 1) >> 4; cx <= (at.getX() + reach + 1) >> 4; cx++) {
+            for (int cz = (at.getZ() - reach - 1) >> 4; cz <= (at.getZ() + reach + 1) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) whole = false;
+            }
+        }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dy = -reach; dy <= reach; dy++) {
@@ -348,10 +359,12 @@ public final class QuakingGround {
                         if (level.getBlockState(next).isAir() || quaking.containsKey(next.asLong())) faces |= 1 << side.get3DDataValue();
                     }
                     Integer index = quaking.get(pos.asLong());
-                    if (faces != 0) quake.open.add(new Open(pos.immutable(), faces, index == null ? -1 : index));
+                    if (faces != 0) open.add(new Open(pos.immutable(), faces, index == null ? -1 : index));
                 }
             }
         }
+        quake.open = open;
+        quake.openWhole = whole;
     }
 
     /// The blocks the starfield is drawn over for a disc now (with drawn(), whose lifts the quaking ones take).
