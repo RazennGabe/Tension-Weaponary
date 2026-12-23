@@ -190,8 +190,10 @@ public final class CosmicClaim {
 
     /// The cracks in the ground as it comes down: waves come up at random spots along them and run in to the middle, more and
     /// more of them and quicker and quicker. None comes up that would not be there before the circle that turns the colours
-    /// round has closed, at PULL_STOPS (ticks).
-    public static final float PULL_STOPS = 42.0F;
+    /// round has closed, whenever that is (ticks).
+    public static float pullStops() {
+        return shellCloses(INVERTS + 1);
+    }
 
     /// How much stronger they are then, and how near the disc they start to die down (blocks), to this much right at it.
     public static final float PULL_STRENGTH = 3.9F;

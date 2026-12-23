@@ -221,36 +221,46 @@ public final class QuakingGround {
         if (claim < 0.0F) return List.of(new Wave(out, 1.0F, id));
         List<Wave> waves = new ArrayList<>();
         if (pullIn < 1.0F) waves.add(new Wave(out, 1.0F - pullIn, id));
-        for (int n = 0; n < SPOTS; n++) {
+        float stops = me.gv0id.arbalests.entity.projectile.CosmicClaim.pullStops();
+        int spots = Math.round(SPOTS * stops);
+        double ramp = SPOT_RAMP * stops, least = Math.exp(-stops / ramp);
+        for (int n = 0; n < spots; n++) {
             int which = id * 131 + n;
             // (each crack's one after the other, sooner and sooner, and still each at a time of its own)
-            float since = me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS * (float) Math.pow((n + chance(which, 2)) / SPOTS, SPOT_RAMP);
+            float since = stops + (float) (ramp * Math.log(least + (1.0 - least) * (n + chance(which, 2)) / spots));
             if (claim <= since) break;
             float speed = 0.8F + 0.4F * chance(which, 4);
             // (only from where it still gets to the middle in time)
-            float furthest = Math.min(SPOT_FURTHEST, (ranIn(me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS) - ranIn(since)) * speed);
+            float furthest = Math.min(SPOT_FURTHEST, (ranIn(me.gv0id.arbalests.entity.projectile.CosmicClaim.pullStops()) - ranIn(since)) * speed);
             if (furthest < SPOT_NEAREST) continue;
             // (never where the last ones were: the ground would stay up there)
             float from = Mth.lerp((float) Math.pow(Mth.frac(chance(id, 3) + n * 0.618034F + 0.1F * chance(which, 3)), SPOT_CROWDED), SPOT_NEAREST, furthest);
             float run = (ranIn(claim) - ranIn(since)) * speed;
             // (gone once it is through the middle)
-            if (run > from + 3.0F * me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_TAIL) continue;
+            if (run > from + 2.5F * tail(claim)) continue;
             waves.add(new Wave(from - run, Math.min(1.0F, run / SPOT_RISES), id + (n + 1) * 1009));
         }
         return waves;
     }
 
     /// How far a wave there from the click on would have run in by then (blocks): all of them quicker and quicker as the disc
-    /// gets near the ground, from SPOT_SLOWEST on the click to SPOT_QUICKEST at PULL_STOPS.
+    /// gets near the ground, from SPOT_SLOWEST on the click to SPOT_QUICKEST as the last ones get to the middle.
     private static float ranIn(float claim) {
-        double over = me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS / Math.log(SPOT_QUICKEST / SPOT_SLOWEST);
+        double over = me.gv0id.arbalests.entity.projectile.CosmicClaim.pullStops() / Math.log(SPOT_QUICKEST / SPOT_SLOWEST);
         return (float) (SPOT_SLOWEST * over * Math.exp(claim / over));
     }
 
-    /// The waves as the disc comes down: how many each crack has in all, and how they come on (1 evenly, less more and more
-    /// toward the end).
-    private static final int SPOTS = 22;
-    private static final double SPOT_RAMP = 0.4;
+    /// How far behind such a wave its crack stays up (blocks): further the quicker they are, to be seen at all.
+    private static float tail(float claim) {
+        double over = me.gv0id.arbalests.entity.projectile.CosmicClaim.pullStops() / Math.log(SPOT_QUICKEST / SPOT_SLOWEST);
+        return me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_TAIL + SPOT_STREAK * (float) (SPOT_SLOWEST * Math.exp(Math.min(claim, me.gv0id.arbalests.entity.projectile.CosmicClaim.pullStops()) / over));
+    }
+    private static final float SPOT_STREAK = 0.1F;
+
+    /// The waves as the disc comes down: how many each crack has for each tick of it, and in how much of it (share) there come
+    /// to be nearly three times as many of them, over and over, right to the end.
+    private static final float SPOTS = 0.7F;
+    private static final double SPOT_RAMP = 0.215;
     /// How far out they come up (blocks), how much more of them do so close to the disc (1: no more than elsewhere), and
     /// within how many blocks of running they are up.
     private static final float SPOT_NEAREST = 14.0F;
@@ -259,7 +269,7 @@ public final class QuakingGround {
     private static final float SPOT_RISES = 6.0F;
     /// How fast they run in at first and in the end (blocks a tick).
     private static final float SPOT_SLOWEST = 1.6F;
-    private static final float SPOT_QUICKEST = 10.0F;
+    private static final float SPOT_QUICKEST = 28.0F;
 
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
@@ -683,7 +693,7 @@ public final class QuakingGround {
         float pullIn = pulled ? Math.min(1.0F, claim / me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_IN) : 0.0F;
         float crackRamp = Mth.lerp(pullIn, ramp, 1.0F);
         float width = CRACK_WIDTH * Mth.lerp(pullIn, 1.0F, 1.6F);
-        float tail = Mth.lerp(pullIn, width, me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_TAIL);
+        float tail = pulled ? Mth.lerp(pullIn, width, tail(claim)) : width;
         // (claimed: the ground settles back as it floats down)
         if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
         // (the shockwaves' lift comes on much sooner than the rest: it goes with their rings, seen from further off)
