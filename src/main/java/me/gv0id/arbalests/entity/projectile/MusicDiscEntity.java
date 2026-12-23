@@ -100,6 +100,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> CURVING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A Cosmic Disc just made: it only falls, and nothing but its owner picking it up does anything to it.
     private static final EntityDataAccessor<Boolean> INERT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// On its way back to its owner (for the return flash clients show).
+    private static final EntityDataAccessor<Boolean> COMING_BACK = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// A flick landed on this disc: shakes the screen of this client's player if they can see it (set by the client).
     public static java.util.function.ObjDoubleConsumer<MusicDiscEntity> SHAKE = (disc, degrees) -> {};
     private int heardFlicks = -1;
@@ -1594,6 +1596,15 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             countDown = 0;
         }
         super.tick();
+        if (!this.level().isClientSide()) {
+            boolean back = this.returning() && !this.isInert() && this.inGroundTime < 1;
+            if (this.getEntityData().get(COMING_BACK) != back) this.getEntityData().set(COMING_BACK, back);
+        } else if (this.getEntityData().get(COMING_BACK) && !this.isRemoved()) {
+            // A flash from where it comes from, seen from afar (a cosmic spark for a cosmic one)
+            boolean cosmicFlash = this.isCosmicDisc() || this.isCosmic() || this.theme == THEME_COSMIC;
+            this.level().addParticle(cosmicFlash ? ModParticles.RETURN_COSMIC_FLASH : ModParticles.RETURN_FLASH,
+                    this.getX(), this.getY(), this.getZ(), this.getId(), 0.0, 0.0);
+        }
         // (and where it got to this tick, before the next: a chunk it just flew into ticks it too)
         if (!this.level().isClientSide() && this.isCosmicDisc() && !this.isRemoved()) Compat.loadChunksAround((ServerLevel) this.level(), this);
         if (this.level().isClientSide()) {
@@ -2949,6 +2960,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(SPENT, false);
         builder.define(CURVING, false);
         builder.define(INERT, false);
+        builder.define(COMING_BACK, false);
     }
 
     private void setAsStackHolder(ItemStack stack) {

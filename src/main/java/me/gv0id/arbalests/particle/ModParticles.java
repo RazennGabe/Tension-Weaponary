@@ -17,6 +17,9 @@ public class ModParticles{
     public static final ModParticleType STRAFE = register("strafe", true);
     public static final ModParticleType LIGHT_FLASH = register("light_flash", true);
     public static final ModParticleType SMALL_LIGHT_FLASH = register("small_light_flash", true);
+    /// A returning disc's flash (x speed: the disc's entity id), and a cosmic one's.
+    public static final ModParticleType RETURN_FLASH = register("return_flash", true);
+    public static final ModParticleType RETURN_COSMIC_FLASH = register("return_cosmic_flash", true);
     public static final ModParticleType BOOM = register("boom", true);
     public static final ModParticleType RED_BOOM = register("red_boom", true);
 

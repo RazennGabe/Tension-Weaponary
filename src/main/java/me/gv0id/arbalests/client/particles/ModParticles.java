@@ -41,6 +41,8 @@ public class ModParticles {
         registrar.register(me.gv0id.arbalests.particle.ModParticles.STRAFE, GustParticle.SmallProvider::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.LIGHT_FLASH, LightFlashParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.SMALL_LIGHT_FLASH, LightFlashParticle.SmallFactory::new);
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.RETURN_FLASH, ReturnFlashParticle.Factory::plain);
+        registrar.register(me.gv0id.arbalests.particle.ModParticles.RETURN_COSMIC_FLASH, ReturnFlashParticle.Factory::cosmic);
 
         registrar.register(me.gv0id.arbalests.particle.ModParticles.BOOM, BoomParticle.Factory::new);
         registrar.register(me.gv0id.arbalests.particle.ModParticles.RED_BOOM, BoomParticle.RedFactory::new);
