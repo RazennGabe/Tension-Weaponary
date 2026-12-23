@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /// A true Cosmic Disc is the one projectile an enderman can't dodge: it takes the hit, then teleports away, and the
-/// disc goes with it.
+/// disc goes with it. A disc on a cosmic run or a Revengeful Disc is still dodged, but goes with it too.
 //? if >=26.3 {
 /*@Mixin(net.minecraft.world.entity.monster.Enderman.class)
 *///?} else {
@@ -26,6 +26,24 @@ public abstract class EndermanMixin {
 
     private static boolean arbalests$trueCosmicDisc(DamageSource source) {
         return source.getDirectEntity() instanceof MusicDiscEntity disc && disc.isCosmicDisc();
+    }
+
+    private static boolean arbalests$followsDodge(DamageSource source) {
+        return source.getDirectEntity() instanceof MusicDiscEntity disc && !disc.isCosmicDisc() && (disc.isCosmic() || disc.isRevengeful());
+    }
+
+    /// Where it stood when hit (to see if it teleported away).
+    @org.spongepowered.asm.mixin.Unique
+    private net.minecraft.world.phys.Vec3 arbalests$hitFrom;
+
+    //? if >=1.21.2 {
+    @Inject(method = "hurtServer", at = @At("HEAD"))
+    private void arbalests$hitFrom(net.minecraft.server.level.ServerLevel level, DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    //?} else {
+    /*@Inject(method = "hurt", at = @At("HEAD"))
+    private void arbalests$hitFrom(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    *///?}
+        this.arbalests$hitFrom = ((Entity) (Object) this).position();
     }
 
     //? if >=1.21.2 {
@@ -44,8 +62,15 @@ public abstract class EndermanMixin {
     /*@Inject(method = "hurt", at = @At("RETURN"))
     private void arbalests$takeDisc(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
     *///?}
-        if (!cir.getReturnValue() || !arbalests$trueCosmicDisc(source)) return;
         Entity self = (Entity) (Object) this;
+        if (!cir.getReturnValue() && arbalests$followsDodge(source) && !self.level().isClientSide()
+                && this.arbalests$hitFrom != null && self.position().distanceToSqr(this.arbalests$hitFrom) > 1.0) {
+            // Dodged by teleporting: the disc goes with it all the same
+            // (just over its head: in it, it would be hit again, and teleport again, every tick)
+            source.getDirectEntity().teleportTo(self.getX(), self.getY() + self.getBbHeight() + 0.5, self.getZ());
+            return;
+        }
+        if (!cir.getReturnValue() || !arbalests$trueCosmicDisc(source)) return;
         if (self.level().isClientSide() || !self.isAlive()) return;
         Entity disc = source.getDirectEntity();
         if (this.teleport()) {
