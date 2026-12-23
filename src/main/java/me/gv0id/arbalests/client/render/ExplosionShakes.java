@@ -27,6 +27,16 @@ public final class ExplosionShakes {
         CameraShake.offer(strength * scale, shake[2]);
     }
 
+    /// A Cosmic Disc claimed, as its far shockwave gets to the camera from this far off (blocks): hardest near by (degrees),
+    /// half that from CLAIM_HALVED blocks, less and less beyond; but rolling on longer (seconds) the further off.
+    private static final float CLAIM = 3.0F;
+    private static final double CLAIM_HALVED = 2000.0;
+
+    public static void claimed(double distance) {
+        float left = (float) (1.0 / (1.0 + distance / CLAIM_HALVED));
+        CameraShake.offer(CLAIM * left, 2.0F - 1.2F * left);
+    }
+
     public static void at(double x, double y, double z, int kind) {
         float[] shake = SHAKES[kind];
         CameraShake.explosion(x, y, z, shake[0], shake[1], shake[2]);

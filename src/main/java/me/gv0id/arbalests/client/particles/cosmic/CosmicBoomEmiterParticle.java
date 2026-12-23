@@ -62,19 +62,16 @@ public class CosmicBoomEmiterParticle extends NoRenderParticle {
         }
     }
 
-    /// The flash and shake of a Cosmic Disc claimed (see CosmicSphereEntity): the further off it is, the harder it shakes,
-    /// most from FAR_MOST blocks on. Its flash is an ordinary cosmic explosion's, standing in nearer by from far off as a
-    /// far explosion does, and smaller the further off, down to FLASH_LEAST of that (never bigger: the bursts grow by their
-    /// size squared, and ran away to an enormous size).
-    private static final double FAR_LEAST = 64.0, FAR_MOST = 2000.0;
+    /// The flash of a Cosmic Disc claimed (see CosmicSphereEntity), seen from further off than FAR_LEAST blocks: an ordinary
+    /// cosmic explosion's, standing in nearer by from far off as a far explosion does, and smaller the further off, down to
+    /// FLASH_LEAST of that (never bigger: the bursts grow by their size squared, and ran away to an enormous size).
+    private static final double FAR_LEAST = 64.0;
     private static final float FLASH_LEAST = 0.5F;
 
     public static void claimed(ClientLevel level, double x, double y, double z) {
         net.minecraft.world.phys.Vec3 eye = me.gv0id.arbalests.client.render.CameraShake.eye();
         net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(x, y, z).subtract(eye);
         double distance = to.length();
-        float far = (float) Math.max(0.0, Math.min(1.0, Math.log(Math.max(1.0, distance) / FAR_LEAST) / Math.log(FAR_MOST / FAR_LEAST)));
-        me.gv0id.arbalests.client.render.CameraShake.offer(3.0F + 3.0F * far, 0.8F + 1.2F * far);
         if (distance <= FAR_LEAST) return;
         net.minecraft.world.phys.Vec3 at = eye.add(to.scale(Math.min(1.0, FarFactory.PROXY_DISTANCE / distance)));
         float size = (float) Math.max(FLASH_LEAST, Math.min(1.0, FarFactory.PROXY_DISTANCE / distance));

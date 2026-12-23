@@ -268,19 +268,21 @@ public class CosmicSphereEntity extends Entity {
         return this.outerShows(partialTick);
     }
 
-    /// Whether its sound has got to the camera: it comes with the far shockwave.
+    /// Whether its sound and shake have got to the camera: they come with the far shockwave.
     private boolean heard;
 
-    private void sound() {
+    private void arrive() {
         if (this.heard || !this.level().isClientSide()) return;
-        if (me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre) > this.farRadius(0.0F)) return;
+        double distance = me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre);
+        if (distance > this.farRadius(0.0F)) return;
         this.heard = true;
+        me.gv0id.arbalests.client.render.ExplosionShakes.claimed(distance);
         me.gv0id.arbalests.client.sound.ClaimBoomSound.play(this.centre.x, this.centre.y, this.centre.z);
     }
 
     @Override
     public void tick() {
-        this.sound();
+        this.arrive();
         float clear = this.clearRadius(0.0F);
         if (this.tickCount >= GONE && (!this.level().isClientSide() || this.heard && this.farPast() > sight())) {
             this.discard();
