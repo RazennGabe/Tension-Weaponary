@@ -8,7 +8,6 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 //? if <1.21.6 {
 import net.minecraft.nbt.CompoundTag;
@@ -49,8 +48,6 @@ public class CosmicSphereEntity extends Entity {
 
     /// Found in a column already swept, but further than the edge has got (well above or below the middle).
     private List<Found> pending = new ArrayList<>();
-    /// How far down from the top of a column its open side is followed (blocks).
-    private static final int DEEP = 24;
     public int cleared;
     private float scanned = -1.0F;
     private static int nextId = -2_000_000;
@@ -152,31 +149,9 @@ public class CosmicSphereEntity extends Entity {
         }
     }
 
-    private int top(int x, int z) {
-        return this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
-    }
-
     private void column(int x, int z, List<Found> found) {
-        // (only where this client has the chunk: past its view the world isn't there)
-        if (!this.level().getChunkSource().hasChunk(x >> 4, z >> 4)) return;
-        int top = this.top(x, z);
-        int north = this.top(x, z - 1), south = this.top(x, z + 1), west = this.top(x - 1, z), east = this.top(x + 1, z);
-        int low = Math.min(Math.min(north, south), Math.min(west, east));
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        boolean ground = false, covered = false;
-        for (int y = top - 1; y >= top - DEEP && (!ground || y >= low); y--) {
-            BlockState state = this.level().getBlockState(pos.set(x, y, z));
-            boolean whole = !state.isAir() && state.isCollisionShapeFullBlock(this.level(), pos);
-            if (!state.isAir() && state.getRenderShape() == RenderShape.MODEL) {
-                if (whole) {
-                    // (up, north, south, west, east)
-                    int open = (covered ? 0 : 2) | (north <= y ? 4 : 0) | (south <= y ? 8 : 0) | (west <= y ? 16 : 0) | (east <= y ? 32 : 0);
-                    if (open != 0) found.add(new Found(x, y, z, this.distance(x, y, z), (byte) open, null));
-                } else found.add(new Found(x, y, z, this.distance(x, y, z), (byte) 0, state));
-            }
-            covered = whole;
-            ground |= whole;
-        }
+        me.gv0id.arbalests.util.Surface.column(this.level(), x, z, (pos, state, whole, faces) ->
+                found.add(new Found(x, pos.getY(), z, this.distance(x, pos.getY(), z), (byte) faces, whole ? null : state)));
     }
 
     /// Drawn from any distance, whether its middle is in view or not (its spheres reach far round it).

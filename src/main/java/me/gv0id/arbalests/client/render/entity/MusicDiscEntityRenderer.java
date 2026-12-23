@@ -330,6 +330,9 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
     /// The pieces a block's faces are cut into where the starfield's edge crosses them (blocks), each then cut straight
     /// along the edge; and how far off the block the starfield is drawn (so it shows over it).
     private static final float STARFIELD_PIECE = 1.0F / 8.0F;
+    /// The same out where the edge is wide enough to be all but straight across a piece, and from how far out (blocks).
+    private static final float STARFIELD_PIECE_FAR = 1.0F / 2.0F;
+    private static final float STARFIELD_FAR = 10.0F;
     private static final float STARFIELD_OVER = 0.003F;
 
     /// The starfield over the ground round the disc: a sphere of it (see QuakingGround.Starfield), over every side of
@@ -342,7 +345,9 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             float lift = block.quaking() >= 0 && block.quaking() < state.quake.size() ? state.quake.get(block.quaking()).lift() : 0.0F;
             float x0 = (float) (block.pos().getX() - state.at.x), y0 = (float) (block.pos().getY() + lift - state.at.y), z0 = (float) (block.pos().getZ() - state.at.z);
             if (covers(field, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F) < 0 || !sight.shows(x0 + 0.5, y0 + 0.5, z0 + 0.5)) continue;
-            float e = STARFIELD_OVER, x1 = x0 + 1.0F, y1 = y0 + 1.0F, z1 = z0 + 1.0F;
+            // (further off it stands out more: depth is told apart less finely there)
+            double away = sight.distance(x0 + 0.5, y0 + 0.5, z0 + 0.5);
+            float e = STARFIELD_OVER + (float) (away * away * 2.0E-6), x1 = x0 + 1.0F, y1 = y0 + 1.0F, z1 = z0 + 1.0F;
             int f = block.faces();
             // (down, up, north, south, west, east: a corner, then its two edges)
             if ((f & 1) != 0 && sight.y() < y0) cell(out, pose, field, bands, x0, y0 - e, z0, 1, 0, 0, 0, 0, 1, 1.0F);
@@ -368,7 +373,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         float ax = ux * size, ay = uy * size, az = uz * size, bx = vx * size, by = vy * size, bz = vz * size;
         int covers = covers(field, ox, oy, oz, ox + ax + bx, oy + ay + by, oz + az + bz);
         if (covers < 0) return;
-        if (covers == 0 && size > STARFIELD_PIECE) {
+        if (covers == 0 && size > (ox * ox + oy * oy + oz * oz > STARFIELD_FAR * STARFIELD_FAR ? STARFIELD_PIECE_FAR : STARFIELD_PIECE)) {
             float half = size / 2.0F;
             for (int k = 0; k < 4; k++) {
                 float a = (k & 1) * half, b = (k >> 1) * half;

@@ -18,10 +18,10 @@ public final class CosmicClaim {
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
-    public static final float SIZE = 32.0F;
+    public static final float SIZE = 80.0F;
     /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
     public static final int SECOND_GROW = 30;
-    public static final float CORE_AHEAD = 3.0F;
+    public static final float CORE_AHEAD = 8.0F;
     /// How long the Veil and each shell take to close in (ticks), and how steeply (fast, then slow).
     public static final int CLOSING = 60;
     /// How long the Core takes (ticks): setting off with the Veil, slower, so a ring of starfield is left between them.
@@ -87,7 +87,9 @@ public final class CosmicClaim {
     /// clears it behind), then closing in from the same moment as the Veil, slower.
     public static float first(float t, float waiting) {
         float veil = SIZE * rising(Math.max(0.0F, Math.min(1.0F, t / SECOND_GROW)));
-        float core = Math.max(waiting, Math.min(SIZE, veil + CORE_AHEAD));
+        // (from its own size as it waited, not all at once)
+        float ahead = waiting + (CORE_AHEAD - waiting) * Math.max(0.0F, Math.min(1.0F, t / 10.0F));
+        float core = Math.min(SIZE, veil + ahead);
         return core * closing((t - shellCloses(0)) / CORE_CLOSING);
     }
 

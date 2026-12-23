@@ -57,7 +57,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span class="phase" id="phase">Waiting</span>
 <input id="time" type="range" min="-100" max="300" step="0.5" value="-20" aria-label="Time since the click, in ticks">
 <span id="tval">t = -20</span>
-<label style="display:flex;gap:8px;margin:0">Zoom <input id="zoom" type="range" min="8" max="240" step="1" value="70" aria-label="Map reach in blocks"></label>
+<label style="display:flex;gap:8px;margin:0">Zoom <input id="zoom" type="range" min="8" max="240" step="1" value="90" aria-label="Map reach in blocks"></label>
 <div class="tl" id="tl" aria-hidden="true"></div>
 </div>
 <canvas id="side" aria-label="Side cut through the disc"></canvas>
@@ -90,9 +90,9 @@ const P = [
   ['FADE_AFTER','Settle starts after Bloom',0,200,1,60,'CosmicClaim'],
   ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
  ['Veil, Core and shells', [
-  ['SIZE','X: Core and Veil spread to (shells start at 2X)',4,200,1,32,'CosmicClaim'],
+  ['SIZE','X: Core and Veil spread to (shells start at 2X)',4,200,1,80,'CosmicClaim'],
   ['SECOND_GROW','Veil spread time',1,120,1,30,'CosmicClaim'],
-  ['CORE_AHEAD','Core ahead of the Veil by',0,15,0.5,3,'CosmicClaim'],
+  ['CORE_AHEAD','Core ahead of the Veil by',0,30,0.5,8,'CosmicClaim'],
   ['CLOSING','Closing time (Veil and each shell)',5,150,1,60,'CosmicClaim'],
   ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,90,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
@@ -160,7 +160,7 @@ const layer = (t, k) => t < shellCloses(k) ? 2 * V.SIZE : 2 * V.SIZE * closing((
 const coreR = (t, waiting) => {
  if (t < 0) return waiting;
  const v = V.SIZE * rising(Math.max(0, Math.min(1, t / V.SECOND_GROW)));
- return Math.max(waiting, Math.min(V.SIZE, v + V.CORE_AHEAD)) * closing((t - shellCloses(0)) / V.CORE_CLOSING);
+ return Math.min(V.SIZE, v + waiting + (V.CORE_AHEAD - waiting) * Math.max(0, Math.min(1, t / 10))) * closing((t - shellCloses(0)) / V.CORE_CLOSING);
 };
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;

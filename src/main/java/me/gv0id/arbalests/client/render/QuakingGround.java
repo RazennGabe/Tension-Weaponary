@@ -387,7 +387,9 @@ public final class QuakingGround {
     }
 
     /// How many slices (a block thick) of the starfield's reach are gone through a tick.
-    private static final int SLICES = 2;
+    private static final int SLICES = 4;
+    /// Within this far of the disc every block is looked through (the quaking ones and past them; blocks).
+    private static final int CLOSE = 13;
 
     /// Every whole block the starfield's sphere can reach whose sides can be seen (the quaking blocks too): the
     /// starfield is drawn over them, as much of them as is inside it. Goes through this many more slices of it, up to
@@ -403,9 +405,16 @@ public final class QuakingGround {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(), next = new BlockPos.MutableBlockPos();
         for (int n = 0; n < slices && quake.slice <= reach; n++) {
             int dx = quake.slice++;
-            for (int dz = -reach; dz <= reach; dz++) {
-                for (int dy = -reach; dy <= reach; dy++) {
-                    if (dx * dx + dy * dy + dz * dz > STARFIELD_REACH * STARFIELD_REACH) continue;
+            int far = (int) Math.sqrt(reach * reach - dx * dx);
+            for (int dz = -far; dz <= far; dz++) {
+                if (Math.abs(dx) > CLOSE || Math.abs(dz) > CLOSE) {
+                    // Further out, only what can be seen of the ground from above and the sides
+                    me.gv0id.arbalests.util.Surface.column(level, at.getX() + dx, at.getZ() + dz, (seen, state, whole, faces) -> {
+                        if (whole) quake.gathering.add(new Open(seen.immutable(), faces, -1));
+                    });
+                    continue;
+                }
+                for (int dy = -CLOSE; dy <= CLOSE; dy++) {
                     pos.set(at.getX() + dx, at.getY() + dy, at.getZ() + dz);
                     BlockState state = level.getBlockState(pos);
                     if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.isCollisionShapeFullBlock(level, pos)) continue;
