@@ -36,6 +36,8 @@ public final class CosmicPortal {
     /// After a (real) cosmic explosion at pos: players further off see it all the same, it echoes in the End (if the
     /// End has been generated), and ender pearls round it are sent through to the End (or lost, before there is one).
     public static void cosmicExplosion(ServerLevel level, Vec3 pos) {
+        // Time slows round it
+        me.gv0id.arbalests.util.TimeDilation.explosion(level, pos);
         send(level, ModParticles.COSMIC_FAR_BOOM, pos, EXPLOSION_SEEN);
         @Nullable ServerLevel end = end(level);
         @Nullable Vec3 there = end == null ? null : endPos(level, pos);
@@ -94,6 +96,7 @@ public final class CosmicPortal {
     /// A small cosmic explosion that breaks and hurts nothing: a flash, the End's flash sound and a glitch. Seen
     /// from anywhere in its dimension.
     public static void boom(ServerLevel level, Vec3 pos) {
+        me.gv0id.arbalests.util.TimeDilation.effect(level, pos);
         send(level, ModParticles.COSMIC_PORTAL_BOOM, pos, -1.0);
         level.playSound(null, pos.x, pos.y, pos.z, ModSounds.COPPER_DISC_COSMIC_BOOM, SoundSource.NEUTRAL, 1.2F,
                 0.9F + level.getRandom().nextFloat() * 0.3F);

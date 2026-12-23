@@ -707,7 +707,13 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             }
             return true;
         }
-        if (this.isInert()) this.restingWaves();
+        if (this.isInert()) {
+            this.restingWaves();
+            // Time slows round it as its owner closes in
+            float near = this.ownerNearness();
+            if (near > 0.0F) me.gv0id.arbalests.util.TimeDilation.pulse(level, this.position(), me.gv0id.arbalests.util.TimeDilation.WAITING_RADIUS,
+                    20.0F - (20.0F - me.gv0id.arbalests.util.TimeDilation.WAITING_SLOWEST) * near, 3, false);
+        }
         Compat.loadChunksAround(level, this);
         if (this.getY() < level.getMinY() - 8.0) {
             // Into the void: a new one is lost there; any other is sent through to its owner until they are safe
@@ -2443,6 +2449,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private void sendShockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size, int colour) {
         if (!(this.level() instanceof ServerLevel server)) return;
+        // A disc's effects slow time round them a touch, a moment
+        me.gv0id.arbalests.util.TimeDilation.effect(server, at);
         Vec3 d = facing;
         if (d.lengthSqr() < 1.0E-6) return;
         d = d.normalize();

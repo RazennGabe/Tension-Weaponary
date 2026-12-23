@@ -40,6 +40,7 @@ public abstract class ServerPlayerEntityMixin extends Player {
     @Inject(method = "tick", at = @At("TAIL"))
     void arbalests$cosmicDiscs(CallbackInfo ci) {
         me.gv0id.arbalests.entity.projectile.CosmicDiscs.tickPlayer((ServerPlayer) (Object) this);
+        me.gv0id.arbalests.util.TimeDilation.tickPlayer((ServerPlayer) (Object) this);
         // A jammed elytra works again a while after landing
         net.minecraft.world.effect.MobEffectInstance jam = this.getEffect(ModEffects.ELYTRA_JAMMED);
         if (jam != null && jam.isInfiniteDuration() && (this.onGround() || this.isInWater())) {

@@ -16,6 +16,7 @@
     "ProjectileEntityMixin",
     "ProjectileInvoker",
     "ProjectileUtilMixin",
+    "ServerLevelTimeMixin",
     "ServerPlayerEntityMixin",
     "StatusEffectInstanceMixin"
   ],
