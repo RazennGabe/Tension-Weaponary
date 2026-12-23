@@ -383,7 +383,7 @@ public final class QuakingGround {
     private static boolean chunksIn(Level level, BlockPos at, int reach) {
         for (int cx = (at.getX() - reach) >> 4; cx <= (at.getX() + reach) >> 4; cx++) {
             for (int cz = (at.getZ() - reach) >> 4; cz <= (at.getZ() + reach) >> 4; cz++) {
-                if (!level.hasChunk(cx, cz)) return false;
+                if (!level.getChunkSource().hasChunk(cx, cz)) return false;
             }
         }
         return true;
