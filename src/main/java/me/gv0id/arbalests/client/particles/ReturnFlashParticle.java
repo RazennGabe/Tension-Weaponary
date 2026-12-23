@@ -14,7 +14,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-/// The flash of a disc turning back, left where it turned (it doesn't follow the disc) for a second: the same size on
+/// The flash of a disc turning back, left where it turned (it doesn't follow the disc) as its animation plays: the same size on
 /// screen however far off it is. Hidden while a block stands between, except a true Cosmic Disc's, which shows through.
 public class ReturnFlashParticle extends ArbParticle {
     private final boolean cosmic;
@@ -28,11 +28,14 @@ public class ReturnFlashParticle extends ArbParticle {
         this.throughBlocks = entity instanceof MusicDiscEntity disc && disc.isCosmicDisc();
         this.spot = new Vec3(x, y + MusicDiscEntity.RENDER_HEIGHT, z);
         this.lifetime = LIFETIME;
+        this.sprites = sprites;
+        this.setSpriteFromAge(sprites);
         this.hasPhysics = false;
         this.gravity = 0.0F;
     }
 
     private final boolean throughBlocks;
+    private final SpriteSet sprites;
     /// Where the disc turned back: the flash stays there.
     private final Vec3 spot;
 
@@ -49,6 +52,7 @@ public class ReturnFlashParticle extends ArbParticle {
     @Override
     public void tick() {
         if (this.age++ >= this.lifetime) this.remove();
+        else this.setSpriteFromAge(this.sprites);
     }
 
     @Override
@@ -72,22 +76,21 @@ public class ReturnFlashParticle extends ArbParticle {
         this.xo = this.x = point.x;
         this.yo = this.y = point.y;
         this.zo = this.z = point.z;
-        // Fades in over its first few blocks out, and out over its life
-        float life = 1.0F - Mth.clamp((this.age + tickDelta) / (float) this.lifetime, 0.0F, 1.0F);
-        this.alpha = (float) Mth.clamp((distance - MIN_DISTANCE) / FADE_IN, 0.0, 1.0) * life;
+        // (fades in over its first few blocks out; the animation does the rest)
+        this.alpha = (float) Mth.clamp((distance - MIN_DISTANCE) / FADE_IN, 0.0, 1.0);
         this.rCol = this.gCol = this.bCol = 1.0F;
         this.quadSize = (float) (SCREEN_SIZE * drawnAt);
         super.render(vertexConsumer, camera, tickDelta);
     }
 
-    /// Half its width over its distance from the camera (about 7 degrees across), how close in front of the camera
+    /// Half its width over its distance from the camera (about 3.5 degrees across), how close in front of the camera
     /// it is drawn behind a block, the distance under which it isn't shown (then fades in over FADE_IN blocks), and
     /// how long it stays (ticks).
-    private static final float SCREEN_SIZE = 0.06F;
+    private static final float SCREEN_SIZE = 0.03F;
     private static final double NEAR = 0.5;
     private static final double MIN_DISTANCE = 2.0;
     private static final double FADE_IN = 3.0;
-    private static final int LIFETIME = 20;
+    private static final int LIFETIME = 7;
 
     public static class Factory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;

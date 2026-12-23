@@ -1,5 +1,11 @@
 {
   "textures": [
-    "arbalests:light_flash_4"
+    "arbalests:light_flash_1",
+    "arbalests:light_flash_2",
+    "arbalests:light_flash_3",
+    "arbalests:light_flash_4",
+    "arbalests:light_flash_5",
+    "arbalests:light_flash_6",
+    "arbalests:light_flash_7"
   ]
 }
