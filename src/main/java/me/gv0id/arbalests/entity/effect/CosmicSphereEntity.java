@@ -67,8 +67,10 @@ public class CosmicSphereEntity extends Entity {
     public static final float LURCHES = 0.32F;
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
-    public static final float LINGER_FADES = 20.0F;
+    public static final float LINGER_FADES = 28.0F;
     public static final float BURSTS = 1.02F;
+    /// The burst pushes out hard, then strains, creeping, as if it couldn't get any bigger: how soon (share of its time).
+    public static final float STRAINS = 0.28F;
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
@@ -182,7 +184,7 @@ public class CosmicSphereEntity extends Entity {
         float at = (since + FALTER_EARLY) / FALTER_TIME;
         // (mostly down from whole while it hasn't begun to fade)
         float falter = this.drift(at + 0.35F * this.drift(at * 0.6F, 50), 40) - 0.5F * (1.0F - s);
-        return Math.max(0.0F, Math.min(1.0F, 1.0F - s + FALTERS * smooth((since + FALTER_EARLY) / FALTER_EARLY) * smooth((1.0F - s) / 0.5F) * falter));
+        return Math.max(0.0F, Math.min(1.0F, 1.0F - (float) Math.pow(s, 1.6) + FALTERS * smooth((since + FALTER_EARLY) / FALTER_EARLY) * smooth((1.0F - s) / 0.5F) * falter));
     }
 
     public float flicker(float partialTick) {
@@ -191,8 +193,7 @@ public class CosmicSphereEntity extends Entity {
         float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
-        // (pushing out early on, then losing its speed, still by the time it is gone)
-        if (since >= LINGERS) return left + (BURSTS - left) * smooth((float) Math.pow((since - LINGERS) / LINGER_FADES, 0.75))
+        if (since >= LINGERS) return left + (BURSTS - left) * (1.0F - (float) Math.exp(-Math.pow((since - LINGERS) / LINGER_FADES / STRAINS, 1.6)))
                 + BURST_FLUTTERS * smooth((since - LINGERS) / 3.0F) * this.flutter(since / BURST_FLUTTER_TIME, 9);
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
