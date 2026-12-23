@@ -7,8 +7,9 @@ package me.gv0id.arbalests.entity.projectile;
 ///    it waited). It floats slowly down to the ground, the ground settling back, the shockwaves still coming (no
 ///    knockback).
 /// 2. Out past everything in view are three more layers: green, a really dark purple and a really dark green (each
-///    darkening and tinting what is inside it, fading in as they come near, so they are not seen coming). As it falls
-///    they close in on it one after another (the second circle first, the first circle with the green), all of them
+///    darkening and tinting what is inside it). They start unseen; closing in they come into view to anyone they
+///    have not reached yet, fully there by the time they pass them (never seen from inside). As it falls they close
+///    in on it one after another (the second circle first, the first circle with the green), all of them
 ///    meeting at the very spot it lands just as it touches down: LAND.
 /// 3. LAND: a shockwave and a little bounce; EXPAND: a band of starfield sweeps out over the ground (see
 ///    CosmicSphereEntity).
@@ -27,9 +28,6 @@ public final class CosmicClaim {
     public static final int[] LAYER_CLOSED = {LAND - 20, LAND - 10, LAND};
     public static final int[] LAYER_COLOUR = {0x0C3A16, 0x1C0628, 0x031806};
     public static final int LAYER_ALPHA = 0x70;
-    /// A layer fades in as it closes in from LAYER_UNSEEN blocks to LAYER_SEEN.
-    public static final float LAYER_UNSEEN = 110.0F;
-    public static final float LAYER_SEEN = 60.0F;
     public static final int EXPAND = LAND + 2;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
@@ -63,17 +61,12 @@ public final class CosmicClaim {
         return closingIn(t, SECOND_MAX, SECOND_CLOSED);
     }
 
-    /// A layer's radius (blocks) and how much of it shows (0 to 1).
+    /// A layer's radius (blocks).
     public static float layer(float t, int k) {
         if (t < 0.0F) return 0.0F;
         return closingIn(t, LAYER_MAX[k], LAYER_CLOSED[k]);
     }
 
-    public static float layerShows(float t, int k) {
-        float r = layer(t, k);
-        if (r <= 0.0F) return 0.0F;
-        return Math.max(0.0F, Math.min(1.0F, (LAYER_UNSEEN - r) / (LAYER_UNSEEN - LAYER_SEEN)));
-    }
 
     /// The first circle's radius, from what it was as the disc waited: closing in with the first layer.
     public static float first(float t, float waiting) {
