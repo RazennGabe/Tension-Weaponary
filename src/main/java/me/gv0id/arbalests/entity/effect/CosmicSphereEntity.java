@@ -68,9 +68,9 @@ public class CosmicSphereEntity extends Entity {
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 20.0F;
-    public static final float BURSTS = 1.05F;
+    public static final float BURSTS = 1.02F;
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
-    public static final float BURST_FLUTTERS = 0.05F;
+    public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
     /// How it falters, dimming and catching again, from FALTER_EARLY ticks before it bursts and on as it fades (how much of
     /// it at most, and ticks each).
