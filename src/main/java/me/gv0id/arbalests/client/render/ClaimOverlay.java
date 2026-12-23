@@ -262,13 +262,14 @@ public final class ClaimOverlay {
         /// How much of it there is this far out (0 to 1).
         private float at(double r) {
             double s = Math.max(0.0, Math.min(1.0, (this.out - r) / Math.max(1.0E-3, this.out - this.full)));
-            return (float) (s * s * (3.0 - 2.0 * s));
+            // (gently off its middle, and trailing off long)
+            return (float) Math.pow(s * s * (3.0 - 2.0 * s), 1.5);
         }
     }
 
     /// In how many pieces a soft ring is drawn: round it, and outward over where it fades.
     private static final int AROUND = 96;
-    private static final int FADES = 10;
+    private static final int FADES = 20;
 
     /// A ring as ring() draws, fading away outward as much as is seen of it.
     //? if >=26.1 {

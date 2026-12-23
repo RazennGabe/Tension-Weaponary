@@ -55,8 +55,8 @@ public final class CosmicClaim {
     public static final float SEEN_FULL = 64.0F;
     public static final float SEEN_LAST = 700.0F;
     public static final float SEEN_MIDDLE = 2.0F;
-    public static final float SEEN_FADES = 0.6F;
-    public static final double SEEN_STEEP = 3.0;
+    public static final float SEEN_FADES = 1.4F;
+    public static final double SEEN_STEEP = 4.5;
 
     private static double seen(double distance) {
         return Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));
