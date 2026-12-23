@@ -92,6 +92,19 @@ public final class CosmicDiscs {
         return owner == null ? null : owner.disc();
     }
 
+    /// A Cosmic Disc entity is gone for good (picked up, claimed, broken, sent through a portal): it is no longer where
+    /// its track says, so the compass mustn't bring it back from there.
+    public static void removed(MusicDiscEntity disc) {
+        UUID id = discId(disc.getStack());
+        if (id == null || !(disc.level() instanceof ServerLevel level)) return;
+        load(level.getServer());
+        Track track = TRACKS.get(id);
+        if (track != null && disc.getUUID().equals(track.entity())) {
+            TRACKS.remove(id);
+            tracksDirty = true;
+        }
+    }
+
     /// A Cosmic Disc entity reports where it is (every half second).
     public static void track(MusicDiscEntity disc) {
         UUID id = discId(disc.getStack());
@@ -243,6 +256,18 @@ public final class CosmicDiscs {
                         stack = found.getStack().copy();
                         found.discard();
                     }
+                } else if (level == null || level.areEntitiesLoaded(
+                        //? if >=26.1 {
+                        /*net.minecraft.world.level.ChunkPos.pack(track.pos().pos())
+                        *///?} else {
+                        net.minecraft.world.level.ChunkPos.asLong(track.pos().pos())
+                        //?}
+                )) {
+                    // Not there, though where it was is loaded: something took it (picked up just now, say): it isn't
+                    // the compass's to bring back (that would make a second one)
+                    TRACKS.remove(id);
+                    save(server);
+                    return false;
                 } else {
                     // Out where nothing is loaded: the copy saved there vanishes when it loads
                     GONE.add(track.entity());

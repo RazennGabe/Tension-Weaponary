@@ -22,6 +22,9 @@ public abstract class EntityMixin implements EntityInterface {
     private void arbalests$cosmicDiscUnloaded(Entity.RemovalReason reason, CallbackInfo ci) {
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK && (Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc) {
             disc.unloadedAway();
+        } else if ((reason == Entity.RemovalReason.DISCARDED || reason == Entity.RemovalReason.KILLED)
+                && (Object) this instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc && disc.isCosmicDisc()) {
+            me.gv0id.arbalests.entity.projectile.CosmicDiscs.removed(disc);
         }
     }
 
