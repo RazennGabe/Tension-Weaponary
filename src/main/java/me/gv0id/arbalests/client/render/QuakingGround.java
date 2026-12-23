@@ -166,6 +166,45 @@ public final class QuakingGround {
         if (quake != null && quake.lingering < 0) unhide(disc.level(), quake);
     }
 
+    /// Where the ground shows the end's starfield now: inside a circle round the disc (radius, blocks), and along each
+    /// shockwave's front (a ring each, at these radii, COSMIC_FRONT either side).
+    public record Starfield(float radius, float[] fronts) {
+        public boolean inside(double distance) {
+            if (distance < this.radius) return true;
+            for (float front : this.fronts) if (Math.abs(distance - front) < COSMIC_FRONT) return true;
+            return false;
+        }
+
+        /// Whether all distances from near to far are inside (1), none are (-1), or some are (0).
+        public int covers(double near, double far) {
+            boolean crossed = false;
+            for (float front : this.fronts) if (far > front - COSMIC_FRONT && near < front + COSMIC_FRONT) crossed = true;
+            if (far < this.radius && !crossed) return 1;
+            if (near >= this.radius && !crossed) return -1;
+            return 0;
+        }
+
+        public boolean none() {
+            return this.radius <= 0.0F && this.fronts.length == 0;
+        }
+    }
+
+    public static Starfield starfield(MusicDiscEntity disc, float partialTick) {
+        Quake quake = QUAKES.get(disc.getId());
+        if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0]);
+        float time = disc.level().getGameTime() + partialTick;
+        float radius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
+        if (radius > 0.05F) radius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, radius);
+        float[] fronts = new float[quake.waveAt.length];
+        int n = 0;
+        for (long at : quake.waveAt) {
+            if (at == Long.MIN_VALUE) continue;
+            float front = (time - at) * WAVE_SPEED;
+            if (front >= 0.0F && front < RADIUS + 1.0F) fronts[n++] = front;
+        }
+        return new Starfield(radius, java.util.Arrays.copyOf(fronts, n));
+    }
+
     /// The blocks to draw for a disc now (empty if none).
     public static List<Drawn> drawn(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());

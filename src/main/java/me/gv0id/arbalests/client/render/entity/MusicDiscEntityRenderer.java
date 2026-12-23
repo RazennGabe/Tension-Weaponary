@@ -247,6 +247,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             }
         }
         musicDiscEntityState.quake = me.gv0id.arbalests.client.render.QuakingGround.drawn(musicDiscEntity, f);
+        musicDiscEntityState.starfield = me.gv0id.arbalests.client.render.QuakingGround.starfield(musicDiscEntity, f);
         musicDiscEntityState.at = musicDiscEntity.getPosition(f);
         if (!musicDiscEntityState.quake.isEmpty()) {
             int[] light = new int[musicDiscEntityState.quake.size()];
@@ -300,11 +301,68 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             *///?} else if >=1.21.9 {
             /*collector.submitBlock(poseStack, block.state(), state.quakeLight[k], OverlayTexture.NO_OVERLAY, 0);
             *///?} else {
-            // (some through the end portal's starfield instead: see QuakingGround)
-            MultiBufferSource into = block.cosmic() ? type -> buffers.getBuffer(ClientCompat.endPortal()) : buffers;
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block.state(), poseStack, into, state.quakeLight[k], OverlayTexture.NO_OVERLAY);
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block.state(), poseStack, buffers, state.quakeLight[k], OverlayTexture.NO_OVERLAY);
             //?}
             poseStack.popPose();
         }
+        // The starfield over them, cut to its circle (see QuakingGround): the cosmic shader where it runs, vanilla's end
+        // portal otherwise
+        if (state.starfield != null && !state.starfield.none()) {
+            RenderType type = me.gv0id.arbalests.client.particles.CosmicParticles.useShader() ? ClientCompat.endCutout(STARFIELD_MASK) : ClientCompat.endPortal();
+            //? if >=1.21.9 {
+            /*collector.submitCustomGeometry(poseStack, type, (pose, out) -> starfieldOver(state, pose.pose(), out));
+            *///?} else {
+            starfieldOver(state, poseStack.last().pose(), buffers.getBuffer(type));
+            //?}
+        }
+    }
+
+    /// All black: the cosmic shader shows the starfield over all of it.
+    private static final ResourceLocation STARFIELD_MASK = Arbalests.identifierOf("textures/misc/starfield_mask.png");
+    /// How finely a block's faces are cut where the starfield's edge crosses them (pieces a side), and how far off
+    /// the block the starfield is drawn (so it shows over it).
+    private static final int STARFIELD_CUTS = 12;
+    private static final float STARFIELD_OVER = 0.003F;
+
+    /// The starfield over the quaking blocks: over their tops and sides, only the parts inside it.
+    private static void starfieldOver(MusicDiscEntityState state, org.joml.Matrix4f pose, VertexConsumer out) {
+        me.gv0id.arbalests.client.render.QuakingGround.Starfield field = state.starfield;
+        for (me.gv0id.arbalests.client.render.QuakingGround.Drawn block : state.quake) {
+            // The block's corners, from the disc (its middle across, its bottom and top up)
+            float x0 = (float) (block.pos().getX() - state.at.x), z0 = (float) (block.pos().getZ() - state.at.z);
+            float y0 = (float) (block.pos().getY() + block.lift() - state.at.y);
+            double near = Math.hypot(Math.max(0.0, Math.max(x0, -x0 - 1.0)), Math.max(0.0, Math.max(z0, -z0 - 1.0)));
+            double far = Math.max(Math.hypot(x0, z0), Math.max(Math.hypot(x0 + 1.0, z0), Math.max(Math.hypot(x0, z0 + 1.0), Math.hypot(x0 + 1.0, z0 + 1.0))));
+            int covers = field.covers(near, far);
+            if (covers < 0) continue;
+            int cuts = covers > 0 ? 1 : STARFIELD_CUTS;
+            float e = STARFIELD_OVER, step = 1.0F / cuts;
+            float top = y0 + 1.0F + e, bottom = y0 - e;
+            for (int i = 0; i < cuts; i++) {
+                float ax = x0 + i * step, bx = ax + step;
+                for (int j = 0; j < cuts; j++) {
+                    float az = z0 + j * step, bz = az + step;
+                    if (covers == 0 && !field.inside(Math.hypot(ax + step / 2, az + step / 2))) continue;
+                    quad(out, pose, ax - (i == 0 ? e : 0), top, az - (j == 0 ? e : 0), bx + (i == cuts - 1 ? e : 0), top, bz + (j == cuts - 1 ? e : 0), true);
+                }
+                // The sides along x (at z0 and z0 + 1) and along z (at x0 and x0 + 1), each cut the same way
+                float zn = z0 - e, zf = z0 + 1.0F + e;
+                if (covers > 0 || field.inside(Math.hypot(ax + step / 2, z0))) quad(out, pose, ax, bottom, zn, bx, top, zn, false);
+                if (covers > 0 || field.inside(Math.hypot(ax + step / 2, z0 + 1.0F))) quad(out, pose, ax, bottom, zf, bx, top, zf, false);
+                float az = z0 + i * step, bz = az + step;
+                float xn = x0 - e, xf = x0 + 1.0F + e;
+                if (covers > 0 || field.inside(Math.hypot(x0, az + step / 2))) quad(out, pose, xn, bottom, az, xn, top, bz, false);
+                if (covers > 0 || field.inside(Math.hypot(x0 + 1.0F, az + step / 2))) quad(out, pose, xf, bottom, az, xf, top, bz, false);
+            }
+        }
+    }
+
+    /// A flat quad from (ax, ay, az) to (bx, by, bz), both faces: level (a top) or upright (a side).
+    private static void quad(VertexConsumer out, org.joml.Matrix4f pose, float ax, float ay, float az, float bx, float by, float bz, boolean level) {
+        float[][] p = level
+                ? new float[][] {{ax, ay, az}, {ax, ay, bz}, {bx, ay, bz}, {bx, ay, az}}
+                : new float[][] {{ax, ay, az}, {ax, by, az}, {bx, by, bz}, {bx, ay, bz}};
+        for (int k = 0; k < 4; k++) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+        for (int k = 3; k >= 0; k--) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
     }
 }

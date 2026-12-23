@@ -28,6 +28,8 @@ public class MusicDiscEntityState extends EntityRenderState {
     public int[] quakeLight = new int[0];
     /// How high a waiting Cosmic Disc floats off the ground (blocks).
     public float floatUp;
+    /// Where the quaking ground shows the starfield.
+    public me.gv0id.arbalests.client.render.QuakingGround.Starfield starfield;
     /// Drawn as the cosmic disc through the cosmic shader.
     public boolean cosmicShader;
     /// A Cosmic Disc: a plain green shadow in place of the halo.
