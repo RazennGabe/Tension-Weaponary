@@ -72,7 +72,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         if (!musicDiscEntityState.quake.isEmpty()) this.drawQuake(musicDiscEntityState, matrixStack, vertexConsumerProvider);
         matrixStack.pushPose();
 
-        matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT, 0);
+        matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT + musicDiscEntityState.floatUp, 0);
 
         // Turn the item's face (its Z axis) to the disc's normal; the spin below turns it within that plane
         Vec3 normal = musicDiscEntityState.normal;
@@ -233,6 +233,19 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.special = musicDiscEntity.isSpecial();
         musicDiscEntityState.wetTrails = me.gv0id.arbalests.client.particles.RibbonTrailParticle.wetTrails(musicDiscEntity);
         musicDiscEntityState.partialTick = f;
+        musicDiscEntityState.floatUp = 0.0F;
+        if (musicDiscEntity.isInert() && musicDiscEntity.isCosmicDisc()) {
+            // A waiting Cosmic Disc whose owner nears floats up off the ground, bobbing, tipping up onto its edge and
+            // turning round on it, quicker the nearer they are
+            float near = musicDiscEntity.ownerNearness();
+            float age = musicDiscEntity.tickCount + f;
+            if (near > 0.0F) {
+                musicDiscEntityState.floatUp = musicDiscEntity.restingFloat() + Mth.sin(age * 0.08F) * 0.1F * near;
+                float tilt = near * near * Mth.HALF_PI;
+                float turn = age * (0.02F + 0.1F * near);
+                musicDiscEntityState.normal = new Vec3(Mth.sin(tilt) * Mth.cos(turn), Mth.cos(tilt), Mth.sin(tilt) * Mth.sin(turn));
+            }
+        }
         musicDiscEntityState.quake = me.gv0id.arbalests.client.render.QuakingGround.drawn(musicDiscEntity, f);
         musicDiscEntityState.at = musicDiscEntity.getPosition(f);
         if (!musicDiscEntityState.quake.isEmpty()) {

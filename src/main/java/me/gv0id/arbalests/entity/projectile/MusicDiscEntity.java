@@ -2999,8 +2999,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// A new Cosmic Disc waiting where it was made is easier to aim at for the right click that claims it.
     @Override
     public float getPickRadius() {
-        return this.isInert() && this.isCosmicDisc() ? CLAIM_AIM_RADIUS : super.getPickRadius();
+        // (floating up off the ground as its owner nears: the reach to it grows to take it in)
+        return this.isInert() && this.isCosmicDisc() ? CLAIM_AIM_RADIUS + this.restingFloat() : super.getPickRadius();
     }
+
+    /// How high a waiting Cosmic Disc floats off the ground (blocks): rising as its owner closes in, RESTING_FLOAT
+    /// with them right by it.
+    public float restingFloat() {
+        float near = this.ownerNearness();
+        return RESTING_FLOAT * near * near;
+    }
+
+    private static final float RESTING_FLOAT = 1.6F;
 
     private static final float CLAIM_AIM_RADIUS = 0.6F;
 

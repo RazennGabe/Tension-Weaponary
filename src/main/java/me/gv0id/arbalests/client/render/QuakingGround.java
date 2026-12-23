@@ -61,6 +61,9 @@ public final class QuakingGround {
     /// slowly blocks take turns at it.
     private static final float COSMIC_SHARE = 0.55F;
     private static final float COSMIC_SPEED = 0.02F;
+    /// How far round the disc the ground rises under it (blocks), and how high in the middle with its owner right by.
+    private static final float CENTER_RADIUS = 2.6F;
+    private static final float CENTER_RISE = 0.7F;
     /// The push away from the disc on this client's player (speed added a tick, right by the disc; within how far):
     /// enough that they can't run in, only walk slowly. Each shockwave knocks them back a little on top (outward, up).
     private static final double PUSH = 0.07;
@@ -184,6 +187,8 @@ public final class QuakingGround {
             // Its turn at the starfield: more of the time the nearer its owner is and the nearer it is to the disc
             float share = COSMIC_SHARE * quake.nearness * (1.0F - block.distance() / (RADIUS + 1.0F));
             boolean cosmic = share > 0.0F && Mth.sin(time * block.cosmicSpeed() + block.cosmicPhase()) > Mth.cos((float) Math.PI * share);
+            // The middle of the ground rises up under the disc as its owner closes in
+            if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * quake.nearness * quake.nearness * (1.0F - block.distance() / CENTER_RADIUS);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
         return drawn;

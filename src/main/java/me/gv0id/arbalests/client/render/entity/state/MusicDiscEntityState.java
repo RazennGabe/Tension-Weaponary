@@ -26,6 +26,8 @@ public class MusicDiscEntityState extends EntityRenderState {
     public java.util.List<me.gv0id.arbalests.client.render.QuakingGround.Drawn> quake = java.util.List.of();
     public net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.ZERO;
     public int[] quakeLight = new int[0];
+    /// How high a waiting Cosmic Disc floats off the ground (blocks).
+    public float floatUp;
     /// Drawn as the cosmic disc through the cosmic shader.
     public boolean cosmicShader;
     /// A Cosmic Disc: a plain green shadow in place of the halo.
