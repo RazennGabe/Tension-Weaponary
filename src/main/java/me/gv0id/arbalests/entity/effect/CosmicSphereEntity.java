@@ -68,7 +68,7 @@ public class CosmicSphereEntity extends Entity {
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float BURSTS = 1.0F;
-    /// It never gets past its full size, whatever its flickers: held back over the last of it (share).
+    /// Its last burst never gets past its full size, whatever its flickers: held back over the last of it (share).
     public static final float HELD = 0.01F;
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.03F;
@@ -191,16 +191,16 @@ public class CosmicSphereEntity extends Entity {
     }
 
     public float flicker(float partialTick) {
-        float grown = this.radius(partialTick) / MAX_RADIUS, size = grown * this.unheld(partialTick), over = size - 1.0F + HELD;
-        // (held back harder and harder as it gets there)
-        return over <= 0.0F || grown <= 0.0F ? size / Math.max(1.0E-4F, grown) : (1.0F - HELD * (float) Math.exp(-over / HELD)) / grown;
+        float size = this.unheld(partialTick), over = size - 1.0F + HELD;
+        // (its last burst held back harder and harder as it gets to its full size; its flickers before that aren't)
+        boolean bursting = this.tickCount + partialTick >= MEET + HOLDS + LINGERS;
+        return bursting && over > 0.0F ? 1.0F - HELD * (float) Math.exp(-over / HELD) : size;
     }
 
     private float unheld(float partialTick) {
         float since = this.tickCount + partialTick - MEET - HOLDS;
         float age = this.tickCount + partialTick;
-        // (mostly inward once it is grown)
-        float ripple = RIPPLES * smooth(age / 12.0F) * (this.flutter(age / RIPPLE_TIME, 6) - 0.35F * smooth(age / MEET));
+        float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
         if (since >= LINGERS) return left + (BURSTS - left) * (float) Math.pow(Math.min(1.0F, (since - LINGERS) / BURN_TIME), 1.4)

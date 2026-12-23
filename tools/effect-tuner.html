@@ -204,7 +204,7 @@ const P = [
   ['BURST_FLUTTER_TIME','From far off: a tiny flicker every, about, as it bursts (ticks)',0.5,15,0.1,2.8,'CosmicSphereEntity'],
   ['BURN_TIME','From far off: bursts out and dissolves over (ticks)',1,60,1,14,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.3,1,0.005,1,'CosmicSphereEntity'],
-  ['HELD','From far off: held back under its full size over the last (share)',0.001,0.2,0.001,0.01,'CosmicSphereEntity'],
+  ['HELD','From far off: last burst held back under its full size over the last (share)',0.001,0.2,0.001,0.01,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
   ['FAR_FIRST','Far shockwave sets off at (blocks/tick)',0.2,10,0.1,2.1,'CosmicSphereEntity'],
@@ -260,8 +260,8 @@ const lurch = at => { at += chance(0, 7); const k = Math.floor(at); if (chance(k
 const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.BURN_TIME + 10 : 0));
 const burning = since => Math.max(0, Math.min(1, since / V.BURN_TIME));
 const farShows = since => 1 - burning(since) ** 1.5;
-const collapse = (p, age) => { const grown = bloom(age) / V.MAX_RADIUS, size = grown * unheld(p, age), over = size - 1 + V.HELD; return over <= 0 || grown <= 0 ? size / Math.max(1e-4, grown) : (1 - V.HELD * Math.exp(-over / V.HELD)) / grown; };
-const unheld = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * (flutter(age / V.RIPPLE_TIME, 6) - 0.35 * easing(age / meetAt()));
+const collapse = (p, age) => { const size = unheld(p, age), over = size - 1 + V.HELD; return p >= V.LINGERS && over > 0 ? 1 - V.HELD * Math.exp(-over / V.HELD) : size; };
+const unheld = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * flutter(age / V.RIPPLE_TIME, 6);
  if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * Math.min(1, (p - V.LINGERS) / V.BURN_TIME) ** 1.4 + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
  return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (ripple + V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME, 0) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
