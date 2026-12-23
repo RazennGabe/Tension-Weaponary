@@ -30,6 +30,8 @@ public class ReturnFlashParticle extends ArbParticle {
         this.lifetime = LIFETIME;
         this.sprites = sprites;
         this.setSpriteFromAge(sprites);
+        // (turned a random way, as the other flashes are)
+        this.roll = this.oRoll = (float) (Math.random() * Math.PI * 2.0);
         this.hasPhysics = false;
         this.gravity = 0.0F;
     }
