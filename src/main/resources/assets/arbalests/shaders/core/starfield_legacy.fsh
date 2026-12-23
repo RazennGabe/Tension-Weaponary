@@ -12,6 +12,9 @@
 // Pixels a block's side is across, and how small one may look (blocks a screen pixel covers) before they are let go
 #define PIXELS 16.0
 #define SMALLEST 0.0625
+// How wide the white line along a block's edge is (blocks; a pixel of the screen at least): the one thing not drawn by
+// the blocks' pixels
+#define LINE 0.015625
 
 // The world's depth, the end sky, the stars, how far off the grid what shows is lifted (red: a pixel's share, green: whole
 // ones) and up to which of its pixels a side of it shows the starfield anyway (blue)
@@ -153,8 +156,9 @@ vec2 inside(vec3 place, float join) {
 }
 
 // Whether a block's edge pokes out here: past this pixel, along the side of the block it is on, the side ends and what
-// shows there is further back (not flat ground going on, nor another block standing up against it). One pixel wide: of the
-// two sides that meet at an edge, only the one turned more to the camera has it.
+// shows there is further back (not flat ground going on, nor another block standing up against it). A thin line, LINE wide
+// (raw: exactly where this is; place: the middle of its block's pixel); of the two sides that meet at an edge, only the one
+// turned more to the camera has it.
 bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
     // (only on the flat sides of blocks)
     if (ways.x + ways.y + ways.z != 2.0) return false;
@@ -162,11 +166,11 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
     vec2 size = vec2(textureSize(Sampler0, 0));
     float lift = texelFetch(Sampler3, pixel, 0).r;
     lift += floor(texelFetch(Sampler3, pixel, 0).g * 255.0 + 0.5);
-    vec3 grid = (place + Eye) * PIXELS - vec3(0.0, lift, 0.0);
+    vec3 grid = raw + Eye - vec3(0.0, lift / PIXELS, 0.0);
     float plane = abs(dot(place, out_of)), error = 0.002 + dot(place, place) * 3.0e-6;
     // (not quite on that side after all: a corner, where which way it faces can't be told)
     if (abs(dot(raw - place, out_of)) > 0.004 + error) return false;
-    vec4 from = Forward * vec4(place, 1.0);
+    vec4 from = Forward * vec4(raw, 1.0);
     if (from.w < 0.01) return false;
     vec2 at = (from.xy / from.w * 0.5 + 0.5) * size;
     // (two pixels beside it nearer than the side it seems to be on: a corner between others, not a side at all)
@@ -181,29 +185,39 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
         for (float side = -1.0; side < 2.0; side += 2.0) {
             vec3 beside = vec3(0.0);
             beside[k] = side / PIXELS;
-            float border = place[k] + beside[k] * 0.5;
-            vec4 to = Forward * vec4(place + beside, 1.0);
+            vec4 to = Forward * vec4(raw + beside, 1.0);
             if (to.w < 0.01) continue;
             vec2 next = (to.xy / to.w * 0.5 + 0.5) * size;
             // (how far that is across the edge, as it runs on the screen)
             vec3 run = (1.0 - abs(out_of)) * (1.0 - abs(sign(beside))) / PIXELS;
-            vec4 on = Forward * vec4(place + run, 1.0);
+            vec4 on = Forward * vec4(raw + run, 1.0);
             vec2 edge = on.w < 0.01 ? vec2(0.0) : (on.xy / on.w * 0.5 + 0.5) * size - at;
             vec2 over = length(edge) < 1.0e-4 ? normalize(next - at + 1.0e-6) : normalize(vec2(-edge.y, edge.x));
             if (dot(over, next - at) < 0.0) over = -over;
-            float far = dot(over, next - at), reach = 1.0 / PIXELS;
+            float far = dot(over, next - at);
             if (far < 1.0e-4) continue;
-            if (far < 1.5) {
-                // (a block's pixel is too thin there to tell: a pixel of the screen instead)
+            // (a pixel of the screen, in blocks, and how far past this what is looked at is)
+            float one = 1.0 / (far * PIXELS), reach;
+            float border = raw[k];
+            bool thin = one > 0.5;
+            if (thin) {
+                // (blocks are too thin there to tell: just the pixel of the screen past this one)
                 next = vec2(pixel) + 0.5 + over * 1.5;
-                reach *= 1.5 / far;
+                reach = one * 1.5;
             } else {
-                // (where blocks and halves of them end: not every hole in a leaf)
-                float line = (grid[k] + side * 0.5) / 8.0;
-                if (abs(line - floor(line + 0.5)) > 0.03) continue;
+                // (only right by where blocks and halves of them end: not every hole in a leaf)
+                float left = side > 0.0 ? ceil(grid[k] * 2.0) * 0.5 - grid[k] : grid[k] - floor(grid[k] * 2.0) * 0.5;
+                if (left > max(LINE, one)) continue;
+                border += side * left;
+                reach = max(one, 0.02);
+                vec3 past = raw;
+                past[k] = border + side * reach;
+                vec4 there = Forward * vec4(past, 1.0);
+                if (there.w < 0.01) continue;
+                next = (there.xy / there.w * 0.5 + 0.5) * size;
             }
             // (the other side that meets this one there is turned more to the camera: it has the line)
-            if (side * border < 0.0 && abs(border) - (far < 1.5 ? reach : 0.0) > plane) continue;
+            if (side * border < 0.0 && abs(border) - (thin ? reach : 0.0) > plane) continue;
             if (next.x < 0.0 || next.y < 0.0 || next.x >= size.x || next.y >= size.y) continue;
             float depth = texelFetch(Sampler0, ivec2(next), 0).r;
             if (depth >= 1.0) return true;
@@ -269,7 +283,10 @@ void main() {
         }
         if (least < 0.0) white = 1.0;
     }
-    if (!alone && white < 1.0 && pokes(pixel, raw, place, sides)) white = 1.0;
+    if (!alone && white < 1.0 && pokes(pixel, raw, place, sides)) {
+        white = 1.0;
+        seen = screen;
+    }
 
     // (the stars by the screen's own pixels, not the blocks': they are far off behind the blocks, not painted on them)
     vec4 projected = vec4(screen, 0.0, 1.0);
