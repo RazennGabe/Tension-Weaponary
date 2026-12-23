@@ -66,7 +66,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The shells are drawn as the "you" dot sees them: hidden from inside a shell, and from anywhere inside the Veil. From outside they fade in as they close, reaching full strength as they pass you. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The shells are drawn as the "you" dot sees them: hidden from inside a shell, and from anywhere inside the Veil. From outside they fade in as they shrink from the "starts showing" size to the "fully showing" size. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -100,9 +100,9 @@ const P = [
   ['CORE_MAX','Spread on click (max)',0,60,1,24,'CosmicClaim'],
   ['CORE_AHEAD','Ahead of the Veil by',0,15,0.5,3,'CosmicClaim']]],
  ['Shells', [
-  ['L0_MAX','Green start radius',10,300,1,150,'CosmicClaim'],
-  ['L1_MAX','Purple start radius',10,300,1,170,'CosmicClaim'],
-  ['L2_MAX','Dark green start radius',10,300,1,190,'CosmicClaim'],
+  ['LAYER_START','Start radius (all)',10,300,1,190,'CosmicClaim'],
+  ['LAYER_APPEARS','Starts showing at radius',1,300,1,100,'CosmicClaim'],
+  ['LAYER_SHOWN','Fully showing at radius',0,300,1,60,'CosmicClaim'],
   ['L0_BEFORE','Green closed before landing',0,120,1,20,'CosmicClaim'],
   ['L1_BEFORE','Purple closed before landing',0,120,1,10,'CosmicClaim'],
   ['L2_BEFORE','Dark green closed before landing',0,120,1,0,'CosmicClaim'],
@@ -163,7 +163,7 @@ const closing = s => { const k = V.CLOSE_K; return s <= 0 ? 1 : s >= 1 ? 0 : (Ma
 const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const closingIn = (t, max, closed) => max * closing((t - (closed - V.CLOSING)) / V.CLOSING);
 const veil = t => t < 0 ? 0 : t < V.SECOND_GROW ? V.SECOND_MAX * rising(t / V.SECOND_GROW) : closingIn(t, V.SECOND_MAX, V.LAND - V.SECOND_CLOSED_BEFORE);
-const LM = () => [V.L0_MAX, V.L1_MAX, V.L2_MAX], LB = () => [V.L0_BEFORE, V.L1_BEFORE, V.L2_BEFORE];
+const LM = () => [V.LAYER_START, V.LAYER_START, V.LAYER_START], LB = () => [V.L0_BEFORE, V.L1_BEFORE, V.L2_BEFORE];
 const layer = (t, k) => t < 0 ? 0 : closingIn(t, LM()[k], V.LAND - LB()[k]);
 const coreR = (t, waiting) => {
  if (t < 0) return waiting;
@@ -284,7 +284,7 @@ function draw() {
  if (tt >= 0 && tt < V.LAND && yd >= vR) {
   for (let k = 0; k < 3; k++) {
    const r = layer(tt, k); if (r <= 0 || yd < r) continue;
-   const shows = Math.min(1, (LM()[k] - r) / Math.max(1, LM()[k] - yd)), a = V.LAYER_ALPHA / 255 * shows;
+   const shows = Math.max(0, Math.min(1, (V.LAYER_APPEARS - r) / Math.max(0.01, V.LAYER_APPEARS - V.LAYER_SHOWN))), a = V.LAYER_ALPHA / 255 * shows;
    g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
    g.fillStyle = `rgba(${cols[k]},${a})`; g.fillRect(0, 0, w, h); g.restore();
   }

@@ -84,13 +84,10 @@ public final class ClaimOverlay {
             }
             for (int layer = 0; layer < CosmicClaim.LAYER_MAX.length; layer++) {
                 float radius = CosmicClaim.layer(t, layer);
-                // Not seen from inside it; from outside, coming into view as it closes in, fully there by the time it
-                // has closed in past this camera (so to whoever it passes, it is already its darkening)
+                // Not seen from inside it; from outside, coming into view as it closes in (see CosmicClaim)
                 double distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
                 if (distance < radius) continue;
-                float max = CosmicClaim.LAYER_MAX[layer];
-                float shows = (float) Math.min(1.0, (max - radius) / Math.max(1.0, max - distance));
-                int alpha = (int) (CosmicClaim.LAYER_ALPHA * shows);
+                int alpha = (int) (CosmicClaim.LAYER_ALPHA * CosmicClaim.layerShows(t, layer));
                 if (alpha <= 0) continue;
                 int colour = (alpha << 24) | CosmicClaim.LAYER_COLOUR[layer];
                 for (int row = 0, y = 0; y < height; row++, y += cell) {

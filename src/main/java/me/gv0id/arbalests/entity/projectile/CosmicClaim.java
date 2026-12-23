@@ -28,7 +28,11 @@ public final class CosmicClaim {
     public static final int CLOSING = 50;
     public static final int SECOND_CLOSED = LAND - 30;
     /// The layers, inside out: how big they start (blocks), when they are closed, their colour (RGB) and how strong.
-    public static final float[] LAYER_MAX = {150.0F, 170.0F, 190.0F};
+    public static final float LAYER_START = 190.0F;
+    public static final float[] LAYER_MAX = {LAYER_START, LAYER_START, LAYER_START};
+    /// Closing in, a layer starts to show at LAYER_APPEARS blocks, fully there by LAYER_SHOWN (never from inside it).
+    public static final float LAYER_APPEARS = 100.0F;
+    public static final float LAYER_SHOWN = 60.0F;
     public static final int[] LAYER_CLOSED = {LAND - 20, LAND - 10, LAND};
     public static final int[] LAYER_COLOUR = {0x0C3A16, 0x1C0628, 0x031806};
     public static final int LAYER_ALPHA = 0x70;
@@ -63,6 +67,13 @@ public final class CosmicClaim {
         if (t < 0.0F) return 0.0F;
         if (t < SECOND_GROW) return SECOND_MAX * rising(t / SECOND_GROW);
         return closingIn(t, SECOND_MAX, SECOND_CLOSED);
+    }
+
+    /// How much of a layer shows at its size now (0 to 1).
+    public static float layerShows(float t, int k) {
+        float r = layer(t, k);
+        if (r <= 0.0F) return 0.0F;
+        return Math.max(0.0F, Math.min(1.0F, (LAYER_APPEARS - r) / (LAYER_APPEARS - LAYER_SHOWN)));
     }
 
     /// A layer's radius (blocks).
