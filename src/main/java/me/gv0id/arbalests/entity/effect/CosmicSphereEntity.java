@@ -64,6 +64,15 @@ public class CosmicSphereEntity extends Entity {
         if (nextId > -1_000_100) nextId = -2_000_000;
         entity.setPos(x, y, z);
         level.addEntity(entity);
+        ALIVE.add(entity);
+    }
+
+    /// Those there are now.
+    private static final List<CosmicSphereEntity> ALIVE = new ArrayList<>();
+
+    public static List<CosmicSphereEntity> alive(Level level) {
+        ALIVE.removeIf(entity -> entity.isRemoved() || entity.level() != level);
+        return ALIVE;
     }
 
     /// The first sphere's radius now (blocks).
@@ -97,7 +106,8 @@ public class CosmicSphereEntity extends Entity {
             return;
         }
         float radius = this.radius(0.0F);
-        if (radius > this.scanned) {
+        // (its blocks aren't needed where it is drawn over the whole screen)
+        if (radius > this.scanned && this.level().isClientSide() && !me.gv0id.arbalests.client.render.StarfieldPass.active()) {
             this.takeIn(this.scanned, radius);
             this.scanned = radius;
         }

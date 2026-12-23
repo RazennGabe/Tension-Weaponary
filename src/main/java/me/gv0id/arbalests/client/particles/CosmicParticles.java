@@ -225,7 +225,7 @@ public final class CosmicParticles {
     }
 
     /// Asks Iris (Fabric or NeoForge) through its public API whether a shader pack is active, without depending on it.
-    private static boolean shaderPackInUse() {
+    public static boolean shaderPackInUse() {
         if (!irisLookedUp) {
             irisLookedUp = true;
             try {

@@ -449,6 +449,10 @@ public class RenderLayer {
     /// The cosmic shader, loaded by the loader's shader registration (null until then, or if it failed to load).
     public static net.minecraft.client.renderer.ShaderInstance endCutoutShader;
 
+    /// The starfield over the world (see StarfieldPass), loaded the same way.
+    public static final net.minecraft.resources.ResourceLocation STARFIELD_SHADER_ID = me.gv0id.arbalests.Arbalests.identifierOf("starfield_legacy");
+    public static net.minecraft.client.renderer.ShaderInstance starfieldShader;
+
     public static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.RenderType> END_CUTOUT = net.minecraft.Util.memoize(
             texture -> net.minecraft.client.renderer.RenderType.create(
                     "arbalests_end_cutout",

@@ -53,6 +53,11 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         state.odd = entity.odd;
         state.from = entity.cleared;
         state.to = entity.count;
+        if (me.gv0id.arbalests.client.render.StarfieldPass.active()) {
+            // (all but the dark sphere drawn already: see StarfieldPass)
+            state.to = state.from;
+            state.odd = List.of();
+        }
         state.radius = entity.radius(partialTick);
         state.clearRadius = entity.clearRadius(partialTick);
         state.outer = entity.outerShows(partialTick);

@@ -253,9 +253,11 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
                 musicDiscEntityState.normal = new Vec3(Mth.sin(tilt) * Mth.cos(turn), Mth.cos(tilt), Mth.sin(tilt) * Mth.sin(turn));
             }
         }
-        musicDiscEntityState.quake = me.gv0id.arbalests.client.render.QuakingGround.drawn(musicDiscEntity, f);
-        musicDiscEntityState.starfield = me.gv0id.arbalests.client.render.QuakingGround.starfield(musicDiscEntity, f);
-        musicDiscEntityState.open = me.gv0id.arbalests.client.render.QuakingGround.open(musicDiscEntity);
+        // (all of it drawn already where the starfield is drawn over the whole screen: see StarfieldPass)
+        boolean drawn = me.gv0id.arbalests.client.render.StarfieldPass.active();
+        musicDiscEntityState.quake = drawn ? java.util.List.of() : me.gv0id.arbalests.client.render.QuakingGround.drawn(musicDiscEntity, f);
+        musicDiscEntityState.starfield = drawn ? null : me.gv0id.arbalests.client.render.QuakingGround.starfield(musicDiscEntity, f);
+        musicDiscEntityState.open = drawn ? java.util.List.of() : me.gv0id.arbalests.client.render.QuakingGround.open(musicDiscEntity);
         musicDiscEntityState.at = musicDiscEntity.getPosition(f);
         if (!musicDiscEntityState.quake.isEmpty()) {
             int[] light = new int[musicDiscEntityState.quake.size()];

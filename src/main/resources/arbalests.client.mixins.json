@@ -18,7 +18,8 @@
     "GuiClaimMixin",
     "GuiSnippetAccessor",
     "ShaderProgramKeysMixin",
-    "SoundManagerMixin"
+    "SoundManagerMixin",
+    "StarfieldPassMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -66,7 +66,7 @@ public final class QuakingGround {
     /// it, breathing in and out a little; each shockwave's front runs out through the ground as a ring of it too.
     private static final float COSMIC_REACH = 5.5F;
     private static final float COSMIC_BREATH = 0.5F;
-    private static final float COSMIC_FRONT = 0.6F;
+    public static final float COSMIC_FRONT = 0.6F;
     /// How far round the disc the ground rises under it (blocks), and how high in the middle with its owner right by.
     private static final float CENTER_RADIUS = 2.6F;
     private static final float CENTER_RISE = 0.7F;
@@ -147,7 +147,8 @@ public final class QuakingGround {
             QUAKES.put(disc.getId(), again);
             quake = again;
         }
-        if (quake.lingering < 0) findOpen(disc.level(), disc, quake, SLICES);
+        // (not needed when the starfield is drawn over the whole screen)
+        if (quake.lingering < 0 && !StarfieldPass.active()) findOpen(disc.level(), disc, quake, SLICES);
         quake.nearness = nearness;
         quake.cosmicRadiusO = quake.cosmicRadius;
         quake.cosmicRadius += (COSMIC_REACH * MusicDiscEntity.ramp(nearness) - quake.cosmicRadius) * 0.08F;
@@ -257,6 +258,13 @@ public final class QuakingGround {
             if (front >= 0.0F && front < RADIUS + 1.0F) fronts[n++] = front;
         }
         return new Starfield(radius, java.util.Arrays.copyOf(fronts, n), 0.0F);
+    }
+
+    /// The discs with quaking ground round them here.
+    public static List<MusicDiscEntity> discs(Level level) {
+        List<MusicDiscEntity> discs = new ArrayList<>();
+        for (Integer id : QUAKES.keySet()) if (level.getEntity(id) instanceof MusicDiscEntity disc) discs.add(disc);
+        return discs;
     }
 
     /// The blocks to draw for a disc now (empty if none).
@@ -381,7 +389,7 @@ public final class QuakingGround {
         for (Block block : quake.blocks) HIDDEN.add(block.pos().asLong());
         quake.blocksWhole = chunksIn(level, at, RADIUS + 1);
         for (int k = 0; k < quake.blocks.size(); k++) quake.quaking.put(quake.blocks.get(k).pos().asLong(), k);
-        findOpen(level, disc, quake, Integer.MAX_VALUE);
+        if (!StarfieldPass.active()) findOpen(level, disc, quake, Integer.MAX_VALUE);
         dirty(level, quake);
         return quake;
     }
