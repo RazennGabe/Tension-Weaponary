@@ -20,7 +20,7 @@ public final class CosmicClaim {
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
     public static final float SIZE = 80.0F;
     /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
-    public static final int SECOND_GROW = 14;
+    public static final int SECOND_GROW = 16;
     public static final float CORE_AHEAD = 8.0F;
     /// How long the Veil takes to close in over the ground (ticks), and how steeply (fast, then slow).
     public static final int CLOSING = 30;
@@ -37,8 +37,9 @@ public final class CosmicClaim {
     public static final int INVERTS = 2;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0xFFFFFF, 0x2A7A42};
     /// How long every circle takes to close in (ticks), and how steeply (fast, then slow). In between, each colour stays
-    /// all over the screen, all as long.
+    /// all over the screen, for this much of what the one before it did.
     public static final float SHELL_TIME = 4.0F;
+    public static final double SHELL_STAYS = 0.85;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
     /// fading in round the Veil.
@@ -72,9 +73,10 @@ public final class CosmicClaim {
     private static final float HALVED = (float) (-Math.log(0.5 + 0.5 * Math.exp(-SHELL_K)) / SHELL_K);
 
     /// When shell k starts closing in (-1: the Veil on the screen, right away; over the ground it sets off with the first):
-    /// evenly spread out, the last closed as the disc lands.
+    /// each colour staying a bit less than the last, the last one closed as the disc lands.
     public static float shellCloses(int k) {
-        return (LAND - SHELL_TIME) * (k + 1) / LAYERS;
+        double stayed = (1.0 - Math.pow(SHELL_STAYS, k + 1)) / (1.0 - Math.pow(SHELL_STAYS, LAYERS));
+        return (k + 1) * SHELL_TIME + (float) ((LAND - (LAYERS + 1) * SHELL_TIME) * stayed);
     }
 
     /// How much of its closing a shell has done (0 to 1).
