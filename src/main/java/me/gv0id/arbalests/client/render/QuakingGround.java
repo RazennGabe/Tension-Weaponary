@@ -397,7 +397,7 @@ public final class QuakingGround {
 
     /// Where the ground shows the end's starfield now: inside a circle round the disc (radius, blocks), and along each
     /// shockwave's front (a ring each, at these radii, frontHalf either side).
-    /// Inside clear (the second circle, as it is claimed) none of it shows.
+    /// Inside clear (the second circle, as it is claimed) none of it shows but such rings.
     /// halves: how far either side of each front its ring reaches.
     public record Starfield(float radius, float[] fronts, float[] halves, float clear) {
         public static final Starfield NONE = new Starfield(0.0F, new float[0], new float[0], 0.0F);
@@ -407,16 +407,18 @@ public final class QuakingGround {
             float[][] bands = new float[this.fronts.length + 1][];
             bands[0] = new float[] {this.clear, this.radius};
             for (int k = 0; k < this.fronts.length; k++) {
-                bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - this.halves[k]), this.fronts[k] + this.halves[k]};
+                // (inside what is cleared, up to its edge)
+                if (this.fronts[k] < this.clear) bands[k + 1] = new float[] {Math.max(0.0F, this.fronts[k] - this.halves[k]), Math.min(this.clear, this.fronts[k] + this.halves[k])};
+                else bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - this.halves[k]), this.fronts[k] + this.halves[k]};
             }
             return bands;
         }
 
         /// Whether all distances from near to far are inside (1), none are (-1), or some are (0).
         public int covers(double near, double far) {
-            if (far <= this.clear) return -1;
             boolean crossed = false;
             for (int k = 0; k < this.fronts.length; k++) if (far > this.fronts[k] - this.halves[k] && near < this.fronts[k] + this.halves[k]) crossed = true;
+            if (far <= this.clear && !crossed) return -1;
             if (far < this.radius && !crossed) return near >= this.clear ? 1 : 0;
             if (near >= this.radius && !crossed) return -1;
             return 0;
@@ -438,7 +440,8 @@ public final class QuakingGround {
         if (radius > 0.05F) radius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, radius);
         float claim = disc.claimTime(partialTick);
         if (claim >= 0.0F) {
-            // Claimed: the second circle clears it, the first closes in with the third sphere, the shockwaves' rings stop
+            // Claimed: the second circle clears it, the first closes in with the third sphere, the shockwaves' rings stop,
+            // others run in to it
             float clear = me.gv0id.arbalests.entity.projectile.CosmicClaim.second(claim);
             radius = me.gv0id.arbalests.entity.projectile.CosmicClaim.first(claim, radius);
             if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND) {
@@ -456,7 +459,16 @@ public final class QuakingGround {
                 }
                 return new Starfield(0.0F, java.util.Arrays.copyOf(shocks, n), java.util.Arrays.copyOf(halves, n), 0.0F);
             }
-            return waves(quake, time, radius, clear, settled(claim));
+            Starfield field = waves(quake, time, radius, clear, settled(claim));
+            int out = settled(claim) > 0.0F ? field.fronts().length : 0, n = out, count = me.gv0id.arbalests.entity.projectile.CosmicClaim.INWARD_THERE.length;
+            float[] rings = java.util.Arrays.copyOf(field.fronts(), out + count), halves = java.util.Arrays.copyOf(field.halves(), out + count);
+            for (int k = 0; k < count; k++) {
+                float ring = me.gv0id.arbalests.entity.projectile.CosmicClaim.inward(k, claim);
+                if (ring < 0.0F) continue;
+                rings[n] = ring;
+                halves[n++] = me.gv0id.arbalests.entity.projectile.CosmicClaim.inwardHalf(k, claim);
+            }
+            return new Starfield(radius, java.util.Arrays.copyOf(rings, n), java.util.Arrays.copyOf(halves, n), clear);
         }
         return waves(quake, time, radius, 0.0F, 1.0F);
     }
@@ -540,6 +552,13 @@ public final class QuakingGround {
         return distance >= end ? 0.0F : (float) (Math.exp(-distance / WAVE_FALLOFF) * Math.sqrt(1.0F - distance / end));
     }
 
+    /// How far a block is lifted behind the rings running in to it as it is claimed.
+    private static float inward(MusicDiscEntity disc, BlockPos pos, float distance, float claim) {
+        int wave = disc.getId() * 31 + 11;
+        if (picked(pos, wave) > WAVE_SHARE) return 0.0F;
+        return me.gv0id.arbalests.entity.projectile.CosmicClaim.inwardLift(claim, distance) * left(disc.blockPosition(), pos, distance, wave) * strength(disc.blockPosition(), pos, wave);
+    }
+
     /// How far a block is lifted behind the landing's shockwave.
     private static float landing(MusicDiscEntity disc, BlockPos pos, float distance, float claim) {
         int wave = disc.getId() * 31 + 7;
@@ -580,6 +599,7 @@ public final class QuakingGround {
         // (the shockwaves' lift comes on much sooner than the rest: it goes with their rings, seen from further off)
         float wave = settled(claim) * WAVE * Math.min(1.0F, quake.nearness * 5.0F) * Mth.lerp(ramp, 0.5F, 1.0F);
         boolean landed = claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_OVER;
+        boolean inward = pulled && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (cosmicRadius > 0.05F) cosmicRadius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, cosmicRadius);
         // Each on its own time, along a new crack as its last wave has run out
@@ -625,6 +645,7 @@ public final class QuakingGround {
                 float high = strength(disc.blockPosition(), block.pos(), quake.waveNumber[k]);
                 lift += wave * left(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
             }
+            if (inward) lift += inward(disc, block.pos(), block.distance(), claim);
             if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
             // Those popping up, and the one under the disc, coming on as its owner closes in, every block moving on its own
             float up = pop(pops, block.pos().getX() - disc.blockPosition().getX(), block.pos().getZ() - disc.blockPosition().getZ());
@@ -649,13 +670,13 @@ public final class QuakingGround {
             }
         }
         // The shockwaves on past them too
-        if ((wave > 0.0F || landed) && (quake.groundAt == Integer.MIN_VALUE || Math.abs(disc.tickCount - quake.groundAt) >= 40)) {
+        if ((wave > 0.0F || inward || landed) && (quake.groundAt == Integer.MIN_VALUE || Math.abs(disc.tickCount - quake.groundAt) >= 40)) {
             quake.ground = ground(disc.level(), disc.blockPosition());
             quake.groundAt = disc.tickCount;
         }
-        if (landed) {
+        if (inward || landed) {
             for (Cracked block : quake.ground) {
-                float lift = landing(disc, block.pos(), block.along(), claim);
+                float lift = inward ? inward(disc, block.pos(), block.along(), claim) : landing(disc, block.pos(), block.along(), claim);
                 if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
