@@ -8,7 +8,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 
 /// The boom of a claimed Cosmic Disc (see CosmicSphereEntity): the End's sky flash, from where it goes off, as loud
-/// however far off (it is seen from anywhere too).
+/// however far off (it is seen from anywhere too), as its shockwave gets there.
 public final class ClaimBoomSound extends AbstractSoundInstance {
     private ClaimBoomSound(double x, double y, double z) {
         super(ModSounds.COPPER_DISC_COSMIC_BOOM, SoundSource.NEUTRAL, RandomSource.create());

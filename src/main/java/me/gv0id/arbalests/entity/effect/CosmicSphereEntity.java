@@ -142,7 +142,6 @@ public class CosmicSphereEntity extends Entity {
         level.addEntity(entity);
         ALIVE.add(entity);
         me.gv0id.arbalests.client.particles.cosmic.CosmicBoomEmiterParticle.claimed(level, x, y, z);
-        me.gv0id.arbalests.client.sound.ClaimBoomSound.play(x, y, z);
     }
 
     /// Those there are now.
@@ -254,8 +253,21 @@ public class CosmicSphereEntity extends Entity {
         return this.outerShows(partialTick);
     }
 
+    /// Whether its sound has got to the camera: it comes with the far shockwave (from further off than that gets, as it
+    /// runs out).
+    private boolean heard;
+
+    private void sound() {
+        if (this.heard || !this.level().isClientSide()) return;
+        if (this.tickCount < Math.floor(FAR_AFTER + FAR_TIME)
+                && me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre) > this.farRadius(0.0F)) return;
+        this.heard = true;
+        me.gv0id.arbalests.client.sound.ClaimBoomSound.play(this.centre.x, this.centre.y, this.centre.z);
+    }
+
     @Override
     public void tick() {
+        this.sound();
         float clear = this.clearRadius(0.0F);
         if (this.tickCount >= GONE) {
             this.discard();
