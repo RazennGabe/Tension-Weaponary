@@ -84,6 +84,9 @@ public final class QuakingGround {
         /// Whether every chunk the starfield can reach was there when open was gathered (if not, it is gathered
         /// again now and then: on arriving, the chunks round the disc come in one by one).
         boolean openWhole;
+        /// Whether every chunk its quaking blocks can be in was there when they were picked (if not, they are picked
+        /// again once those chunks are in).
+        boolean blocksWhole;
         /// The cracks the wave running out now follows (see cracks), and which wave that is: each wave gets cracks of
         /// its own, gone once it has run out.
         Map<Long, float[]> cracks = Map.of();
@@ -123,7 +126,20 @@ public final class QuakingGround {
             QUAKES.put(disc.getId(), quake);
         }
         if (quake == null) return;
-        if (!quake.openWhole && quake.lingering < 0 && disc.tickCount % 10 == 0) findOpen(disc.level(), disc, quake);
+        if (!quake.blocksWhole && quake.lingering < 0 && disc.tickCount % 10 == 0 && chunksIn(disc.level(), disc.blockPosition(), RADIUS + 1)) {
+            // The chunks round it have come in since it started: its quaking blocks picked again, with them
+            unhide(disc.level(), quake);
+            Quake again = start(disc);
+            System.arraycopy(quake.waveAt, 0, again.waveAt, 0, quake.waveAt.length);
+            System.arraycopy(quake.waveNumber, 0, again.waveNumber, 0, quake.waveNumber.length);
+            again.cosmicRadius = quake.cosmicRadius;
+            again.cosmicRadiusO = quake.cosmicRadiusO;
+            QUAKES.put(disc.getId(), again);
+            quake = again;
+        }
+        // The blocks the starfield is drawn over: again and again until every chunk it reaches is in, then now and
+        // then (for blocks broken or placed)
+        if (quake.lingering < 0 && disc.tickCount % (quake.openWhole ? 40 : 10) == 0) findOpen(disc.level(), disc, quake);
         quake.nearness = nearness;
         quake.cosmicRadiusO = quake.cosmicRadius;
         quake.cosmicRadius += (COSMIC_REACH * MusicDiscEntity.ramp(nearness) - quake.cosmicRadius) * 0.08F;
@@ -326,6 +342,7 @@ public final class QuakingGround {
             }
         }
         for (Block block : quake.blocks) HIDDEN.add(block.pos().asLong());
+        quake.blocksWhole = chunksIn(level, at, RADIUS + 1);
         findOpen(level, disc, quake);
         dirty(level, quake);
         return quake;
@@ -339,12 +356,7 @@ public final class QuakingGround {
         BlockPos at = disc.blockPosition();
         int reach = (int) Math.ceil(STARFIELD_REACH);
         List<Open> open = new ArrayList<>();
-        boolean whole = true;
-        for (int cx = (at.getX() - reach - 1) >> 4; cx <= (at.getX() + reach + 1) >> 4; cx++) {
-            for (int cz = (at.getZ() - reach - 1) >> 4; cz <= (at.getZ() + reach + 1) >> 4; cz++) {
-                if (!level.hasChunk(cx, cz)) whole = false;
-            }
-        }
+        boolean whole = chunksIn(level, at, reach + 1);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dy = -reach; dy <= reach; dy++) {
@@ -365,6 +377,16 @@ public final class QuakingGround {
         }
         quake.open = open;
         quake.openWhole = whole;
+    }
+
+    /// Whether every chunk within reach (blocks, across) of at has come in.
+    private static boolean chunksIn(Level level, BlockPos at, int reach) {
+        for (int cx = (at.getX() - reach) >> 4; cx <= (at.getX() + reach) >> 4; cx++) {
+            for (int cz = (at.getZ() - reach) >> 4; cz <= (at.getZ() + reach) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) return false;
+            }
+        }
+        return true;
     }
 
     /// The blocks the starfield is drawn over for a disc now (with drawn(), whose lifts the quaking ones take).
