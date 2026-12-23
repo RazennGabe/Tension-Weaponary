@@ -183,12 +183,15 @@ const P = [
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
   ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
-  ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,20,'CosmicSphereEntity'],
+  ['LINGERS','From far off: stays at full size, flickering (ticks)',0,120,1,26,'CosmicSphereEntity'],
+  ['FLICKERS','From far off: flickers by (share of its size)',0,0.4,0.01,0.07,'CosmicSphereEntity'],
+  ['LINGER_FADES','From far off: then fades over (ticks)',1,60,1,14,'CosmicSphereEntity'],
+  ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
-  ['FAR_TIME','Far shockwave takes (ticks)',20,1200,10,400,'CosmicSphereEntity'],
+  ['FAR_TIME','Far shockwave takes (ticks)',20,1200,5,140,'CosmicSphereEntity'],
   ['FAR_K','Far shockwave: how much it speeds up',0.5,8,0.1,4,'CosmicSphereEntity'],
   ['FAR_HALF','Far shockwave ring either side, at first (blocks)',0.5,20,0.5,2,'CosmicSphereEntity'],
-  ['FAR_THICKENS','Far shockwave ring thickens (share of its size)',0,0.2,0.005,0.03,'CosmicSphereEntity']]],
+  ['FAR_THICKENS','Far shockwave ring thickens (share of its size)',0,0.2,0.005,0.05,'CosmicSphereEntity']]],
  ['Preview only', [
   ['TUNER_AWAY','Your screen: see the Bloom from this far (blocks, 0: from where you are)',0,10000,50,0,'tuner only']]],
 ];
@@ -463,12 +466,13 @@ function draw() {
  }
  // (the Bloom's wall: the starfield from outside, black from within; made more of from far off, here with 12 chunks seen)
  const since = tt - EXPAND, off = V.TUNER_AWAY || yd;
- if (since > 0 && since < meetAt()) {
-  const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
+ const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), flicker = farOff && past > 0 ? 1 + V.FLICKERS * Math.min(1, past / 3) * (0.6 * Math.sin(past * 2.1) + 0.4 * Math.sin(past * 3.7)) : 1;
+ if (since > 0 && (past < 0 || farOff && past < V.LINGERS + V.LINGER_FADES)) {
+  const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * flicker * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
   else {
    const R = eh / 2 / Math.tan(35 * Math.PI / 180) * r / Math.sqrt(off * off - r * r);
-   e.save(); e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.strokeStyle = edgeWhite(e, ew, eh, tt); e.lineWidth = 4; e.beginPath(); e.arc(ex, ey, R, 0, 7); e.stroke(); e.restore();
+   e.save(); e.globalAlpha = Math.max(0, Math.min(1, farOff ? (V.LINGERS + V.LINGER_FADES - past) / V.LINGER_FADES : 1)); e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.strokeStyle = edgeWhite(e, ew, eh, tt); e.lineWidth = 4; e.beginPath(); e.arc(ex, ey, R, 0, 7); e.stroke(); e.restore();
   }
  }
  e.fillStyle = '#fff'; e.font = '12px Outfit'; e.fillText('your screen' + (V.TUNER_AWAY ? ' · Bloom seen from ' + V.TUNER_AWAY + ' blocks' : ''), 10, 16);

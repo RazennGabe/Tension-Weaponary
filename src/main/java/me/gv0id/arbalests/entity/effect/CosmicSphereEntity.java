@@ -28,16 +28,21 @@ public class CosmicSphereEntity extends Entity {
     public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, MAX_RADIUS / SPEED);
     /// The last of it, both edges and the dark sphere fading as they meet (ticks), and when it is gone.
     public static final int FADING = 5;
-    /// The far shockwave, a ring of starfield after it: when it sets off (ticks), how far it runs (blocks) and how long it
+    /// The far shockwave, a ring of starfield setting off with it and always ahead of it: when (ticks), how far it runs (blocks) and how long it
     /// takes (ticks), how steeply it speeds up; and how far either side its ring reaches (blocks, and a share of how far
     /// out it is), thinning away over the last of it.
-    public static final int FAR_AFTER = 20;
+    public static final int FAR_AFTER = 0;
     public static final float FAR_SIZE = 4000.0F;
-    public static final float FAR_TIME = 400.0F;
+    public static final float FAR_TIME = 140.0F;
     public static final float FAR_K = 4.0F;
     public static final float FAR_HALF = 2.0F;
-    public static final float FAR_THICKENS = 0.03F;
-    public static final int GONE = (int) Math.ceil(Math.max(MEET, FAR_AFTER + FAR_TIME));
+    public static final float FAR_THICKENS = 0.05F;
+    /// Seen from far off, its wall stays a while at its full size, flickering (ticks; how much of its size), then fades
+    /// (ticks).
+    public static final float LINGERS = 26.0F;
+    public static final float FLICKERS = 0.07F;
+    public static final float LINGER_FADES = 14.0F;
+    public static final int GONE = (int) Math.ceil(Math.max(MEET + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
     /// Its middle. The entity itself stays by the camera: it runs and is drawn wherever that is, however far off its
@@ -126,6 +131,17 @@ public class CosmicSphereEntity extends Entity {
     /// How much of the outer edge (and the dark sphere past it) and of the inner edge still shows (1 to 0).
     public float outerShows(float partialTick) {
         return Math.max(0.0F, Math.min(1.0F, (MEET - this.tickCount - partialTick) / FADING));
+    }
+
+    /// How much of its wall still shows from far off (1 to 0), and how big it flickers there (1: as it is).
+    public float farShows(float partialTick) {
+        return Math.max(0.0F, Math.min(1.0F, (MEET + LINGERS + LINGER_FADES - this.tickCount - partialTick) / LINGER_FADES));
+    }
+
+    public float flicker(float partialTick) {
+        float since = this.tickCount + partialTick - MEET;
+        if (since <= 0.0F) return 1.0F;
+        return 1.0F + FLICKERS * Math.min(1.0F, since / 3.0F) * (float) (0.6 * Math.sin(since * 2.1) + 0.4 * Math.sin(since * 3.7));
     }
 
     public float innerShows(float partialTick) {

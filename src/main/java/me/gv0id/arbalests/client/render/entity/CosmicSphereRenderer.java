@@ -26,6 +26,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         /// Its middle, from where the entity is (by the camera).
         public double ox, oy, oz;
         public float radius, clearRadius, outer, inner;
+        /// How much of its wall shows, and how big it flickers (from far off).
+        public float wall, flicker;
     }
 
     /// How finely the spheres are drawn (around, and from top to bottom).
@@ -67,6 +69,10 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         state.cx = entity.centre.x;
         state.cy = entity.centre.y;
         state.cz = entity.centre.z;
+        // (from too far to see the ground it goes over, it stays a while after)
+        boolean far = away(ClientCompat.sight(state.cx, state.cy, state.cz)) > CosmicSphereEntity.MAX_RADIUS + chunks();
+        state.wall = far ? entity.farShows(partialTick) : state.outer;
+        state.flicker = far ? entity.flicker(partialTick) : 1.0F;
         state.ox = state.cx - entity.getX();
         state.oy = state.cy - entity.getY();
         state.oz = state.cz - entity.getZ();
@@ -96,7 +102,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         out.submitCustomGeometry(poseStack, band, (pose, v) -> cubes(state, pose.pose(), v, false));
         out.submitCustomGeometry(poseStack, ClientCompat.lightning(), (pose, v) -> cubes(state, pose.pose(), v, true));
         poseStack.popPose();
-        if (state.outer > 0.0F) {
+        if (state.wall > 0.0F) {
             boolean within = within(state);
             out.submitCustomGeometry(poseStack, within ? ClientCompat.darkQuads() : band, (pose, v) -> wall(v, pose.pose(), state, within));
             if (!within) out.submitCustomGeometry(poseStack, ClientCompat.darkQuads(), (pose, v) -> outline(v, pose.pose(), state));
@@ -129,7 +135,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         }
         poseStack.popPose();
         // Its wall just past the outer edge
-        if (state.outer > 0.0F) {
+        if (state.wall > 0.0F) {
             boolean within = within(state);
             wall(buffers.getBuffer(within ? ClientCompat.darkQuads() : band), poseStack.last().pose(), state, within);
             if (!within) outline(buffers.getBuffer(ClientCompat.darkQuads()), poseStack.last().pose(), state);
@@ -286,7 +292,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         for (int i = 0; i < RINGS; i++) {
             double a0 = Math.PI * i / RINGS - Math.PI / 2, a1 = Math.PI * (i + 1) / RINGS - Math.PI / 2;
             for (int j = 0; j < SEGMENTS; j++) {
-                if (!within && state.outer < 1.0F && ((i * 73856093 ^ j * 19349663) >>> 4) % 97 / 97.0F >= state.outer) continue;
+                if (!within && state.wall < 1.0F && ((i * 73856093 ^ j * 19349663) >>> 4) % 97 / 97.0F >= state.wall) continue;
                 double b0 = 2 * Math.PI * j / SEGMENTS, b1 = 2 * Math.PI * (j + 1) / SEGMENTS;
                 if (!within) {
                     // (only what of it faces the camera)
@@ -297,7 +303,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
                 float[] p11 = point(state, sight, r, nearer, a1, b1), p10 = point(state, sight, r, nearer, a1, b0);
                 // (both ways round: whichever way it is seen from)
                 for (float[] p : new float[][] {p00, p01, p11, p10, p10, p11, p01, p00}) {
-                    if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.outer));
+                    if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.wall));
                     else corner(out, pose, 0, p[0], p[1], p[2]);
                 }
             }
@@ -316,7 +322,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     /// the more the further off.
     private static double shown(State state, double away) {
         double r = Math.max(0.05, state.radius - WALL_SHORT), plain = CosmicSphereEntity.MAX_RADIUS + chunks();
-        return away > plain ? Math.min(away * 0.95, r * Math.pow(away / plain, EXAGGERATED)) : r;
+        return away > plain ? Math.min(away * 0.95, r * state.flicker * Math.pow(away / plain, EXAGGERATED)) : r;
     }
 
     /// How much nearer it is brought (what is drawn stops four times as far off as the chunks do).
@@ -341,7 +347,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         // (from just within it: the wall is made of flat pieces)
         double from = round * 0.999, to = round + Math.max(OUTLINE, OUTLINE_PIXELS * pixel * distance);
         for (int k = 0; k < OUTLINE_PIECES; k++) {
-            if (state.outer < 1.0F && (k * 73856093 >>> 4) % 97 / 97.0F >= state.outer) continue;
+            if (state.wall < 1.0F && (k * 73856093 >>> 4) % 97 / 97.0F >= state.wall) continue;
             double t0 = 2 * Math.PI * k / OUTLINE_PIECES, t1 = 2 * Math.PI * (k + 1) / OUTLINE_PIECES;
             double[][] corners = {{t0, from}, {t0, to}, {t1, to}, {t1, from}};
             for (int i = 0; i < 8; i++) {
