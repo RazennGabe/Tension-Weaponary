@@ -21,16 +21,28 @@ in vec2 screen;
 
 out vec4 fragColor;
 
-void main() {
-    vec2 away = screen * Size - Middle;
-    float r = length(away), from = r;
+// How far out what shows this far out is from (right at r it tells which side of each edge it is on)
+float bent(float to, float r) {
+    float from = to;
     for (int k = 0; k < EDGES; k++) {
         if (float(k) >= Count) break;
-        float past = r - Edge[k].x;
-        from -= Edge[k].y * exp(-abs(past) / Edge[k].z) * (past >= 0.0 ? 1.0 : -Inside);
+        from -= Edge[k].y * exp(-abs(to - Edge[k].x) / Edge[k].z) * (r >= Edge[k].x ? 1.0 : -Inside);
     }
-    vec2 at = (Middle + away * (from / max(r, 0.001))) / Size;
-    // (past the screen's sides there is nothing to show: it is turned back at them)
-    at = 1.0 - abs(1.0 - mod(at, 2.0));
-    fragColor = vec4(texture(Sampler0, at).rgb, 1.0);
+    return from;
+}
+
+void main() {
+    vec2 away = screen * Size - Middle;
+    float r = max(length(away), 0.001);
+    // (four looks across each pixel: right by an edge a lot is squeezed into one)
+    float pixel = fwidth(screen.x) * Size.x;
+    vec3 seen = vec3(0.0);
+    for (int look = 0; look < 4; look++) {
+        float out_ = r + (float(look) - 1.5) * 0.25 * pixel;
+        vec2 at = (Middle + away * (bent(out_, r) / r)) / Size;
+        // (past the screen's sides there is nothing to show: it is turned back at them)
+        at = 1.0 - abs(1.0 - mod(at, 2.0));
+        seen += texture(Sampler0, at).rgb;
+    }
+    fragColor = vec4(seen * 0.25, 1.0);
 }

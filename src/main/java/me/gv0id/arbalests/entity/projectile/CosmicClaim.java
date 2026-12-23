@@ -62,15 +62,22 @@ public final class CosmicClaim {
     /// Round the edge of that sphere, and of each circle in it, what is on the screen is bent as light is round a black hole
     /// (see ClaimBend): how far right by it, and over how far that wears off (against the circle's radius, or half the
     /// screen's diagonal where that is less), and how much of it there is inside the circle (share).
-    public static final double BENDS = 0.3;
-    public static final double BENDS_OVER = 0.16;
+    public static final double BENDS = 0.42;
+    public static final double BENDS_OVER = 0.07;
     public static final double BENDS_INSIDE = 0.35;
     /// How long that takes to come on as the first sets off (ticks).
     private static final float BENDS_IN = 4.0F;
 
+    /// Seen whole, from far off, the first circle isn't left by the Veil closing in: it grows out from the disc, from the click
+    /// until the next sets off. How much of its size it has (0 to 1).
+    public static float grows(float t) {
+        return opening(Math.max(0.0F, Math.min(1.0F, t / shellCloses(0))));
+    }
+
     /// Each edge it is bent at: how far out, how far it is bent there and over how far that wears off. With the sphere's edge
-    /// (or the furthest corner) this far out, a circle this many times as big as layer() says, and half the screen's diagonal.
-    public static java.util.List<float[]> bends(float t, double edge, double scale, double half, double shows) {
+    /// (or the furthest corner) this far out, a circle this many times as big as layer() says, and half the screen's diagonal;
+    /// whole: whether all of the sphere is seen.
+    public static java.util.List<float[]> bends(float t, double edge, double scale, double half, double shows, boolean whole) {
         java.util.List<float[]> bends = new java.util.ArrayList<>();
         if (t >= EXPAND) {
             for (int inner = 0; inner < 2; inner++) {
@@ -79,13 +86,17 @@ public final class CosmicClaim {
             }
             return bends;
         }
+        if (whole && t <= shellCloses(0)) {
+            bend(bends, edge * grows(t), 1.0, half, shows);
+            return bends;
+        }
         float first = shellCloses(-1);
         if (t <= first || t >= LAND) return bends;
         // (the sphere's own, until the last circle sets off from it and takes it along)
         boolean last = t > shellCloses(LAYERS - 1);
-        double in = Math.min(1.0F, (t - first) / BENDS_IN);
+        double in = whole ? 1.0 : Math.min(1.0F, (t - first) / BENDS_IN);
         if (!last) bend(bends, edge, in, half, shows);
-        for (int k = -1; k < LAYERS && t > shellCloses(k); k++) {
+        for (int k = whole ? 0 : -1; k < LAYERS && t > shellCloses(k); k++) {
             double r = Math.min(edge, layer(t, k) * scale);
             // (the others' as they leave it)
             bend(bends, r, k == LAYERS - 1 ? 1.0 : Math.min(1.0, (1.0 - r / edge) * 4.0), half, shows);
