@@ -155,7 +155,8 @@ public final class QuakingGround {
         if (waved) {
             System.arraycopy(quake.waveAt, 0, quake.waveAt, 1, quake.waveAt.length - 1);
             System.arraycopy(quake.waveNumber, 0, quake.waveNumber, 1, quake.waveNumber.length - 1);
-            quake.waveAt[0] = disc.level().getGameTime();
+            // (the disc's own ticks here: the level's clock jumps where time is slowed)
+            quake.waveAt[0] = disc.tickCount;
             quake.waveNumber[0] = waves;
         }
         if (nearness <= 0.0F && quake.lingering < 0) {
@@ -239,7 +240,7 @@ public final class QuakingGround {
     public static Starfield starfield(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());
         if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0], 0.0F);
-        float time = disc.level().getGameTime() + partialTick;
+        float time = disc.tickCount + partialTick;
         float radius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (radius > 0.05F) radius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, radius);
         float claim = disc.claimTime(partialTick);
@@ -276,7 +277,7 @@ public final class QuakingGround {
             for (Block block : quake.blocks) drawn.add(new Drawn(block.pos(), block.state(), 0.0F, false));
             return drawn;
         }
-        float time = disc.level().getGameTime() + partialTick;
+        float time = disc.tickCount + partialTick;
         // All of it coming on along the same steep curve as its owner closes in
         float ramp = MusicDiscEntity.ramp(quake.nearness);
         float claim = disc.claimTime(partialTick);

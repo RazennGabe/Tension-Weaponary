@@ -715,10 +715,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.isInert()) {
             float claim = this.claimTime(0.0F);
             if (claim >= 0.0F) this.tickClaim(level, (int) claim);
+            else this.claimTicked = -1;
             if (this.rejectCooldown > 0) this.rejectCooldown--;
             if (claim < CosmicClaim.FADE) this.restingWaves();
-            // Time slows round it as its owner closes in
-            float near = claim < CosmicClaim.FADE ? this.ownerNearness() : 0.0F;
+            // Time slows round it as its owner closes in (back to normal once they claim it: that keeps its own time)
+            float near = claim < 0.0F ? this.ownerNearness() : 0.0F;
             if (near > 0.0F) me.gv0id.arbalests.util.TimeDilation.pulse(level, this.position(), me.gv0id.arbalests.util.TimeDilation.WAITING_RADIUS,
                     20.0F - (20.0F - me.gv0id.arbalests.util.TimeDilation.WAITING_SLOWEST) * ramp(near), 3, false);
         }
@@ -1782,6 +1783,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public void tick() {
         this.movedAt = this.level().getGameTime();
+        if (this.level().isClientSide() && this.getEntityData().get(CLAIMED_AT) != NOT_CLAIMED) this.claimTicks++;
         if (this.isInert() && this.claimTime(0.0F) >= CosmicClaim.FLY) {
             this.flyToOwner();
             return;
@@ -2509,8 +2511,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private void sendShockwave(net.minecraft.core.particles.ParticleType<me.gv0id.arbalests.particle.AngularColoredParticleEffect> type, Vec3 facing, Vec3 at, float size, int colour) {
         if (!(this.level() instanceof ServerLevel server)) return;
-        // A disc's effects slow time round them a touch, a moment
-        me.gv0id.arbalests.util.TimeDilation.effect(server, at);
+        // A disc's effects slow time round them a touch, a moment (not as it is claimed: that keeps its own time)
+        if (this.claimTime(0.0F) < 0.0F) me.gv0id.arbalests.util.TimeDilation.effect(server, at);
         Vec3 d = facing;
         if (d.lengthSqr() < 1.0E-6) return;
         d = d.normalize();
@@ -3135,27 +3137,39 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public float claimTime(float partialTick) {
         int at = this.getEntityData().get(CLAIMED_AT);
         if (at == NOT_CLAIMED) return -1.0F;
+        // (a client counts for itself: its clock is never quite the server's, and is put right every second)
+        if (this.level().isClientSide()) return Math.max(0.0F, this.claimTicks + partialTick);
         return Math.max(0.0F, (int) this.level().getGameTime() - at + partialTick);
+    }
+
+    /// On a client, the ticks since it heard of the claim.
+    private int claimTicks = -1;
+    /// On the server, the claim's time as of the last tick (some may be skipped where time is slowed).
+    private int claimTicked = -1;
+
+    private boolean claimGets(int at, int t) {
+        return this.claimTicked < at && t >= at;
     }
 
     /// What happens when, as it is claimed (see CosmicClaim).
     private void tickClaim(ServerLevel level, int t) {
-        if (t == CosmicClaim.LAND) {
+        if (this.claimGets(CosmicClaim.LAND, t)) {
             // Touching down: a shockwave (the little bounce is the client's)
             this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), this.position().add(0.0, 0.04, 0.0), RESTING_WAVE_SIZE * 2.5F, 0xFFFFFF);
             this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
             this.endFlashSound(1.0F);
         }
-        if (t == CosmicClaim.EXPAND) {
+        if (this.claimGets(CosmicClaim.EXPAND, t)) {
             // All of it closed in on it: a band of starfield sweeps out over the ground
             Compat.sendFar(level, ModParticles.COSMIC_SPHERE, this.getX(), this.getY() + 0.5, this.getZ(), 1, 0, 0, 0, 0);
             this.endFlashSound(1.2F);
         }
-        if (t == CosmicClaim.FLY - 1) {
+        if (this.claimGets(CosmicClaim.FLY - 1, t)) {
             // About to come to them: only if they are here (else it goes back to waiting)
             ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
             if (owner == null || owner.level() != level || owner.isSpectator()) this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
         }
+        this.claimTicked = t;
     }
 
     /// Claimed: it floats to its owner, through anything, and into their inventory as it gets to them.
@@ -3511,6 +3525,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void onSyncedDataUpdated(EntityDataAccessor<?> data) {
         if (data.equals(ITEM_STACK)) {
             this.setAsStackHolder(this.getStack());
+        }
+        if (data.equals(CLAIMED_AT) && this.level().isClientSide()) {
+            // (come across already claimed: as far on as it is)
+            int at = this.getEntityData().get(CLAIMED_AT);
+            this.claimTicks = at == NOT_CLAIMED || this.tickCount > 0 ? -1 : Math.max(-1, (int) this.level().getGameTime() - at);
         }
         if (data.equals(SONG_CUES) && this.level().isClientSide()) {
             int cues = this.getEntityData().get(SONG_CUES);
