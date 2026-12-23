@@ -275,11 +275,23 @@ public class CosmicSphereEntity extends Entity {
     /// Whether its sound and shake have got to the camera: they come with the far shockwave.
     private boolean heard;
 
+    /// What it sounds like looked at from far off (a client's only: a StareSound.Watch).
+    private Object watch;
+
+    private me.gv0id.arbalests.client.sound.StareSound.Watch watch() {
+        if (this.watch == null) this.watch = new me.gv0id.arbalests.client.sound.StareSound.Watch();
+        return (me.gv0id.arbalests.client.sound.StareSound.Watch) this.watch;
+    }
+
     private void arrive() {
         if (!this.level().isClientSide()) return;
         double distance = me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(this.centre);
         // (a tremble meanwhile, as long as there is a boom to look at: it stays longer from far off)
-        if (this.tickCount % 4 == 0 && this.tickCount < (distance > MAX_RADIUS + sight() ? GONE : MEET)) me.gv0id.arbalests.client.render.ExplosionShakes.claimLooked(this.centre, distance);
+        float lasts = distance > MAX_RADIUS + sight() ? GONE : MEET;
+        if (this.tickCount < lasts) {
+            if (this.tickCount % 4 == 0) me.gv0id.arbalests.client.render.ExplosionShakes.claimLooked(this.centre, distance);
+            if (distance > Math.max(FAR_HEARD, MAX_RADIUS)) this.watch().tick(this.centre, this.tickCount, this.tickCount / lasts);
+        }
         if (this.heard || distance > this.farRadius(0.0F)) return;
         this.heard = true;
         me.gv0id.arbalests.client.render.ExplosionShakes.claimed(distance);
