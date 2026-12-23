@@ -254,7 +254,7 @@ const farShows = since => { if (since <= -V.FALTER_EARLY) return 1; if (since >=
  const s = Math.max(0, since / V.LINGER_FADES), at = (since + V.FALTER_EARLY) / V.FALTER_TIME, falter = drift(at + 0.35 * drift(at * 0.6, 50), 40) - 0.5 * (1 - s);
  return Math.max(0, Math.min(1, 1 - s + V.FALTERS * easing((since + V.FALTER_EARLY) / V.FALTER_EARLY) * easing((1 - s) / 0.5) * falter)); };
 const collapse = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * flutter(age / V.RIPPLE_TIME, 6);
- if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * opening((p - V.LINGERS) / V.LINGER_FADES) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
+ if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * easing(((p - V.LINGERS) / V.LINGER_FADES) ** 0.75) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
  return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (ripple + V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME, 0) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.SHOCK_TIME, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };

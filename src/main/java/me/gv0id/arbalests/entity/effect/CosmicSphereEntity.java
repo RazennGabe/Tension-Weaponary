@@ -180,7 +180,8 @@ public class CosmicSphereEntity extends Entity {
         float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
-        if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES)
+        // (pushing out early on, then losing its speed, still by the time it is gone)
+        if (since >= LINGERS) return left + (BURSTS - left) * smooth((float) Math.pow((since - LINGERS) / LINGER_FADES, 0.75))
                 + BURST_FLUTTERS * smooth((since - LINGERS) / 3.0F) * this.flutter(since / BURST_FLUTTER_TIME, 9);
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
