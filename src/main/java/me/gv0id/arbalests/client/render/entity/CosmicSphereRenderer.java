@@ -359,6 +359,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     private static final double STREAKS = 2.0;
     private static final double LEANS = 1.2;
     private static final double TWISTS = 0.5;
+    /// How much it burns from its top down (0: anywhere at once; the more, the straighter the edge it burns along).
+    private static final double DOWNWARD = 0.7;
 
     /// How far round it has turned this high up (radians).
     private static double turned(float spin, double a) {
@@ -366,7 +368,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     }
 
     /// The order its wall burns away in: for each corner of its pieces, how much of the wall is left when it goes (0 to 1).
-    /// In patches, from random spots outward.
+    /// In ragged streaks, from its top down.
     private static float[] burns(int seed) {
         float[] burns = new float[(RINGS + 1) * (SEGMENTS + 1)];
         List<Integer> above = new java.util.ArrayList<>();
@@ -376,7 +378,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
                 double b = 2 * Math.PI * (j % SEGMENTS) / SEGMENTS;
                 double lean = b - LEANS * Math.sin(a);
                 double x = Math.cos(a) * Math.cos(lean), y = STREAKS * Math.sin(a), z = Math.cos(a) * Math.sin(lean);
-                burns[i * (SEGMENTS + 1) + j] = (float) (0.62 * lumps(x, y, z, BURN_HOLES, seed) + 0.27 * lumps(x, y, z, BURN_HOLES * 2.3, seed + 1) + 0.11 * lumps(x, y, z, BURN_HOLES * 5.0, seed + 2));
+                burns[i * (SEGMENTS + 1) + j] = (float) (0.62 * lumps(x, y, z, BURN_HOLES, seed) + 0.27 * lumps(x, y, z, BURN_HOLES * 2.3, seed + 1) + 0.11 * lumps(x, y, z, BURN_HOLES * 5.0, seed + 2) + DOWNWARD * Math.sin(a));
                 if (i >= RINGS / 2 && j < SEGMENTS) above.add(i * (SEGMENTS + 1) + j);
             }
         }

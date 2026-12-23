@@ -187,6 +187,7 @@ const P = [
   ['BURN_HOLES','From far off: holes across it, about',1,12,0.1,3.2,'CosmicSphereRenderer'],
   ['SPINS','From far off: turns as it dissolves (whole turns)',-4,4,0.05,0.8,'CosmicSphereEntity'],
   ['TWISTS','From far off: its top turns quicker than its foot by (share)',0,1,0.05,0.5,'CosmicSphereRenderer'],
+  ['DOWNWARD','From far off: dissolves from the top down (0: anywhere, more: straighter edge)',-2,3,0.05,0.7,'CosmicSphereRenderer'],
   ['STREAKS','From far off: holes drawn out into streaks (1: round)',1,5,0.1,2,'CosmicSphereRenderer'],
   ['LEANS','From far off: streaks lean round it by (radians)',-4,4,0.1,1.2,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
@@ -417,10 +418,10 @@ const BURN_N = 220; let burnt = {};
 const turned = (spin, sin) => 2 * Math.PI * spin * (1 + V.TWISTS * (2 * sin - 1));
 const spin = late => V.SPINS * burning(late - V.LINGERS) ** 2;
 function burnOrder() {
- const key = [unrest, V.BURN_HOLES, V.STREAKS, V.LEANS].join(' '); if (burnt.key === key) return burnt.order;
+ const key = [unrest, V.BURN_HOLES, V.STREAKS, V.LEANS, V.DOWNWARD].join(' '); if (burnt.key === key) return burnt.order;
  const RI = 48, SE = 96, raw = new Float32Array((RI + 1) * (SE + 1)), above = [], k = V.BURN_HOLES;
  for (let i = 0; i <= RI; i++) for (let j = 0; j <= SE; j++) { const a = Math.PI * i / RI - Math.PI / 2, b = 2 * Math.PI * (j % SE) / SE - V.LEANS * Math.sin(a), x = Math.cos(a) * Math.cos(b), y = V.STREAKS * Math.sin(a), z = Math.cos(a) * Math.sin(b), at = i * (SE + 1) + j;
-  raw[at] = 0.62 * lumps(x, y, z, k, unrest) + 0.27 * lumps(x, y, z, k * 2.3, unrest + 1) + 0.11 * lumps(x, y, z, k * 5, unrest + 2); if (i >= RI / 2 && j < SE) above.push([raw[at], Math.cos(a)]); }
+  raw[at] = 0.62 * lumps(x, y, z, k, unrest) + 0.27 * lumps(x, y, z, k * 2.3, unrest + 1) + 0.11 * lumps(x, y, z, k * 5, unrest + 2) + V.DOWNWARD * Math.sin(a); if (i >= RI / 2 && j < SE) above.push([raw[at], Math.cos(a)]); }
  above.sort((a, b) => a[0] - b[0]); let all = 0; const shares = above.map(q => all += q[1]);
  const order = raw.map(v => { let lo = 0, hi = above.length; while (lo < hi) { const m = lo + hi >> 1; if (above[m][0] < v) lo = m + 1; else hi = m; } return shares[Math.min(above.length - 1, lo)] / all; });
  burnt = {key, order}; return order;
