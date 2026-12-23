@@ -71,6 +71,21 @@ public class AngularBoomlParticle extends ArbParticle {
     }
 
 
+    /// The size of a 10-tick one after each tick (from 6, each tick + 0.02 x squared).
+    private static final float[] GROWN = new float[11];
+    static {
+        GROWN[0] = 6.0F;
+        for (int k = 1; k < GROWN.length; k++) GROWN[k] = GROWN[k - 1] + 0.02F * GROWN[k - 1] * GROWN[k - 1];
+    }
+
+    /// The size of a 10-tick one after t ticks (between ticks: in between, evenly in proportion).
+    private static float grown(float t) {
+        if (t <= 0.0F) return GROWN[0];
+        if (t >= GROWN.length - 1) return GROWN[GROWN.length - 1];
+        int k = (int) t;
+        return GROWN[k] * (float) Math.pow(GROWN[k + 1] / GROWN[k], t - k);
+    }
+
     @Override
     public void tick() {
         if (this.shake > 0.0F) {
@@ -94,9 +109,9 @@ public class AngularBoomlParticle extends ArbParticle {
         }
         if (!this.lateFade) this.alpha -= this.startAlpha / this.lifetime;
         else if (this.age > this.lifetime * 2 / 3) this.alpha -= this.startAlpha * 3.0F / this.lifetime;
-        float full = this.quadSize / this.scale;
-        // A shorter life grows it as fast, to the same final size
-        this.quadSize = (full + 0.02F * full * full * (10.0F / this.lifetime)) * this.scale;
+        // Grows along the curve a 10-tick one does, stretched or squeezed to its life (so to the same final size: worked
+        // out a tick at a time over a longer life it ran away to an enormous size)
+        this.quadSize = grown((this.age + 1) * 10.0F / this.lifetime) * this.scale;
         if (this.age++ >= this.lifetime) {
             this.remove();
         } else {
