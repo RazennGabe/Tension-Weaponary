@@ -1284,9 +1284,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             double angle = this.random.nextDouble() * Mth.TWO_PI;
             double reach = RESTING_SPARK_INNER + this.random.nextDouble() * (RESTING_SPARK_OUTER - RESTING_SPARK_INNER);
             double cos = Math.cos(angle), sin = Math.sin(angle);
-            this.level().addParticle(ModParticles.COSMIC_SPARK, this.getX() + cos * reach, this.getY() + 0.05, this.getZ() + sin * reach,
+            // Rising faster the nearer its owner is
+            double rise = Mth.lerp(near, RESTING_SPARK_RISE, RESTING_SPARK_RISE_NEAR);
+            this.level().addParticle(ModParticles.COSMIC_RESTING_SPARK, this.getX() + cos * reach, this.getY() + 0.05, this.getZ() + sin * reach,
                     cos * RESTING_SPARK_DRIFT * (0.5 + this.random.nextDouble()),
-                    RESTING_SPARK_RISE * (0.6 + this.random.nextDouble() * 0.8),
+                    rise * (0.7 + this.random.nextDouble() * 0.6),
                     sin * RESTING_SPARK_DRIFT * (0.5 + this.random.nextDouble()));
         }
     }
@@ -1329,8 +1331,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// than one a tick); how fast one rises and drifts (blocks per tick).
     private static final float RESTING_SPARK_CHANCE = 0.35F;
     private static final float RESTING_SPARK_NEAR = 3.0F;
-    private static final double RESTING_SPARK_RISE = 0.3;
-    private static final double RESTING_SPARK_DRIFT = 0.12;
+    private static final double RESTING_SPARK_RISE = 0.035;
+    private static final double RESTING_SPARK_RISE_NEAR = 0.1;
+    private static final double RESTING_SPARK_DRIFT = 0.03;
     /// The ring of ground round it the sparks come from (blocks from it).
     private static final double RESTING_SPARK_INNER = 0.3;
     private static final double RESTING_SPARK_OUTER = 1.2;

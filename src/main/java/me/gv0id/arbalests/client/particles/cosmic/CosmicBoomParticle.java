@@ -24,6 +24,10 @@ public class CosmicBoomParticle extends ArbParticle {
     }
 
     private final SpriteSet spriteProvider;
+    /// Floats: keeps rising slowly (losing little of its speed a tick) where a spark from a boom stops at once.
+    boolean floating;
+    private static final double FLOAT_RISE_DRAG = 0.985;
+    private static final double FLOAT_DRIFT_DRAG = 0.93;
 
 
     protected CosmicBoomParticle(ClientLevel world, double x, double y, double z, SpriteSet spriteProvider) {
@@ -49,7 +53,8 @@ public class CosmicBoomParticle extends ArbParticle {
         this.yo = this.y;
         this.zo = this.z;
 
-        this.setParticleSpeed(this.xd * 0.6, this.yd * 0.6, this.zd * 0.6);
+        if (this.floating) this.setParticleSpeed(this.xd * FLOAT_DRIFT_DRAG, this.yd * FLOAT_RISE_DRAG, this.zd * FLOAT_DRIFT_DRAG);
+        else this.setParticleSpeed(this.xd * 0.6, this.yd * 0.6, this.zd * 0.6);
 
         move(this.xd, this.yd, this.zd);
         if (this.age++ >= this.lifetime) {
@@ -125,5 +130,25 @@ public class CosmicBoomParticle extends ArbParticle {
         }
     }
 
-    
+    /// A spark floating up off the ground round a waiting Cosmic Disc: long-lived, rising slowly and steadily.
+    public static class FloatingSparkFactory implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet spriteProvider;
+
+        public FloatingSparkFactory(SpriteSet spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        //? if >=1.21.9 {
+        /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
+        *///?} else {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
+        //?}
+            CosmicBoomParticle spark = new CosmicBoomParticle(clientWorld, d, e, f, this.spriteProvider);
+            spark.scale(0.05F);
+            spark.floating = true;
+            spark.setLifetime((int) Mth.lerp(clientWorld.getRandom().nextFloat(), 30.0F, 50.0F));
+            spark.setParticleSpeed(g, h, i);
+            return spark;
+        }
+    }
 }
