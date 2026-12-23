@@ -241,7 +241,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             float age = musicDiscEntity.tickCount + f;
             if (near > 0.0F) {
                 musicDiscEntityState.floatUp = musicDiscEntity.restingFloat() + Mth.sin(age * 0.08F) * 0.1F * near;
-                float tilt = near * near * Mth.HALF_PI;
+                float tilt = MusicDiscEntity.ramp(near) * Mth.HALF_PI;
                 float turn = age * (0.02F + 0.1F * near);
                 musicDiscEntityState.normal = new Vec3(Mth.sin(tilt) * Mth.cos(turn), Mth.cos(tilt), Mth.sin(tilt) * Mth.sin(turn));
             }

@@ -712,7 +712,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Time slows round it as its owner closes in
             float near = this.ownerNearness();
             if (near > 0.0F) me.gv0id.arbalests.util.TimeDilation.pulse(level, this.position(), me.gv0id.arbalests.util.TimeDilation.WAITING_RADIUS,
-                    20.0F - (20.0F - me.gv0id.arbalests.util.TimeDilation.WAITING_SLOWEST) * near, 3, false);
+                    20.0F - (20.0F - me.gv0id.arbalests.util.TimeDilation.WAITING_SLOWEST) * ramp(near), 3, false);
         }
         Compat.loadChunksAround(level, this);
         if (this.getY() < level.getMinY() - 8.0) {
@@ -1341,7 +1341,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private void restingSparks() {
         float near = this.ownerNearness();
         // Few far off, ramping up steeply as its owner closes in
-        float chance = RESTING_SPARK_CHANCE + near * near * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
+        float chance = RESTING_SPARK_CHANCE + ramp(near) * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
         for (; chance > 0.0F; chance -= 1.0F) {
             if (this.random.nextFloat() > chance) return;
             // From the ground round it, up and away from it
@@ -1363,6 +1363,16 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return this.getEntityData().get(RESTING_WAVES);
     }
 
+    /// The curve everything round a waiting Cosmic Disc comes on along as its owner closes in (0 to 1 for 0 to 1):
+    /// exponential, hardly anything until they are close, then steeply more.
+    public static float ramp(float x) {
+        if (x <= 0.0F) return 0.0F;
+        if (x >= 1.0F) return 1.0F;
+        return (float) ((Math.exp(RAMP * x) - 1.0) / (Math.exp(RAMP) - 1.0));
+    }
+
+    private static final double RAMP = 4.0;
+
     public float ownerNearness() {
         java.util.UUID owner = CosmicDiscs.owner(this.getStack());
         Player player = owner == null ? null : this.level().getPlayerByUUID(owner);
@@ -1381,11 +1391,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (--this.restingWaveIn > 0) return;
         // Coming on quicker and quicker as its owner gets nearer
-        this.restingWaveIn = Math.round(Mth.lerp((float) Math.sqrt(near), RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
+        this.restingWaveIn = Math.round(Mth.lerp(ramp(near), RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
         // Flat on the ground under it (at the disc's height it seemed to lift off as it spread)
         Vec3 at = this.position().add(0.0, 0.04, 0.0);
         // (the screen shake with it is the client's, see QuakingGround)
-        this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.9F), 0xFFFFFF);
+        this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + ramp(near) * 0.9F), 0xFFFFFF);
         this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
         this.endFlashSound(0.3F + near * 0.5F);
     }
@@ -3056,7 +3066,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// with them right by it.
     public float restingFloat() {
         float near = this.ownerNearness();
-        return RESTING_FLOAT * near * near;
+        return RESTING_FLOAT * ramp(near);
     }
 
     private static final float RESTING_FLOAT = 1.6F;

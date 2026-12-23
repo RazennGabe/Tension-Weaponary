@@ -30,13 +30,15 @@ public final class QuakingGround {
     private static final int DEPTH = 3;
     /// A block's own bobbing at most (blocks, with its owner right by it); how slowly blocks take turns at it (a
     /// block's turn comes round every 2π / this ticks, give or take) and how much of the time one has a turn.
-    private static final float JITTER = 0.28F;
+    private static final float JITTER = 0.16F;
+    /// How fast the movement dies away out from the middle (blocks: down to about a third this far out).
+    private static final float CENTER_FALLOFF = 2.5F;
     private static final float TURN_SPEED = 0.025F;
     /// A block bobs while its slow wave is over this (0.9: about a seventh of the time, so a few at once).
     private static final float TURN_OVER = 0.9F;
     /// A shockwave's wave through the ground: how high (blocks, at most), how fast it runs out (blocks a tick), how
     /// wide it is (blocks) and the share of blocks it lifts.
-    private static final float WAVE = 0.45F;
+    private static final float WAVE = 0.35F;
     private static final float WAVE_SPEED = 0.45F;
     private static final float WAVE_WIDTH = 1.1F;
     private static final float WAVE_SHARE = 0.4F;
@@ -111,7 +113,7 @@ public final class QuakingGround {
         if (quake == null) return;
         quake.nearness = nearness;
         quake.cosmicRadiusO = quake.cosmicRadius;
-        quake.cosmicRadius += (COSMIC_REACH * nearness * (float) Math.sqrt(nearness) - quake.cosmicRadius) * 0.08F;
+        quake.cosmicRadius += (COSMIC_REACH * MusicDiscEntity.ramp(nearness) - quake.cosmicRadius) * 0.08F;
         if (waved) {
             System.arraycopy(quake.waveAt, 0, quake.waveAt, 1, quake.waveAt.length - 1);
             System.arraycopy(quake.waveNumber, 0, quake.waveNumber, 1, quake.waveNumber.length - 1);
@@ -132,7 +134,7 @@ public final class QuakingGround {
         if (player == null) return;
         double distance = player.distanceTo(disc);
         if (distance > SHAKE_RANGE) return;
-        float close = (float) (1.0 - distance / SHAKE_RANGE);
+        float close = MusicDiscEntity.ramp((float) (1.0 - distance / SHAKE_RANGE));
         if (waved) CameraShake.offer(Mth.lerp(close, WAVE_SHAKE, WAVE_SHAKE_NEAR), 0.45F);
         else if (disc.tickCount % 4 == 0 && CameraShake.inView(disc.getX(), disc.getY() + MusicDiscEntity.RENDER_HEIGHT, disc.getZ())
                 && player.hasLineOfSight(disc)) {
@@ -148,8 +150,7 @@ public final class QuakingGround {
         double distance = Math.sqrt(dx * dx + dz * dz);
         if (distance > PUSH_RANGE || distance < 1.0E-3) return;
         // Ramping up steeply toward the middle, faint out at the sides
-        double close = 1.0 - distance / PUSH_RANGE;
-        close *= close;
+        double close = MusicDiscEntity.ramp((float) (1.0 - distance / PUSH_RANGE));
         dx /= distance;
         dz /= distance;
         double force = PUSH * close * (player.onGround() ? 1.0 : PUSH_IN_AIR);
@@ -175,8 +176,10 @@ public final class QuakingGround {
             return drawn;
         }
         float time = disc.level().getGameTime() + partialTick;
-        float jitter = JITTER * quake.nearness;
-        float wave = WAVE * (0.5F + quake.nearness);
+        // All of it coming on along the same steep curve as its owner closes in
+        float ramp = MusicDiscEntity.ramp(quake.nearness);
+        float jitter = JITTER * ramp;
+        float wave = WAVE * ramp;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (cosmicRadius > 0.05F) cosmicRadius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, cosmicRadius);
         for (Block block : quake.blocks) {
@@ -186,7 +189,9 @@ public final class QuakingGround {
             float on = Mth.clamp((turn - TURN_OVER) / (1.0F - TURN_OVER), 0.0F, 1.0F);
             // Its own bobbing: two quicker waves of its own, up only (down would open the ground)
             float own = 0.5F + 0.25F * Mth.sin(time * block.speed() + block.phase()) + 0.25F * Mth.sin(time * block.speed2() + block.phase2());
-            float lift = on * own * jitter;
+            // (most in the middle, dying away out from it)
+            float centre = (float) Math.exp(-block.distance() / CENTER_FALLOFF);
+            float lift = on * own * jitter * centre;
             // The shockwaves running out through the ground
             for (int k = 0; k < quake.waveAt.length; k++) {
                 float since = time - quake.waveAt[k];
@@ -195,11 +200,10 @@ public final class QuakingGround {
                 if (off < -3.0F || off > 3.0F) continue;
                 if (Math.abs(off * WAVE_WIDTH) < COSMIC_FRONT) cosmic = true;
                 if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
-                float fade = 1.0F - block.distance() / (RADIUS + 2.0F);
-                lift += wave * fade * (float) Math.exp(-off * off);
+                lift += wave * centre * (float) Math.exp(-off * off);
             }
             // The middle of the ground rises up under the disc as its owner closes in
-            if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * quake.nearness * quake.nearness * (1.0F - block.distance() / CENTER_RADIUS);
+            if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * ramp * (1.0F - block.distance() / CENTER_RADIUS);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
         return drawn;
