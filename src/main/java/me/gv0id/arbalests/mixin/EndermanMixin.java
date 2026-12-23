@@ -24,12 +24,20 @@ public abstract class EndermanMixin {
     @Shadow
     protected abstract boolean teleport();
 
+    /// The disc dealing this hit, if a disc does.
+    private static @org.jetbrains.annotations.Nullable MusicDiscEntity arbalests$disc(DamageSource source) {
+        if (source.getDirectEntity() instanceof MusicDiscEntity disc) return disc;
+        return MusicDiscEntity.STRIKING;
+    }
+
     private static boolean arbalests$trueCosmicDisc(DamageSource source) {
-        return source.getDirectEntity() instanceof MusicDiscEntity disc && disc.isCosmicDisc();
+        MusicDiscEntity disc = arbalests$disc(source);
+        return disc != null && disc.isCosmicDisc();
     }
 
     private static boolean arbalests$followsDodge(DamageSource source) {
-        return source.getDirectEntity() instanceof MusicDiscEntity disc && !disc.isCosmicDisc() && (disc.isCosmic() || disc.isRevengeful());
+        MusicDiscEntity disc = arbalests$disc(source);
+        return disc != null && !disc.isCosmicDisc() && (disc.isCosmic() || disc.isRevengeful());
     }
 
     /// Where it stood when hit (to see if it teleported away).
@@ -67,12 +75,12 @@ public abstract class EndermanMixin {
                 && this.arbalests$hitFrom != null && self.position().distanceToSqr(this.arbalests$hitFrom) > 1.0) {
             // Dodged by teleporting: the disc goes with it all the same
             // (just over its head: in it, it would be hit again, and teleport again, every tick)
-            source.getDirectEntity().teleportTo(self.getX(), self.getY() + self.getBbHeight() + 0.5, self.getZ());
+            arbalests$disc(source).teleportTo(self.getX(), self.getY() + self.getBbHeight() + 0.5, self.getZ());
             return;
         }
         if (!cir.getReturnValue() || !arbalests$trueCosmicDisc(source)) return;
         if (self.level().isClientSide() || !self.isAlive()) return;
-        Entity disc = source.getDirectEntity();
+        Entity disc = arbalests$disc(source);
         if (this.teleport()) {
             // (the disc arrives just above it, still flying)
             disc.teleportTo(self.getX(), self.getY() + self.getBbHeight() * 0.6, self.getZ());

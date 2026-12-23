@@ -2478,7 +2478,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (this.level() instanceof ServerLevel serverWorld) {
             damage = EnchantmentHelper.modifyDamage(serverWorld, Objects.requireNonNull(this.getWeaponItem()), entity, damageSource, damage);
         }
-        if (Compat.hurtOrSimulate(entity, damageSource, damage) && entity instanceof LivingEntity livingEntity) {
+        if (this.strike(entity, damageSource, damage) && entity instanceof LivingEntity livingEntity) {
             this.doKnockback(livingEntity, damageSource);
             this.doPostHurtEffects(livingEntity);
         }
@@ -2605,7 +2605,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
                     net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION, 0, false, true, true));
             this.cosmicStrike();
             this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_SHATTER_CHIME, 1.0F, 0.6F);
-        } else if (Compat.hurtOrSimulate(entity, damageSource, f)) {
+        } else if (this.strike(entity, damageSource, f)) {
             if (entity.getType() == EntityType.ENDERMAN) {
                 return;
             }
@@ -2763,6 +2763,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static boolean hasRoom(Player player, ItemStack stack) {
         return player.getInventory().getFreeSlot() >= 0 || player.getInventory().getSlotWithRemainingSpace(stack) >= 0;
     }
+
+    /// The disc hitting something, now (its damage source names the one hit as the direct entity, so what is hit
+    /// learns which disc it was from here: see EndermanMixin).
+    private boolean strike(Entity entity, DamageSource source, float amount) {
+        MusicDiscEntity before = STRIKING;
+        STRIKING = this;
+        try {
+            return Compat.hurtOrSimulate(entity, source, amount);
+        } finally {
+            STRIKING = before;
+        }
+    }
+
+    /// The disc whose hit is being dealt right now (server thread), if any.
+    public static @Nullable MusicDiscEntity STRIKING;
 
     @Override
     public void playerTouch(Player player) {
