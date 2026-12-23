@@ -1,11 +1,11 @@
 {
   "textures": [
-    "arbalests:cosmic_spark_1",
-    "arbalests:cosmic_spark_2",
-    "arbalests:cosmic_spark_3",
-    "arbalests:cosmic_spark_4",
-    "arbalests:cosmic_spark_5",
-    "arbalests:cosmic_spark_6",
-    "arbalests:cosmic_spark_7"
+    "arbalests:cosmic_flash_1",
+    "arbalests:cosmic_flash_2",
+    "arbalests:cosmic_flash_3",
+    "arbalests:cosmic_flash_4",
+    "arbalests:cosmic_flash_5",
+    "arbalests:cosmic_flash_6",
+    "arbalests:cosmic_flash_7"
   ]
 }

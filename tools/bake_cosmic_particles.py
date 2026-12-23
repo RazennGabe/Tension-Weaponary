@@ -38,6 +38,7 @@ COSMIC_PARTICLES = [
     "cosmic_ring",
     "cosmic_spark",
     "cosmic_strike",
+    "return_cosmic_flash",
     "ender_gust",
     "ender_trail",
     "small_cosmic_boom",
