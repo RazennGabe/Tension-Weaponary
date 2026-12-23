@@ -19,7 +19,8 @@ public final class CosmicClaim {
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
     public static final int SECOND_GROW = 30;
-    public static final float SECOND_MAX = 160.0F;
+    /// (past the furthest layer, so it holds all of them until it closes in)
+    public static final float SECOND_MAX = 220.0F;
     /// How long each closes in for (ticks), and when each is closed (the second circle, then the layers out).
     public static final int CLOSING = 50;
     public static final int SECOND_CLOSED = LAND - 30;
