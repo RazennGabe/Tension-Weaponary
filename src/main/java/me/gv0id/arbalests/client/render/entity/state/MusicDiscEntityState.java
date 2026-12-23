@@ -22,6 +22,10 @@ public class MusicDiscEntityState extends EntityRenderState {
     /// Its trails that are in water, drawn by the renderer so they show through the water's surface.
     public java.util.List<me.gv0id.arbalests.client.particles.RibbonTrailParticle> wetTrails = java.util.List.of();
     public float partialTick;
+    /// The quaking ground round a waiting Cosmic Disc, and where the disc is drawn from (to place it).
+    public java.util.List<me.gv0id.arbalests.client.render.QuakingGround.Drawn> quake = java.util.List.of();
+    public net.minecraft.world.phys.Vec3 at = net.minecraft.world.phys.Vec3.ZERO;
+    public int[] quakeLight = new int[0];
     /// Drawn as the cosmic disc through the cosmic shader.
     public boolean cosmicShader;
     /// A Cosmic Disc: a plain green shadow in place of the halo.

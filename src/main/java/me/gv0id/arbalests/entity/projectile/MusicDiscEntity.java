@@ -100,6 +100,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final EntityDataAccessor<Boolean> CURVING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Brought before its owner by their Cosmic Compass: it hangs there, still, for a while.
     private static final EntityDataAccessor<Boolean> HOVERING = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
+    /// Counts a waiting Cosmic Disc's shockwaves, so clients make the ground round it jump with each.
+    private static final EntityDataAccessor<Integer> RESTING_WAVES = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.INT);
+    /// Client: the ground round a waiting Cosmic Disc quakes (set by the client, a no-op on servers).
+    public static java.util.function.Consumer<MusicDiscEntity> QUAKE_TICK = disc -> {};
+    public static java.util.function.Consumer<MusicDiscEntity> QUAKE_FORGET = disc -> {};
     /// A Cosmic Disc just made: it only falls, and nothing but its owner picking it up does anything to it.
     private static final EntityDataAccessor<Boolean> INERT = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     /// Client: whether it was coming back last tick (it flashes as it turns back).
@@ -1288,7 +1293,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// How near the owner of this (resting) Cosmic Disc is: 0 at OWNER_NEAR blocks or further (or not here), up to 1
     /// on top of it.
-    private float ownerNearness() {
+    public int restingWaveCount() {
+        return this.getEntityData().get(RESTING_WAVES);
+    }
+
+    public float ownerNearness() {
         java.util.UUID owner = CosmicDiscs.owner(this.getStack());
         Player player = owner == null ? null : this.level().getPlayerByUUID(owner);
         if (player == null || player.isSpectator()) return 0.0F;
@@ -1309,6 +1318,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
         this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.6F), 0xFFFFFF);
         this.cueShake();
+        this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
         this.endFlashSound(0.3F + near * 0.5F);
     }
 
@@ -1679,6 +1689,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             if ((this.isCosmic() || this.isCosmicDisc()) && this.inGroundTime < 1 && !this.isInert()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
             if (this.isInert() && this.isCosmicDisc()) this.restingSparks();
+            QUAKE_TICK.accept(this);
             if (this.isCosmic() && !this.cosmicAmbient) COSMIC_AMBIENT.accept(this);
             this.cosmicAmbient = this.isCosmic();
             if (this.heardCues < 0) this.heardCues = this.getEntityData().get(SONG_CUES);
@@ -2548,6 +2559,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void onClientRemoval() {
         super.onClientRemoval();
         SONG_FORGET.accept(this);
+        QUAKE_FORGET.accept(this);
     }
 
     /// Sends the changed speed to clients right away.
@@ -2926,6 +2938,18 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     private static final float CLAIM_AIM_RADIUS = 0.6F;
 
+    /// A waiting Cosmic Disc draws the quaking ground round it: it is drawn while any of that is in view.
+    public net.minecraft.world.phys.AABB cullingBox() {
+        return this.isInert() && this.isCosmicDisc() ? this.getBoundingBox().inflate(4.0, 4.0, 4.0) : this.getBoundingBox();
+    }
+
+    //? if <1.21.2 {
+    /*@Override
+    public net.minecraft.world.phys.AABB getBoundingBoxForCulling() {
+        return this.isInert() && this.isCosmicDisc() ? this.cullingBox() : super.getBoundingBoxForCulling();
+    }
+    *///?}
+
     /// A new Cosmic Disc waiting where it was made can be aimed at (to claim it with a right click).
     @Override
     public boolean isPickable() {
@@ -3229,6 +3253,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(INERT, false);
         builder.define(COMING_BACK, false);
         builder.define(HOVERING, false);
+        builder.define(RESTING_WAVES, 0);
         builder.define(COMING_BACK_COSMIC, false);
     }
 

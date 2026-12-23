@@ -69,6 +69,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         super.render(musicDiscEntityState, matrixStack, vertexConsumerProvider, i);
         //?}
         this.drawWetTrails(musicDiscEntityState, vertexConsumerProvider);
+        if (!musicDiscEntityState.quake.isEmpty()) this.drawQuake(musicDiscEntityState, matrixStack, vertexConsumerProvider);
         matrixStack.pushPose();
 
         matrixStack.translate(0, MusicDiscEntity.RENDER_HEIGHT, 0);
@@ -232,5 +233,63 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.special = musicDiscEntity.isSpecial();
         musicDiscEntityState.wetTrails = me.gv0id.arbalests.client.particles.RibbonTrailParticle.wetTrails(musicDiscEntity);
         musicDiscEntityState.partialTick = f;
+        musicDiscEntityState.quake = me.gv0id.arbalests.client.render.QuakingGround.drawn(musicDiscEntity, f);
+        musicDiscEntityState.at = musicDiscEntity.getPosition(f);
+        if (!musicDiscEntityState.quake.isEmpty()) {
+            int[] light = new int[musicDiscEntityState.quake.size()];
+            for (int k = 0; k < light.length; k++) {
+                net.minecraft.core.BlockPos above = musicDiscEntityState.quake.get(k).pos().above();
+                // (from 26.1 the block is lit from the level as it is drawn)
+                //? if <26.1 {
+                light[k] = net.minecraft.client.renderer.LevelRenderer.getLightColor(musicDiscEntity.level(), above);
+                //?}
+            }
+            musicDiscEntityState.quakeLight = light;
+        }
+    }
+
+    //? if >=26.3 {
+    /*@Override
+    protected net.minecraft.world.phys.AABB getBoundingBoxForCulling(MusicDiscEntity disc, float partialTick) {
+        return disc.isInert() && disc.isCosmicDisc() ? disc.cullingBox() : super.getBoundingBoxForCulling(disc, partialTick);
+    }
+    *///?} else if >=1.21.2 {
+    @Override
+    protected net.minecraft.world.phys.AABB getBoundingBoxForCulling(MusicDiscEntity disc) {
+        return disc.isInert() && disc.isCosmicDisc() ? disc.cullingBox() : super.getBoundingBoxForCulling(disc);
+    }
+    //?}
+
+    /// The quaking ground round a waiting Cosmic Disc (see QuakingGround), each block where it is, lifted.
+    //? if >=1.21.9 {
+    /*private void drawQuake(MusicDiscEntityState state, PoseStack poseStack, net.minecraft.client.renderer.SubmitNodeCollector collector) {
+    *///?} else {
+    private void drawQuake(MusicDiscEntityState state, PoseStack poseStack, MultiBufferSource buffers) {
+    //?}
+        for (int k = 0; k < state.quake.size(); k++) {
+            me.gv0id.arbalests.client.render.QuakingGround.Drawn block = state.quake.get(k);
+            poseStack.pushPose();
+            poseStack.translate(block.pos().getX() - state.at.x, block.pos().getY() + block.lift() - state.at.y, block.pos().getZ() - state.at.z);
+            //? if >=26.1 {
+            /*net.minecraft.client.renderer.block.MovingBlockRenderState moving = new net.minecraft.client.renderer.block.MovingBlockRenderState();
+            net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+            moving.randomSeedPos = block.pos();
+            moving.blockPos = block.pos().above();
+            moving.blockState = block.state();
+            moving.biome = level.getBiome(block.pos());
+            moving.cardinalLighting = level.cardinalLighting();
+            moving.lightEngine = level.getLightEngine();
+            //? if >=26.2 {
+            collector.submitMovingBlock(poseStack, moving, 0);
+            //?} else {
+            /^collector.submitMovingBlock(poseStack, moving);
+            ^///?}
+            *///?} else if >=1.21.9 {
+            /*collector.submitBlock(poseStack, block.state(), state.quakeLight[k], OverlayTexture.NO_OVERLAY, 0);
+            *///?} else {
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block.state(), poseStack, buffers, state.quakeLight[k], OverlayTexture.NO_OVERLAY);
+            //?}
+            poseStack.popPose();
+        }
     }
 }
