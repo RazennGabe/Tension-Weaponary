@@ -14,7 +14,7 @@ package me.gv0id.arbalests.entity.projectile;
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
 public final class CosmicClaim {
-    public static final int LAND = 114;
+    public static final int LAND = 120;
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
@@ -41,8 +41,6 @@ public final class CosmicClaim {
     public static final double SHELL_QUICKENS = 0.7;
     /// The Veil, quicker than that (of what it would take).
     public static final double VEIL_TIME = 0.5;
-    /// The one that turns the colours round is far quicker than any (the same way).
-    public static final double INVERT_TIME = 0.12;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
     /// fading in round the Veil.
@@ -85,8 +83,7 @@ public final class CosmicClaim {
     private static float[] closes() {
         double[] at = new double[LAYERS + 2];
         for (int k = -1; k < LAYERS; k++) {
-            // (the ones after the quick one go on from the ones before it)
-            at[k + 2] = at[k + 1] + (k == INVERTS ? INVERT_TIME : k < 0 ? VEIL_TIME : Math.pow(SHELL_QUICKENS, k < INVERTS ? k + 1 : k));
+            at[k + 2] = at[k + 1] + (k < 0 ? VEIL_TIME : Math.pow(SHELL_QUICKENS, k + 1));
         }
         float[] closes = new float[LAYERS + 2];
         for (int k = 0; k < closes.length; k++) closes[k] = (float) (LAND * at[k] / at[LAYERS + 1]);
