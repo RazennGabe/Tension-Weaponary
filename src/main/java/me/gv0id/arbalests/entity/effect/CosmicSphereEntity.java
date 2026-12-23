@@ -317,7 +317,7 @@ public class CosmicSphereEntity extends Entity {
     /// When its border touched this client's player (ticks old; below 0: not yet).
     private float touched = -1.0F;
 
-    /// Flings this client's player up from when its border touches them, and shoves them as its far shockwave gets to them (see CosmicForces).
+    /// Flings this client's player up and back from when its border touches them, and shoves them as its far shockwave gets to them (see CosmicForces).
     private void move() {
         net.minecraft.world.entity.player.Player player = net.minecraft.client.Minecraft.getInstance().player;
         if (player == null) return;
@@ -326,7 +326,10 @@ public class CosmicSphereEntity extends Entity {
             this.shoved = true;
             if (moves) me.gv0id.arbalests.util.CosmicForces.shove(this.centre, player);
         }
-        if (this.touched < 0.0F && me.gv0id.arbalests.util.CosmicForces.touches(player.position().distanceTo(this.centre), this.tickCount)) this.touched = this.tickCount;
+        if (this.touched < 0.0F && me.gv0id.arbalests.util.CosmicForces.touches(player.position().distanceTo(this.centre), this.tickCount)) {
+            this.touched = this.tickCount;
+            if (moves) me.gv0id.arbalests.util.CosmicForces.thrown(this.centre, player);
+        }
         if (moves && this.touched >= 0.0F) me.gv0id.arbalests.util.CosmicForces.sphere(this.tickCount - this.touched, player);
     }
 

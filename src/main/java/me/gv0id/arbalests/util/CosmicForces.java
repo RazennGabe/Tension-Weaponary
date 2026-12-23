@@ -14,8 +14,8 @@ import net.minecraft.world.phys.Vec3;
 
 /// What a waiting or claimed Cosmic Disc does to how things move round it. Waiting: things weigh less near it. As it comes
 /// down: its owner is drawn in and all else pushed out, and right by it things float slowly up; not once it has touched
-/// down. As it goes off: whatever the starfield's border (see CosmicSphereEntity) touches is flung up a few blocks at
-/// once, hangs there a moment and is let go; and the far shockwave shoves whatever it passes.
+/// down. As it goes off: whatever the starfield's border (see CosmicSphereEntity) touches is flung up a few blocks and
+/// back from it at once, hangs there a moment and is let go; and the far shockwave shoves whatever it passes.
 /// Each player's own game moves them (see QuakingGround and CosmicSphereEntity), the server all else.
 public final class CosmicForces {
     /// How far off it draws in and pushes out as it comes down, and lifts (blocks); how fast at most (blocks a tick), and
@@ -34,6 +34,8 @@ public final class CosmicForces {
     private static final float HANGS = 26.0F;
     private static final double LETS_GO = 3.0;
     private static final float WORN_OFF = HANGS + 12.0F;
+    /// How far back from the middle it throws them meanwhile (blocks).
+    private static final double THROWS = 6.0;
     /// How far behind the border things may still be touched by it: as far as they get in a tick, about (blocks).
     private static final double TOUCHES = 8.0;
     /// When a claim has nothing more to do to how things move (ticks): the last it touched have been let go.
@@ -97,6 +99,17 @@ public final class CosmicForces {
     /// Whether the border of the starfield of an explosion this many ticks old is touching something this far out.
     public static boolean touches(double distance, float age) {
         return distance <= CosmicSphereEntity.radiusAt(age) && distance >= CosmicSphereEntity.radiusAt(age - 1.0F) - TOUCHES;
+    }
+
+    /// The starfield's border touching something: throws it back from the middle, sideways only (sphere() has it go up).
+    public static void thrown(Vec3 centre, Entity entity) {
+        double dx = entity.getX() - centre.x, dz = entity.getZ() - centre.z, out = Math.sqrt(dx * dx + dz * dz);
+        if (entity.getGravity() <= 0.0 || out < 1.0E-3) return;
+        // How far it gets in all for each block a tick it sets off at: slowed by the ground it leaves for a tick, then the air
+        double carries = entity.onGround() ? 1.0 + KEEPS_GROUND / (1.0 - KEEPS_AIR) : 1.0 / (1.0 - KEEPS_AIR);
+        // (what the air hardly slows gets there about as it is back down)
+        if (!(entity instanceof net.minecraft.world.entity.LivingEntity living) || living.isFallFlying()) carries = 30.0;
+        entity.setDeltaMovement(entity.getDeltaMovement().add(dx / out * THROWS / carries, 0.0, dz / out * THROWS / carries));
     }
 
     /// Flings something up for a tick, or keeps it hanging there, this long after that border touched it (ticks).
@@ -198,7 +211,10 @@ public final class CosmicForces {
                 tell(entity);
             }
             Float at = touched.get(entity);
-            if (at == null && touches(distance, age)) touched.put(entity, at = age);
+            if (at == null && touches(distance, age)) {
+                touched.put(entity, at = age);
+                thrown(centre, entity);
+            }
             if (at != null && age - at < WORN_OFF && feels(entity)) {
                 sphere(age - at, entity);
                 if (entity.tickCount % 4 == 0) tell(entity);
