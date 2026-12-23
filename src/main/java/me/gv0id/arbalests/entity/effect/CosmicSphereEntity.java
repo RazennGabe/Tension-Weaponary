@@ -14,7 +14,8 @@ import net.minecraft.nbt.CompoundTag;
 //?}
 
 /// Client-only: the last shockwave of a Cosmic Disc being claimed (see CosmicClaim). A band of the end's starfield
-/// sweeps out over the ground from where it lay, white at both its edges, a dark sphere just past its outer edge: its
+/// sweeps out over the ground from where it lay, white at both its edges, its wall just past its outer edge, starfield from
+/// outside and black from within: its
 /// outer edge grows out first, every block it takes in showing the starfield, then its inner edge sets off after it,
 /// faster, putting everything back, and catches it up just as it gets as far as it goes: the band closes, and it is gone.
 /// Drawn by CosmicSphereRenderer. Never saved, never sent.
@@ -27,7 +28,40 @@ public class CosmicSphereEntity extends Entity {
     public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, MAX_RADIUS / SPEED);
     /// The last of it, both edges and the dark sphere fading as they meet (ticks), and when it is gone.
     public static final int FADING = 5;
-    public static final int GONE = (int) Math.ceil(MEET);
+    /// The far shockwave, a ring of starfield after it: when it sets off (ticks), how far it runs (blocks) and how long it
+    /// takes (ticks), how steeply it speeds up; and how far either side its ring reaches (blocks, and a share of how far
+    /// out it is), thinning away over the last of it.
+    public static final int FAR_AFTER = 20;
+    public static final float FAR_SIZE = 4000.0F;
+    public static final float FAR_TIME = 400.0F;
+    public static final float FAR_K = 4.0F;
+    public static final float FAR_HALF = 2.0F;
+    public static final float FAR_THICKENS = 0.03F;
+    public static final int GONE = (int) Math.ceil(Math.max(MEET, FAR_AFTER + FAR_TIME));
+    /// The furthest its blocks are looked for, where they are drawn one by one.
+    private static final float SCANNED = MAX_RADIUS;
+    /// Its middle. The entity itself stays by the camera: it runs and is drawn wherever that is, however far off its
+    /// middle is and whether anything is loaded there.
+    public net.minecraft.world.phys.Vec3 centre = net.minecraft.world.phys.Vec3.ZERO;
+
+    private void follow() {
+        net.minecraft.world.phys.Vec3 eye = me.gv0id.arbalests.client.render.CameraShake.eye();
+        this.setPos(eye.x, eye.y, eye.z);
+        this.xo = this.xOld = this.getX();
+        this.yo = this.yOld = this.getY();
+        this.zo = this.zOld = this.getZ();
+    }
+
+    /// How far out the middle of the far shockwave's ring is (blocks; below 0 when there is none), and how far either side.
+    public float farRadius(float partialTick) {
+        float s = (this.tickCount + partialTick - FAR_AFTER) / FAR_TIME;
+        return s <= 0.0F || s >= 1.0F ? -1.0F : FAR_SIZE * (float) (Math.expm1(FAR_K * s) / Math.expm1(FAR_K));
+    }
+
+    public float farHalf(float partialTick) {
+        float s = (this.tickCount + partialTick - FAR_AFTER) / FAR_TIME;
+        return (FAR_HALF + FAR_THICKENS * this.farRadius(partialTick)) * Math.min(1.0F, Math.min(s * 20.0F, (1.0F - s) * 4.0F));
+    }
     /// The whole blocks taken in so far (those at the surface: the others can't be seen), nearest first; those before
     /// cleared are put back. Where each is, how far out its middle is, and its sides open to the air (a bit for each
     /// Direction, by its 3D data value).
@@ -60,9 +94,11 @@ public class CosmicSphereEntity extends Entity {
         CosmicSphereEntity entity = new CosmicSphereEntity(ModEntityType.COSMIC_SPHERE, level);
         entity.setId(nextId--);
         if (nextId > -1_000_100) nextId = -2_000_000;
-        entity.setPos(x, y, z);
+        entity.centre = new net.minecraft.world.phys.Vec3(x, y, z);
+        entity.follow();
         level.addEntity(entity);
         ALIVE.add(entity);
+        me.gv0id.arbalests.client.particles.cosmic.CosmicBoomEmiterParticle.claimed(level, x, y, z);
     }
 
     /// Those there are now.
@@ -103,7 +139,8 @@ public class CosmicSphereEntity extends Entity {
             this.discard();
             return;
         }
-        float radius = this.radius(0.0F);
+        this.follow();
+        float radius = Math.min(SCANNED, this.radius(0.0F));
         // (its blocks aren't needed where it is drawn over the whole screen)
         if (radius > this.scanned && this.level().isClientSide() && !me.gv0id.arbalests.client.render.StarfieldPass.active()) {
             this.takeIn(this.scanned, radius);
@@ -113,14 +150,14 @@ public class CosmicSphereEntity extends Entity {
     }
 
     private float distance(int x, int y, int z) {
-        double ox = x + 0.5 - this.getX(), oy = y + 0.5 - this.getY(), oz = z + 0.5 - this.getZ();
+        double ox = x + 0.5 - this.centre.x, oy = y + 0.5 - this.centre.y, oz = z + 0.5 - this.centre.z;
         return (float) Math.sqrt(ox * ox + oy * oy + oz * oz);
     }
 
     /// Takes in what can be seen of the ground from inner (exclusive) to outer blocks out, nearest first. Only the
     /// columns between the two are looked at, each from its top down to the lowest of the ones next to it.
     private void takeIn(float inner, float outer) {
-        BlockPos centre = this.blockPosition();
+        BlockPos centre = BlockPos.containing(this.centre);
         int reach = (int) Math.floor(outer);
         double in2 = inner < 0.0F ? -1.0 : inner * (double) inner, out2 = outer * (double) outer;
         List<Found> found = this.pending;

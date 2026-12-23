@@ -168,6 +168,13 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
     vec4 from = Forward * vec4(place, 1.0);
     if (from.w < 0.01) return false;
     vec2 at = (from.xy / from.w * 0.5 + 0.5) * size;
+    // (two pixels beside it nearer than the side it seems to be on: a corner between others, not a side at all)
+    int nearer = 0;
+    for (int k = 0; k < 4; k++) {
+        ivec2 by = clamp(pixel + ivec2[](ivec2(1, 0), ivec2(-1, 0), ivec2(0, 1), ivec2(0, -1))[k], ivec2(0), ivec2(size) - 1);
+        if (dot(world(by, texelFetch(Sampler0, by, 0).r) - raw, out_of) > error) nearer++;
+    }
+    if (nearer > 1) return false;
     for (int k = 0; k < 3; k++) {
         if (ways[k] < 0.5) continue;
         for (float side = -1.0; side < 2.0; side += 2.0) {
@@ -177,11 +184,17 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
             vec4 to = Forward * vec4(place + beside, 1.0);
             if (to.w < 0.01) continue;
             vec2 next = (to.xy / to.w * 0.5 + 0.5) * size;
-            float far = distance(next, at), reach = 1.0 / PIXELS;
+            // (how far that is across the edge, as it runs on the screen)
+            vec3 run = (1.0 - abs(out_of)) * (1.0 - abs(sign(beside))) / PIXELS;
+            vec4 on = Forward * vec4(place + run, 1.0);
+            vec2 edge = on.w < 0.01 ? vec2(0.0) : (on.xy / on.w * 0.5 + 0.5) * size - at;
+            vec2 over = length(edge) < 1.0e-4 ? normalize(next - at + 1.0e-6) : normalize(vec2(-edge.y, edge.x));
+            if (dot(over, next - at) < 0.0) over = -over;
+            float far = dot(over, next - at), reach = 1.0 / PIXELS;
             if (far < 1.0e-4) continue;
             if (far < 1.5) {
                 // (a block's pixel is too thin there to tell: a pixel of the screen instead)
-                next = vec2(pixel) + 0.5 + (next - at) * 1.5 / far;
+                next = vec2(pixel) + 0.5 + over * 1.5;
                 reach *= 1.5 / far;
             } else {
                 // (where blocks and halves of them end: not every hole in a leaf)

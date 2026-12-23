@@ -23,12 +23,14 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         public List<CosmicSphereEntity.Odd> odd = List.of();
         public int from, to;
         public double cx, cy, cz;
+        /// Its middle, from where the entity is (by the camera).
+        public double ox, oy, oz;
         public float radius, clearRadius, outer, inner;
     }
 
     /// How finely the spheres are drawn (around, and from top to bottom).
-    private static final int SEGMENTS = 48;
-    private static final int RINGS = 24;
+    private static final int SEGMENTS = 96;
+    private static final int RINGS = 48;
 
     /// How much bigger than the block itself its starfield copy is drawn (so it covers it).
     private static final float COVER = 1.004F;
@@ -54,7 +56,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         state.from = entity.cleared;
         state.to = entity.count;
         if (me.gv0id.arbalests.client.render.StarfieldPass.active()) {
-            // (all but the dark sphere drawn already: see StarfieldPass)
+            // (all but its wall drawn already: see StarfieldPass)
             state.to = state.from;
             state.odd = List.of();
         }
@@ -62,9 +64,12 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         state.clearRadius = entity.clearRadius(partialTick);
         state.outer = entity.outerShows(partialTick);
         state.inner = entity.innerShows(partialTick);
-        state.cx = entity.getX();
-        state.cy = entity.getY();
-        state.cz = entity.getZ();
+        state.cx = entity.centre.x;
+        state.cy = entity.centre.y;
+        state.cz = entity.centre.z;
+        state.ox = state.cx - entity.getX();
+        state.oy = state.cy - entity.getY();
+        state.oz = state.cz - entity.getZ();
     }
 
     // Always drawn (its blocks reach far past its own box)
@@ -84,13 +89,16 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     //? if >=1.21.9 {
     /*public void submit(State state, PoseStack poseStack, net.minecraft.client.renderer.SubmitNodeCollector out, net.minecraft.client.renderer.state.CameraRenderState cameraState) {
         // The blocks' open sides as plain cubes: the band through our cosmic shader where it runs (vanilla's end portal
-        // otherwise), its edges white (added on), and the dark sphere just past the outer edge
+        // otherwise), its edges white (added on), and its wall just past the outer edge
         var band = me.gv0id.arbalests.client.particles.CosmicParticles.useShader() ? ClientCompat.endCutout(STARFIELD_MASK) : ClientCompat.endPortal();
+        poseStack.pushPose();
+        poseStack.translate(state.ox, state.oy, state.oz);
         out.submitCustomGeometry(poseStack, band, (pose, v) -> cubes(state, pose.pose(), v, false));
         out.submitCustomGeometry(poseStack, ClientCompat.lightning(), (pose, v) -> cubes(state, pose.pose(), v, true));
+        poseStack.popPose();
         if (state.outer > 0.0F) {
-            int alpha = (int) (DARK * state.outer);
-            out.submitCustomGeometry(poseStack, ClientCompat.darkQuads(), (pose, v) -> sphere(v, pose.pose(), state.radius + DARK_PAST, alpha));
+            boolean within = within(state);
+            out.submitCustomGeometry(poseStack, within ? ClientCompat.darkQuads() : band, (pose, v) -> wall(v, pose.pose(), state, within));
         }
     }
     *///?} else {
@@ -98,6 +106,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         // The band itself through our cosmic shader where it runs (vanilla's end portal otherwise); its edges white
         net.minecraft.client.renderer.RenderType band = me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
                 ? ClientCompat.endCutout(STARFIELD_MASK) : ClientCompat.endPortal();
+        poseStack.pushPose();
+        poseStack.translate(state.ox, state.oy, state.oz);
         cubes(state, poseStack.last().pose(), buffers.getBuffer(band), false);
         cubes(state, poseStack.last().pose(), buffers.getBuffer(ClientCompat.lightning()), true);
         // The plants and such, by their models (near enough to tell)
@@ -116,10 +126,11 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
             net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(odd.state(), poseStack, into, 0xF000F0, OverlayTexture.NO_OVERLAY);
             poseStack.popPose();
         }
-        // The dark sphere just past the outer edge, its inside face showing too
+        poseStack.popPose();
+        // Its wall just past the outer edge
         if (state.outer > 0.0F) {
-            int alpha = (int) (DARK * state.outer);
-            sphere(buffers.getBuffer(ClientCompat.darkQuads()), poseStack.last().pose(), state.radius + DARK_PAST, alpha);
+            boolean within = within(state);
+            wall(buffers.getBuffer(within ? ClientCompat.darkQuads() : band), poseStack.last().pose(), state, within);
         }
     }
 
@@ -127,10 +138,13 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
 
     /// All black: the cosmic shader shows the starfield over all of it.
     private static final net.minecraft.resources.ResourceLocation STARFIELD_MASK = me.gv0id.arbalests.Arbalests.identifierOf("textures/misc/starfield_mask.png");
-    /// How deep the white edges are (blocks); how dark the sphere past the outer edge is (0-255), and how far past it.
+    /// How deep the white edges are (blocks); how far past the outer edge its wall is.
     private static final double EDGE = 1.2;
-    private static final int DARK = 150;
-    private static final float DARK_PAST = 1.0F;
+    private static final float WALL_PAST = 1.0F;
+    /// How much more is made of its wall far off (0: none, 1: as big on the screen however far).
+    private static final double EXAGGERATED = 0.8;
+    /// Its wall from within: black, a little green.
+    private static final int DARK_RED = 1, DARK_GREEN = 9, DARK_BLUE = 4;
 
     /// How white a block of the band this far out is: at its edges, as much as they still show (0 elsewhere).
     private static float whiteness(State state, double distance) {
@@ -248,24 +262,49 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
 
     //?}
 
-    /// A sphere of radius r round the origin, both faces (so it shows from inside as well), black at this alpha.
-    private static void sphere(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, float r, int alpha) {
+    /// Whether the camera is within its wall.
+    private static boolean within(State state) {
+        ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
+        double r = state.radius + WALL_PAST;
+        return sight.x() * sight.x() + sight.y() * sight.y() + sight.z() * sight.z() < r * r;
+    }
+
+    /// Its wall: the starfield from outside, black from within. Further off than anything is drawn, it is brought nearer
+    /// and smaller, looking the same: seen from anywhere. At the end it goes piece by piece.
+    private static void wall(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state, boolean within) {
+        ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
+        int chunks = net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+        double r = state.radius + WALL_PAST, away = Math.sqrt(sight.x() * sight.x() + sight.y() * sight.y() + sight.z() * sight.z());
+        // (from too far off to see the ground it goes over, it is made more of, the more the further off)
+        double plain = CosmicSphereEntity.MAX_RADIUS + chunks;
+        if (away > plain) r = Math.min(away * 0.95, r * Math.pow(away / plain, EXAGGERATED));
+        // (what is drawn stops four times as far off as the chunks do)
+        double nearer = Math.min(1.0, chunks * 3.5 / (away + r));
         for (int i = 0; i < RINGS; i++) {
             double a0 = Math.PI * i / RINGS - Math.PI / 2, a1 = Math.PI * (i + 1) / RINGS - Math.PI / 2;
             for (int j = 0; j < SEGMENTS; j++) {
+                if (!within && state.outer < 1.0F && ((i * 73856093 ^ j * 19349663) >>> 4) % 97 / 97.0F >= state.outer) continue;
                 double b0 = 2 * Math.PI * j / SEGMENTS, b1 = 2 * Math.PI * (j + 1) / SEGMENTS;
-                float[] p00 = point(r, a0, b0), p01 = point(r, a0, b1), p11 = point(r, a1, b1), p10 = point(r, a1, b0);
-                vertex(out, pose, p00, alpha); vertex(out, pose, p01, alpha); vertex(out, pose, p11, alpha); vertex(out, pose, p10, alpha);
-                vertex(out, pose, p10, alpha); vertex(out, pose, p11, alpha); vertex(out, pose, p01, alpha); vertex(out, pose, p00, alpha);
+                if (!within) {
+                    // (only what of it faces the camera)
+                    double a = (a0 + a1) / 2, b = (b0 + b1) / 2;
+                    if (Math.cos(a) * Math.cos(b) * sight.x() + Math.sin(a) * sight.y() + Math.cos(a) * Math.sin(b) * sight.z() < r - r * 0.01 - 1.0) continue;
+                }
+                float[] p00 = point(state, sight, r, nearer, a0, b0), p01 = point(state, sight, r, nearer, a0, b1);
+                float[] p11 = point(state, sight, r, nearer, a1, b1), p10 = point(state, sight, r, nearer, a1, b0);
+                // (both ways round: whichever way it is seen from)
+                for (float[] p : new float[][] {p00, p01, p11, p10, p10, p11, p01, p00}) {
+                    if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.outer));
+                    else corner(out, pose, 0, p[0], p[1], p[2]);
+                }
             }
         }
     }
 
-    private static float[] point(float r, double a, double b) {
-        return new float[] {(float) (r * Math.cos(a) * Math.cos(b)), (float) (r * Math.sin(a)), (float) (r * Math.cos(a) * Math.sin(b))};
-    }
-
-    private static void vertex(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, float[] p, int alpha) {
-        out.addVertex(pose, p[0], p[1], p[2]).setColor(0, 0, 0, alpha);
+    /// A point of its wall, from where the entity is.
+    private static float[] point(State state, ClientCompat.Sight sight, double r, double nearer, double a, double b) {
+        double x = r * Math.cos(a) * Math.cos(b), y = r * Math.sin(a), z = r * Math.cos(a) * Math.sin(b);
+        return new float[] {(float) (state.ox + sight.x() + (x - sight.x()) * nearer), (float) (state.oy + sight.y() + (y - sight.y()) * nearer),
+                (float) (state.oz + sight.z() + (z - sight.z()) * nearer)};
     }
 }

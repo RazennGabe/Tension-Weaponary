@@ -51,6 +51,26 @@ public class CosmicBoomEmiterParticle extends NoRenderParticle {
         }
     }
 
+    /// The flash and shake of a Cosmic Disc claimed (see CosmicSphereEntity): the further off it is, the more is made of
+    /// it, all of that from FAR_MOST blocks on. Far off it stands in nearer by, as a far explosion does.
+    private static final double FAR_LEAST = 64.0, FAR_MOST = 2000.0;
+
+    public static void claimed(ClientLevel level, double x, double y, double z) {
+        net.minecraft.world.phys.Vec3 eye = me.gv0id.arbalests.client.render.CameraShake.eye();
+        net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(x, y, z).subtract(eye);
+        double distance = to.length();
+        float far = (float) Math.max(0.0, Math.min(1.0, Math.log(Math.max(1.0, distance) / FAR_LEAST) / Math.log(FAR_MOST / FAR_LEAST)));
+        me.gv0id.arbalests.client.render.CameraShake.offer(3.0F + 3.0F * far, 0.8F + 1.2F * far);
+        if (distance <= FAR_LEAST) return;
+        net.minecraft.world.phys.Vec3 at = eye.add(to.scale(Math.min(1.0, FarFactory.PROXY_DISTANCE / distance)));
+        net.minecraft.client.particle.ParticleEngine engine = net.minecraft.client.Minecraft.getInstance().particleEngine;
+        for (SimpleParticleType type : new SimpleParticleType[] {ModParticles.COSMIC_EXPANDING_BOOM, ModParticles.COSMIC_BOOM}) {
+            Particle boom = engine.createParticle(type, at.x, at.y, at.z, 0.0, 0.0, 0.0);
+            if (boom != null) boom.scale(1.5F + 3.5F * far);
+        }
+        engine.add(new CosmicBoomEmiterParticle(level, at.x, at.y, at.z, 3.0 + 12.0 * far, 6 + (int) (8 * far), 0, false));
+    }
+
     /// Seen from far off: the explosion stands in as a small cosmic explosion no further than PROXY_DISTANCE from the
     /// camera, along the way to the real one, so it keeps a least size on screen and shows whether or not its chunk is
     /// loaded (or within the far plane). A portal's is always the small one, wherever it is.

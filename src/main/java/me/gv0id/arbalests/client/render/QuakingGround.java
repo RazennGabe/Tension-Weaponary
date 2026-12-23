@@ -311,7 +311,7 @@ public final class QuakingGround {
     private static float swallowed(MusicDiscEntity disc, float partialTick) {
         float radius = 0.0F;
         for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(disc.level())) {
-            if (sphere.position().distanceToSqr(disc.position()) < 9.0) radius = Math.max(radius, sphere.radius(partialTick));
+            if (sphere.centre.distanceToSqr(disc.position()) < 9.0) radius = Math.max(radius, sphere.radius(partialTick));
         }
         return radius;
     }

@@ -3162,7 +3162,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         if (this.claimGets(CosmicClaim.EXPAND, t)) {
             // All of it closed in on it: a band of starfield sweeps out over the ground
-            Compat.sendFar(level, ModParticles.COSMIC_SPHERE, this.getX(), this.getY() + 0.5, this.getZ(), 1, 0, 0, 0, 0);
+            // (for everyone there, however far)
+            Vec3 middle = this.position().add(0.0, 0.5, 0.0);
+            me.gv0id.arbalests.util.CosmicPortal.send(level, ModParticles.COSMIC_SPHERE, middle, -1.0);
             this.endFlashSound(1.2F);
         }
         if (this.claimGets(CosmicClaim.FLY - 1, t)) {
