@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cosmic Disc effect tuner</title>
+<meta name="claude:search" content="A 2D tuner for the True Cosmic Disc's claim effects in a Minecraft mod. Scrub or play a timeline, drag a viewer marker, and adjust every timing, radius and strength with sliders while a top-down map and a side cut redraw live. Copy the values out as Java constants.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0d0a14;--panel:#171222;--line:#2c2340;--ink:#ece6f7;--dim:#a397b8;--stone:#dbd49b;--accent:#e04cff;--green:#3dff8a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Outfit,system-ui,sans-serif;overflow-x:clip}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;padding:14px 18px 4px}
+h1{font-size:28px;line-height:1.05;margin:0;font-weight:800}
+header p{margin:0;color:var(--dim)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:10px 18px 24px}
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr)}}
+.views{display:grid;gap:10px}
+canvas{display:block;width:100%;background:#07050c;border:1px solid var(--line);border-radius:10px;touch-action:none}
+#top{aspect-ratio:1/1;max-height:72vh}
+#side{aspect-ratio:3/1}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
+.bar input[type=range]{flex:1 1 220px}
+button,select{font:inherit;color:var(--ink);background:#251c37;border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.phase{font-weight:600;color:var(--stone);min-width:12em}
+.tl{position:relative;height:30px;background:#100c1a;border-radius:6px;overflow:hidden;flex:1 1 100%}
+.tl div{position:absolute;top:0;bottom:0;font-size:12px;padding:6px 6px;white-space:nowrap;overflow:hidden;color:#120e1c;font-weight:600}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;max-height:calc(100vh - 90px);overflow:auto}
+@media(max-width:900px){aside{max-height:none}}
+details{border-bottom:1px solid var(--line);padding:6px 0}
+summary{cursor:pointer;font-weight:600;padding:6px 0;min-height:32px}
+label{display:grid;grid-template-columns:minmax(0,1fr) 72px;gap:4px 8px;align-items:center;font-size:13px;color:var(--dim);margin:6px 0}
+label input[type=range]{grid-column:1/3;width:100%;accent-color:var(--accent)}
+label output{text-align:right;color:var(--ink);font-variant-numeric:tabular-nums}
+.actions{display:flex;flex-wrap:wrap;gap:8px;padding-top:10px}
+pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10px;font-size:12px;overflow:auto;max-height:240px;white-space:pre}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px;color:var(--dim)}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px;background:var(--c)}
+.note{font-size:13px;color:var(--dim);margin:4px 0 0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+<h1>Cosmic Disc effect tuner</h1>
+<p>Drag the white "you" dot on the map. Scrub the timeline or press Play. Change any value on the right.</p>
+</header>
+<main>
+<section class="views">
+<canvas id="top" aria-label="Top-down map of the effects"></canvas>
+<div class="bar">
+<button id="play" type="button">Play</button>
+<button id="click" type="button">Click disc</button>
+<span class="phase" id="phase">Waiting</span>
+<input id="time" type="range" min="-100" max="300" step="0.5" value="-20" aria-label="Time since the click, in ticks">
+<span id="tval">t = -20</span>
+<label style="display:flex;gap:8px;margin:0">Zoom <input id="zoom" type="range" min="8" max="240" step="1" value="30" aria-label="Map reach in blocks"></label>
+<div class="tl" id="tl" aria-hidden="true"></div>
+</div>
+<canvas id="side" aria-label="Side cut through the disc"></canvas>
+<div class="legend">
+<span style="--c:#7b2bff">Core (starfield)</span><span style="--c:#9ad">Veil edge</span>
+<span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
+<span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
+</div>
+<p class="note">The shells are drawn as the "you" dot sees them: hidden from inside a shell, and from anywhere inside the Veil. From outside they fade in as they close, reaching full strength as they pass you. Before the click, nearness comes from how far the dot is from the disc.</p>
+</section>
+<aside>
+<div id="params"></div>
+<div class="actions">
+<button id="copy" type="button">Copy values</button>
+<button id="reset" type="button">Reset</button>
+</div>
+<p class="note" id="copied"></p>
+<pre id="out"></pre>
+</aside>
+</main>
+<script>
+{
+// Every value, as in the mod (CosmicClaim, QuakingGround, CosmicSphereEntity, MusicDiscEntity)
+const P = [
+ ['Timeline (ticks, 20 = 1 s)', [
+  ['LAND','Landing (touchdown)',40,300,1,120,'CosmicClaim'],
+  ['BOUNCE','Bounce length',0,40,1,12,'CosmicClaim'],
+  ['BOUNCE_HEIGHT','Bounce height (blocks)',0,1.5,0.05,0.3,'CosmicClaim'],
+  ['EXPAND_AFTER','Bloom starts after landing',0,40,1,2,'CosmicClaim'],
+  ['FADE_AFTER','Settle starts after Bloom',0,200,1,60,'CosmicClaim'],
+  ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
+ ['Veil (clearing circle)', [
+  ['SECOND_GROW','Grow time',1,120,1,30,'CosmicClaim'],
+  ['SECOND_MAX','Max radius',10,300,1,160,'CosmicClaim'],
+  ['SECOND_CLOSED_BEFORE','Closed this long before landing',0,120,1,30,'CosmicClaim'],
+  ['CLOSING','Closing time (Veil and shells)',5,150,1,50,'CosmicClaim']]],
+ ['Core (starfield sphere)', [
+  ['COSMIC_REACH','Waiting max radius',0,12,0.1,5.5,'QuakingGround'],
+  ['COSMIC_BREATH','Breathing',0,2,0.05,0.5,'QuakingGround'],
+  ['CORE_MAX','Spread on click (max)',0,60,1,24,'CosmicClaim'],
+  ['CORE_AHEAD','Ahead of the Veil by',0,15,0.5,3,'CosmicClaim']]],
+ ['Shells', [
+  ['L0_MAX','Green start radius',10,300,1,150,'CosmicClaim'],
+  ['L1_MAX','Purple start radius',10,300,1,170,'CosmicClaim'],
+  ['L2_MAX','Dark green start radius',10,300,1,190,'CosmicClaim'],
+  ['L0_BEFORE','Green closed before landing',0,120,1,20,'CosmicClaim'],
+  ['L1_BEFORE','Purple closed before landing',0,120,1,10,'CosmicClaim'],
+  ['L2_BEFORE','Dark green closed before landing',0,120,1,0,'CosmicClaim'],
+  ['LAYER_ALPHA','Strength (0-255)',0,255,1,112,'CosmicClaim'],
+  ['CLOSE_K','Closing curve steepness',0.5,10,0.1,4,'CosmicClaim']]],
+ ['Ramp and pulses', [
+  ['RAMP','Nearness curve steepness',0.5,10,0.1,4,'MusicDiscEntity'],
+  ['OWNER_NEAR','Nearness range (blocks)',4,64,1,24,'MusicDiscEntity'],
+  ['RESTING_WAVE_FAR','Pulse every (far, ticks)',5,200,1,80,'MusicDiscEntity'],
+  ['RESTING_WAVE_NEAR','Pulse every (near, ticks)',2,100,1,14,'MusicDiscEntity'],
+  ['WAVE','Pulse lift (blocks)',0,1.5,0.05,0.35,'QuakingGround'],
+  ['WAVE_SPEED','Pulse speed (blocks/tick)',0.05,2,0.05,0.45,'QuakingGround'],
+  ['WAVE_SHARE','Share of blocks a pulse lifts',0,1,0.05,0.4,'QuakingGround'],
+  ['RESTING_FLOAT','Disc float height',0,4,0.1,1.6,'MusicDiscEntity']]],
+ ['Pedestal and cracks', [
+  ['RADIUS','Pedestal radius',3,24,1,11,'QuakingGround'],
+  ['CENTER_FALLOFF','Movement falloff (blocks)',0.5,12,0.1,2.5,'QuakingGround'],
+  ['CENTER_RADIUS','Centre rise radius',0,8,0.1,2.6,'QuakingGround'],
+  ['CENTER_RISE','Centre rise height',0,2,0.05,0.7,'QuakingGround'],
+  ['CRACKS','Cracks',0,12,1,5,'QuakingGround'],
+  ['CRACK_WANDER','Wander',0,2,0.05,0.5,'QuakingGround'],
+  ['CRACK_BRANCHES','Branch chance per step',0,0.5,0.01,0.08,'QuakingGround'],
+  ['CRACK_BRANCH_STRENGTH','Branch strength',0,1,0.05,0.7,'QuakingGround'],
+  ['CRACK_FADE','Fade distance',1,20,0.5,6,'QuakingGround'],
+  ['CRACK_LIFT','Crack wave lift',0,2,0.05,0.45,'QuakingGround'],
+  ['CRACK_SPEED','Crack wave speed',0.05,2,0.05,0.3,'QuakingGround'],
+  ['CRACK_WIDTH','Crack wave width',0.2,5,0.1,1.2,'QuakingGround'],
+  ['CRACK_REPEAT','Crack wave spacing',2,60,1,20,'QuakingGround'],
+  ['SEED','Crack pattern (seed)',1,99,1,7,'tuner only']]],
+ ['Bloom (expansion)', [
+  ['SPEED','Outer edge speed',0.1,5,0.1,1.2,'CosmicSphereEntity'],
+  ['MAX_RADIUS','Max radius',4,160,1,48,'CosmicSphereEntity'],
+  ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
+  ['CLEAR_SPEED','Inner edge speed',0.1,5,0.1,0.9,'CosmicSphereEntity'],
+  ['OUTER_FADES','Outer rim fades at',0,200,1,40,'CosmicSphereEntity'],
+  ['INNER_FADES','Inner rim fades at',0,200,1,70,'CosmicSphereEntity'],
+  ['FADING','Fade length',1,80,1,20,'CosmicSphereEntity'],
+  ['EDGE','Rim depth (blocks)',0.2,5,0.1,1.2,'CosmicSphereRenderer'],
+  ['DARK','Umbra darkness (0-255)',0,255,1,150,'CosmicSphereRenderer'],
+  ['DARK_PAST','Umbra past the rim',0,6,0.25,1,'CosmicSphereRenderer']]],
+];
+const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
+let V = {...D};
+try { const s = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'); if (s) for (const k in s) if (k in V) V[k] = s[k]; } catch (e) {}
+
+const $ = id => document.getElementById(id);
+$('params').innerHTML = P.map(([g, list], i) => `<details ${i < 3 ? 'open' : ''}><summary>${g}</summary>${list.map(([k, l, mn, mx, st]) =>
+ `<label>${l}<output id="o-${k}"></output><input type="range" id="p-${k}" min="${mn}" max="${mx}" step="${st}" value="${V[k]}"></label>`).join('')}</details>`).join('');
+const fmt = (k, v) => Number.isInteger(+(P.flatMap(p => p[1]).find(p => p[0] === k)[4])) ? String(Math.round(v)) : (+v).toFixed(2).replace(/\.?0+$/, '');
+const sync = () => { for (const k in V) { $('o-' + k).textContent = fmt(k, V[k]); } writeOut(); save(); cracks = null; draw(); };
+document.querySelectorAll('[id^=p-]').forEach(e => e.addEventListener('input', () => { V[e.id.slice(2)] = +e.value; sync(); }));
+const save = () => { try { localStorage.setItem('cosmic-tuner', JSON.stringify(V)); } catch (e) {} };
+
+// The mod's curves
+const ramp = x => x <= 0 ? 0 : x >= 1 ? 1 : (Math.exp(V.RAMP * x) - 1) / (Math.exp(V.RAMP) - 1);
+const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(4) - 1);
+const closing = s => { const k = V.CLOSE_K; return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
+const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
+const closingIn = (t, max, closed) => max * closing((t - (closed - V.CLOSING)) / V.CLOSING);
+const veil = t => t < 0 ? 0 : t < V.SECOND_GROW ? V.SECOND_MAX * rising(t / V.SECOND_GROW) : closingIn(t, V.SECOND_MAX, V.LAND - V.SECOND_CLOSED_BEFORE);
+const LM = () => [V.L0_MAX, V.L1_MAX, V.L2_MAX], LB = () => [V.L0_BEFORE, V.L1_BEFORE, V.L2_BEFORE];
+const layer = (t, k) => t < 0 ? 0 : closingIn(t, LM()[k], V.LAND - LB()[k]);
+const coreR = (t, waiting) => {
+ if (t < 0) return waiting;
+ const v = t < V.SECOND_GROW ? V.SECOND_MAX * rising(t / V.SECOND_GROW) : V.SECOND_MAX;
+ return Math.min(Math.max(waiting, Math.min(V.CORE_MAX, v + V.CORE_AHEAD)), layer(t, 0));
+};
+const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
+const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
+
+// Cracks, as QuakingGround makes them (own seeded random)
+let cracks = null;
+function makeCracks() {
+ let s = V.SEED * 9301 + 49297; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+ const map = new Map(), lines = [];
+ const crack = (x, z, h, along, str, len, depth) => {
+  const pts = [[x, z]];
+  for (let w = 0; w < len; w += 0.5) {
+   x += Math.cos(h) * 0.5; z += Math.sin(h) * 0.5; along += 0.5; h += (rnd() - 0.5) * V.CRACK_WANDER;
+   const here = str * Math.exp(-along / V.CRACK_FADE), key = Math.floor(x) + ',' + Math.floor(z), there = map.get(key);
+   if (!there || there[0] > along) map.set(key, [along, Math.max(here, there ? there[1] : 0)]);
+   pts.push([x, z]);
+   if (depth < 2 && rnd() < V.CRACK_BRANCHES) crack(x, z, h + (0.5 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), along, str * V.CRACK_BRANCH_STRENGTH, (len - w) * 0.7, depth + 1);
+  }
+  lines.push([pts, str]);
+ };
+ const start = rnd() * Math.PI * 2;
+ for (let k = 0; k < V.CRACKS; k++) crack(0.5, 0.5, start + k * Math.PI * 2 / V.CRACKS + (rnd() - 0.5) * 0.6, 0, 1, V.RADIUS + 1, 0);
+ const hash = (x, z) => { let h = (x * 73856093) ^ (z * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
+ return {map, lines, hash};
+}
+
+let t = -20, you = {x: 9, z: 4}, playing = false, waveAt = [];
+const near = () => Math.max(0, Math.min(1, 1 - Math.hypot(you.x, you.z) / V.OWNER_NEAR));
+
+function lift(x, z, d, tt, nearness) {
+ if (!cracks) cracks = makeCracks();
+ let r = ramp(nearness); if (tt >= 0) r *= upright(tt);
+ const centre = Math.exp(-d / V.CENTER_FALLOFF), c = cracks.map.get(x + ',' + z);
+ let l = 0;
+ if (c) { const front = ((tt + 1000) * V.CRACK_SPEED) % V.CRACK_REPEAT, off = (c[0] - front) / V.CRACK_WIDTH; l += V.CRACK_LIFT * r * c[1] * 0.8 * Math.exp(-off * off); }
+ for (const [at, n] of waveAt) {
+  const since = tt - at; if (since < 0) continue;
+  const off = (d - since * V.WAVE_SPEED) / 1.1; if (Math.abs(off) > 3) continue;
+  if (cracks.hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
+  l += V.WAVE * r * centre * Math.exp(-off * off);
+ }
+ if (d < V.CENTER_RADIUS) l += V.CENTER_RISE * r * (1 - d / V.CENTER_RADIUS);
+ return l;
+}
+
+// Pulses: worked out over the timeline from the nearness, as the server sends them
+function pulses(tt, nearness) {
+ const list = []; let at = -100; let n = 0;
+ const {FADE} = T();
+ while (at <= tt) {
+  if (at >= FADE) break;
+  list.push([at, n++]);
+  at += Math.round(V.RESTING_WAVE_FAR + (V.RESTING_WAVE_NEAR - V.RESTING_WAVE_FAR) * ramp(nearness));
+ }
+ if (tt >= V.LAND) list.push([V.LAND, 999]);
+ return list.filter(([a]) => tt - a < 40);
+}
+
+const top = $('top'), side = $('side');
+function size(c) { const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h]; }
+
+function phaseName(tt) {
+ const {EXPAND, FADE, FLY} = T();
+ if (tt < 0) return 'Waiting (nearness ' + near().toFixed(2) + ')';
+ if (tt < V.LAND) return 'Descent: Veil, Core, Shells closing';
+ if (tt < EXPAND) return 'Touchdown';
+ if (tt < FADE) return 'Bloom';
+ if (tt < FLY) return 'Settle';
+ return 'Return to you';
+}
+
+function stars(g, cx, cy, rad, seed) {
+ let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+ for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rad; g.fillStyle = ['#ff6bff', '#7ff', '#fff', '#b58bff'][i % 4]; g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2, 2); }
+}
+
+function draw() {
+ const tt = t, {EXPAND, FADE, FLY} = T();
+ const nearness = tt < 0 ? near() : Math.max(near(), 0.0001);
+ waveAt = pulses(tt, nearness);
+ const [g, w, h] = size(top);
+ const reach = +$('zoom').value, s = Math.min(w, h) / 2 / reach, cx = w / 2, cy = h / 2;
+ const X = x => cx + x * s, Y = z => cy + z * s;
+ g.fillStyle = '#07050c'; g.fillRect(0, 0, w, h);
+ // Island (end stone) as far as it reaches in view
+ g.fillStyle = '#2a2716'; g.beginPath(); g.arc(cx, cy, Math.min(reach, 60) * s, 0, 7); g.fill();
+ const waiting = V.COSMIC_REACH * ramp(nearness) + (tt < V.LAND ? Math.sin((tt + 200) * 0.07) * V.COSMIC_BREATH * Math.min(1, V.COSMIC_REACH * ramp(nearness)) : 0);
+ const vR = veil(tt), cR = tt >= V.LAND ? 0 : coreR(tt, Math.max(0, waiting));
+ // Pedestal blocks
+ const R = V.RADIUS;
+ for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) {
+  if (x * x + z * z > R * R + 1) continue;
+  const d = Math.hypot(x, z), l = tt >= FLY ? 0 : lift(x, z, d, tt, nearness);
+  const b = Math.min(1, l / 0.6);
+  g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`;
+  g.fillRect(X(x) + 0.5, Y(z) + 0.5, s - 1, s - 1);
+ }
+ // Cracks
+ if (!cracks) cracks = makeCracks();
+ g.lineWidth = 1; for (const [pts, str] of cracks.lines) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
+ // Core: starfield from the Veil out to its edge
+ if (cR > vR && cR > 0) {
+  g.save(); g.beginPath(); g.arc(cx, cy, cR * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
+  g.fillStyle = 'rgba(40,10,70,0.92)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, cR * s, 11 + Math.floor(tt / 4)); g.restore();
+ }
+ // Pulse rings (their starfield shells too)
+ for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED; if (r <= 0 || r > R + 1) continue; g.strokeStyle = 'rgba(180,120,255,0.7)'; g.lineWidth = Math.max(1, 0.6 * 2 * s); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.stroke(); }
+ // Veil edge
+ if (tt >= 0 && tt < V.LAND && vR > 0) { g.setLineDash([6, 5]); g.strokeStyle = '#9ad'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, vR * s, 0, 7); g.stroke(); g.setLineDash([]); }
+ // Shells, as "you" see them
+ const yd = Math.hypot(you.x, you.z);
+ const cols = [[31, 138, 67], [90, 26, 122], [14, 90, 34]];
+ if (tt >= 0 && tt < V.LAND && yd >= vR) {
+  for (let k = 0; k < 3; k++) {
+   const r = layer(tt, k); if (r <= 0 || yd < r) continue;
+   const shows = Math.min(1, (LM()[k] - r) / Math.max(1, LM()[k] - yd)), a = V.LAYER_ALPHA / 255 * shows;
+   g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
+   g.fillStyle = `rgba(${cols[k]},${a})`; g.fillRect(0, 0, w, h); g.restore();
+  }
+ }
+ // Outlines of every shell (thin, so their place shows even unseen)
+ if (tt >= 0 && tt < V.LAND) for (let k = 0; k < 3; k++) { const r = layer(tt, k); g.strokeStyle = `rgba(${cols[k]},0.6)`; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.stroke(); }
+ // Bloom
+ if (tt >= EXPAND) {
+  const b = tt - EXPAND;
+  if (b < V.INNER_FADES + V.FADING) {
+   const out = Math.min(V.MAX_RADIUS, b * V.SPEED), inn = (b - V.CLEAR_AFTER) * V.CLEAR_SPEED;
+   const fade = since => since <= 0 ? 1 : Math.max(0, 1 - since / V.FADING);
+   const of = fade(b - V.OUTER_FADES), inf = fade(b - V.INNER_FADES);
+   g.save(); g.beginPath(); g.arc(cx, cy, out * s, 0, 7); if (inn > 0) g.arc(cx, cy, Math.min(inn, out) * s, 0, 7, true); g.clip('evenodd');
+   g.fillStyle = 'rgba(40,10,70,0.92)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, out * s, 5 + Math.floor(tt / 4)); g.restore();
+   if (of > 0) { g.strokeStyle = `rgba(255,255,255,${of})`; g.lineWidth = Math.max(2, V.EDGE * s); g.beginPath(); g.arc(cx, cy, Math.max(0, out - V.EDGE / 2) * s, 0, 7); g.stroke();
+    g.strokeStyle = `rgba(0,0,0,${V.DARK / 255 * of})`; g.lineWidth = Math.max(4, 3 * s); g.beginPath(); g.arc(cx, cy, (out + V.DARK_PAST) * s, 0, 7); g.stroke(); }
+   if (inn > 0 && inn < out && inf > 0) { g.strokeStyle = `rgba(255,255,255,${inf})`; g.lineWidth = Math.max(2, V.EDGE * s); g.beginPath(); g.arc(cx, cy, (inn + V.EDGE / 2) * s, 0, 7); g.stroke(); }
+  }
+ }
+ // The disc, and you
+ let dx = 0, dz = 0;
+ if (tt >= FLY) { const f = Math.min(1, (tt - FLY) / Math.max(4, yd / 0.4)); dx = you.x * f; dz = you.z * f; }
+ g.fillStyle = '#e04cff'; g.beginPath(); g.arc(X(dx + 0.5) - s / 2 + s / 2, Y(dz + 0.5) - s / 2 + s / 2, Math.max(4, s * 0.45), 0, 7); g.fill();
+ g.fillStyle = '#fff'; g.beginPath(); g.arc(X(you.x), Y(you.z), 7, 0, 7); g.fill(); g.fillStyle = '#07050c'; g.font = '600 11px Outfit'; g.fillText('you', X(you.x) - 9, Y(you.z) + 4);
+ g.fillStyle = '#a397b8'; g.font = '12px Outfit'; g.fillText(`map reaches ${reach} blocks · you are ${yd.toFixed(1)} blocks out`, 10, h - 10);
+
+ // Side cut: distance out (right) against height
+ const [q, sw, sh] = size(side), sx = sw / 2, gy = sh * 0.7, sk = Math.min(sw / 2 / reach, sh / 6);
+ q.fillStyle = '#07050c'; q.fillRect(0, 0, sw, sh);
+ q.fillStyle = '#2a2716'; q.fillRect(sx - Math.min(reach, 60) * (sw / 2 / reach), gy, Math.min(reach, 60) * (sw / reach), sh - gy);
+ const hs = sw / 2 / reach;
+ for (let x = -R; x <= R; x++) { const l = tt >= FLY ? 0 : lift(x, 0, Math.abs(x), tt, nearness); q.fillStyle = '#787446'; q.fillRect(sx + x * hs + 0.5, gy - (1 + l) * sk, hs - 1, sk); }
+ const hgt = tt >= FLY ? 1 : height(tt, V.RESTING_FLOAT * ramp(nearness));
+ q.fillStyle = '#e04cff'; q.fillRect(sx + (tt >= FLY ? dx * hs : 0) + hs * 0.1, gy - sk - (hgt + 0.3) * sk, hs * 0.8, 0.15 * sk + 3);
+ const arc = (r, col, lw, dash) => { if (r <= 0) return; q.strokeStyle = col; q.lineWidth = lw; q.setLineDash(dash || []); q.beginPath(); q.ellipse(sx, gy, r * hs, r * hs, 0, Math.PI, 2 * Math.PI); q.stroke(); q.setLineDash([]); };
+ if (tt >= 0 && tt < V.LAND) { arc(vR, '#9ad', 2, [6, 5]); [0, 1, 2].forEach(k => arc(layer(tt, k), `rgb(${cols[k]})`, 2)); }
+ if (cR > 0) arc(cR, '#b58bff', 2);
+ q.fillStyle = '#fff'; q.beginPath(); q.arc(sx + yd * hs, gy - 1.6 * sk - 6, 5, 0, 7); q.fill();
+ q.fillStyle = '#a397b8'; q.font = '12px Outfit'; q.fillText('side cut · disc height ' + hgt.toFixed(2) + ' blocks', 10, 16);
+
+ $('phase').textContent = phaseName(tt);
+ $('tval').textContent = 't = ' + tt.toFixed(1) + ' (' + (tt / 20).toFixed(2) + ' s)';
+ $('time').value = tt; $('time').max = Math.ceil(FLY + 40);
+ timeline();
+}
+
+function timeline() {
+ const {EXPAND, FADE, FLY} = T(), lo = -100, hi = FLY + 40, p = v => (v - lo) / (hi - lo) * 100;
+ const seg = [[lo, 0, '#3a2f52', 'Waiting'], [0, V.LAND, '#9ad', 'Descent'], [V.LAND, EXPAND, '#ffd36b', 'Touch'], [EXPAND, FADE, '#e04cff', 'Bloom'], [FADE, FLY, '#b9a6d6', 'Settle'], [FLY, hi, '#3dff8a', 'Return']];
+ $('tl').innerHTML = seg.map(([a, b, c, n]) => `<div style="left:${p(a)}%;width:${p(b) - p(a)}%;background:${c}">${n}</div>`).join('') + `<div style="left:${p(t)}%;width:2px;padding:0;background:#fff"></div>`;
+}
+
+function writeOut() {
+ const lines = [], by = {};
+ P.forEach(([, list]) => list.forEach(([k, , , , st, , where]) => { (by[where] = by[where] || []).push(k + ' = ' + fmt(k, V[k])); }));
+ for (const w in by) lines.push('// ' + w, ...by[w], '');
+ $('out').textContent = lines.join('\n');
+}
+
+// Controls
+$('time').addEventListener('input', e => { t = +e.target.value; draw(); });
+$('zoom').addEventListener('input', draw);
+$('play').addEventListener('click', () => { playing = !playing; $('play').textContent = playing ? 'Pause' : 'Play'; if (playing) last = performance.now(), requestAnimationFrame(loop); });
+$('click').addEventListener('click', () => { t = 0; if (!playing) $('play').click(); draw(); });
+$('reset').addEventListener('click', () => { V = {...D}; document.querySelectorAll('[id^=p-]').forEach(e => e.value = V[e.id.slice(2)]); sync(); });
+$('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('out').textContent); $('copied').textContent = 'Copied. Paste it to Claude in the chat.'; } catch (e) { $('copied').textContent = 'Copy was blocked: select the text below and copy it by hand.'; } });
+let last = 0;
+function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > FLY + 40) t = -40; draw(); requestAnimationFrame(loop); }
+let dragging = false;
+const toMap = e => { const r = top.getBoundingClientRect(), reach = +$('zoom').value, s = Math.min(r.width, r.height) / 2 / reach; return {x: (e.clientX - r.left - r.width / 2) / s, z: (e.clientY - r.top - r.height / 2) / s}; };
+top.addEventListener('pointerdown', e => { dragging = true; top.setPointerCapture(e.pointerId); you = toMap(e); draw(); });
+top.addEventListener('pointermove', e => { if (dragging) { you = toMap(e); draw(); } });
+top.addEventListener('pointerup', () => dragging = false);
+const ro = new ResizeObserver(draw); ro.observe(top); ro.observe(side);
+window.claude?.hot?.snapshot?.(() => ({V, t, you}));
+const boot = d => { if (d && d.V) { V = {...V, ...d.V}; t = d.t ?? t; you = d.you ?? you; document.querySelectorAll('[id^=p-]').forEach(e => e.value = V[e.id.slice(2)]); } sync(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
