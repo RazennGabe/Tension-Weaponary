@@ -540,6 +540,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         if (compass >= 0) {
             // Its island and resting place are made once someone gets there (nothing is generated now)
             net.minecraft.core.BlockPos spot = net.minecraft.core.BlockPos.containing(at.x, Math.max(40, Math.min(100, at.y)), at.z);
+            // (on one of the End's big outer islands, found from its terrain without generating anything)
+            spot = CosmicDiscs.onBigIsland(to, spot);
             CosmicDiscs.bindCompass(maker, compass, spot, stack);
             CosmicDiscs.defer(level.getServer(), to, spot, stack);
             return at;
@@ -3085,8 +3087,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// A waiting Cosmic Disc draws the quaking ground round it: it is drawn while any of that is in view.
     public net.minecraft.world.phys.AABB cullingBox() {
-        // (the ground it draws reaches 7 blocks out, and rises and floats it up to 2)
-        return this.isInert() && this.isCosmicDisc() ? this.getBoundingBox().inflate(8.5, 4.0, 8.5) : this.getBoundingBox();
+        // (the ground it draws reaches 11 blocks out, and rises and floats it up to 2)
+        return this.isInert() && this.isCosmicDisc() ? this.getBoundingBox().inflate(12.5, 4.0, 12.5) : this.getBoundingBox();
     }
 
     //? if <1.21.2 {

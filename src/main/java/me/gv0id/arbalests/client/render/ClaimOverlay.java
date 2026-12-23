@@ -12,6 +12,8 @@ import net.minecraft.world.phys.Vec3;
 public final class ClaimOverlay {
     /// How many cells across the screen it is worked out in (the layers' colours are CosmicClaim's).
     private static final int CELLS = 160;
+    /// How far under the disc's height the ground can be and still end a view ray there (blocks).
+    private static final double GROUND_BELOW = 6.0;
 
     private ClaimOverlay() {
     }
@@ -58,24 +60,41 @@ public final class ClaimOverlay {
             // The ground: a flat plane at the disc's height
             double k = at.y - eye.y;
             int cell = Math.max(1, width / CELLS);
+            // Each cell's ray, and where it meets the ground (the plane at the disc's height, only where there is ground
+            // under that spot: over the void it goes on)
+            int columns = (width + cell - 1) / cell, rows = (height + cell - 1) / cell;
+            double[][] rays = new double[columns * rows][];
+            for (int row = 0; row < rows; row++) {
+                double v = 1.0 - 2.0 * (row * cell + cell * 0.5) / height;
+                for (int column = 0; column < columns; column++) {
+                    double u = 2.0 * (column * cell + cell * 0.5) / width - 1.0;
+                    // (u right, v up: left points left, so right is -left)
+                    double dx = look.x() - u * tanX * left.x() + v * tanY * up.x();
+                    double dy = look.y() - u * tanX * left.y() + v * tanY * up.y();
+                    double dz = look.z() - u * tanX * left.z() + v * tanY * up.z();
+                    double end = Double.MAX_VALUE;
+                    if (dy * k > 0.0) {
+                        double s = k / dy;
+                        int gx = net.minecraft.util.Mth.floor(eye.x + dx * s), gz = net.minecraft.util.Mth.floor(eye.z + dz * s);
+                        int ground = minecraft.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, gx, gz);
+                        if (ground >= at.y - GROUND_BELOW) end = s;
+                    }
+                    rays[row * columns + column] = new double[] {dx, dy, dz, end};
+                }
+            }
             for (int layer = 0; layer < CosmicClaim.LAYER_MAX.length; layer++) {
                 float radius = CosmicClaim.layer(t, layer);
                 int alpha = (int) (CosmicClaim.LAYER_ALPHA * CosmicClaim.layerShows(t, layer));
                 if (alpha <= 0) continue;
                 int colour = (alpha << 24) | CosmicClaim.LAYER_COLOUR[layer];
-                for (int y = 0; y < height; y += cell) {
-                    double v = 1.0 - 2.0 * (y + cell * 0.5) / height;
+                for (int row = 0, y = 0; y < height; row++, y += cell) {
                     int runFrom = -1;
-                    for (int x = 0; x <= width; x += cell) {
+                    for (int column = 0, x = 0; x <= width; column++, x += cell) {
                         boolean shown = false;
                         if (x < width) {
-                            double u = 2.0 * (x + cell * 0.5) / width - 1.0;
-                            // The ray (u right, v up): left points left, so right is -left
-                            double dx = look.x() - u * tanX * left.x() + v * tanY * up.x();
-                            double dy = look.y() - u * tanX * left.y() + v * tanY * up.y();
-                            double dz = look.z() - u * tanX * left.z() + v * tanY * up.z();
+                            double[] ray = rays[row * columns + column];
+                            double dx = ray[0], dy = ray[1], dz = ray[2], end = ray[3];
                             // Where the view passes through the layer outside the second circle, up to the ground
-                            double end = dy * k > 0.0 ? k / dy : Double.MAX_VALUE;
                             double[] in = through(ox, oy, oz, dx, dy, dz, radius, end);
                             if (in != null) {
                                 double[] in2 = through(ox, oy, oz, dx, dy, dz, second, end);

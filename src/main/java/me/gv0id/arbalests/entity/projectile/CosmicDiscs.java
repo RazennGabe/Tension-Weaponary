@@ -435,9 +435,10 @@ public final class CosmicDiscs {
             }
         }
         Vec3 at;
-        if (nearStructure) {
-            int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spot.getX(), spot.getZ());
-            at = new Vec3(spot.getX() + 0.5, Math.max(ground, spot.getY()) + 0.25, spot.getZ() + 0.5);
+        int ground = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, spot.getX(), spot.getZ());
+        if (nearStructure || ground > level.getMinY() + 1) {
+            // On or by a structure, or on land (one of the big islands): on whatever is there
+            at = new Vec3(spot.getX() + 0.5, (nearStructure ? Math.max(ground, spot.getY()) : ground) + 0.25, spot.getZ() + 0.5);
         } else {
             island(level, spot);
             at = new Vec3(spot.getX() + 0.5, spot.getY() + 1.25, spot.getZ() + 0.5);
@@ -446,6 +447,52 @@ public final class CosmicDiscs {
         disc.becomeInert();
         level.addFreshEntity(disc);
     }
+
+    /// Somewhere on one of the End's big outer islands near spot (out past the void round the main island if it is in
+    /// it): found from the End's terrain as it will generate, nothing generated for it. Spot itself if none is found.
+    public static net.minecraft.core.BlockPos onBigIsland(ServerLevel end, net.minecraft.core.BlockPos spot) {
+        double x = spot.getX(), z = spot.getZ();
+        double out = Math.sqrt(x * x + z * z);
+        if (out < OUTER_ISLANDS) {
+            // In the void round the main island: on out the same way, past its edge
+            double angle = out < 1.0 ? end.getRandom().nextDouble() * Math.PI * 2.0 : Math.atan2(z, x);
+            double to = OUTER_ISLANDS + end.getRandom().nextDouble() * 200.0;
+            x = Math.cos(angle) * to;
+            z = Math.sin(angle) * to;
+        }
+        net.minecraft.world.level.chunk.ChunkGenerator generator = end.getChunkSource().getGenerator();
+        net.minecraft.world.level.levelgen.RandomState random = end.getChunkSource().randomState();
+        // Out in rings round it, the nearest first: a spot with land under it and all round it (inside an island)
+        for (int ring = 0; ring <= SEARCH_RINGS; ring++) {
+            int around = ring == 0 ? 1 : (int) Math.ceil(2.0 * Math.PI * ring);
+            double offset = end.getRandom().nextDouble();
+            for (int k = 0; k < around; k++) {
+                double angle = (k + offset) * 2.0 * Math.PI / around;
+                int px = (int) Math.floor(x + Math.cos(angle) * ring * SEARCH_STEP), pz = (int) Math.floor(z + Math.sin(angle) * ring * SEARCH_STEP);
+                int top = landAt(generator, random, end, px, pz);
+                if (top < 0) continue;
+                if (landAt(generator, random, end, px + INSIDE, pz) < 0 || landAt(generator, random, end, px - INSIDE, pz) < 0
+                        || landAt(generator, random, end, px, pz + INSIDE) < 0 || landAt(generator, random, end, px, pz - INSIDE) < 0) continue;
+                return new net.minecraft.core.BlockPos(px, top, pz);
+            }
+        }
+        return new net.minecraft.core.BlockPos((int) Math.floor(x), spot.getY(), (int) Math.floor(z));
+    }
+
+    /// The top of the End's ground at x, z as it will generate, or -1 if there is none (or too little).
+    private static int landAt(net.minecraft.world.level.chunk.ChunkGenerator generator, net.minecraft.world.level.levelgen.RandomState random,
+                              ServerLevel end, int x, int z) {
+        int top = generator.getFirstOccupiedHeight(x, z, net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG, end, random);
+        return top > LAND_ABOVE ? top : -1;
+    }
+
+    /// Where the End's outer islands begin (blocks out); how the search for one goes out (rings, blocks between them);
+    /// how far land must reach round a spot (blocks: inside an island, not on its edge); how high land must be.
+    private static final double OUTER_ISLANDS = 1100.0;
+    private static final int SEARCH_RINGS = 24;
+    private static final int SEARCH_STEP = 24;
+    private static final int INSIDE = 12;
+    private static final int LAND_ABOVE = 30;
 
     /// A small End island, its flat top at top, narrowing downward (like the End's own small islands).
     private static void island(net.minecraft.world.level.WorldGenLevel end, net.minecraft.core.BlockPos top) {
