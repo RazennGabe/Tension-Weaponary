@@ -142,6 +142,7 @@ public class CosmicSphereEntity extends Entity {
         level.addEntity(entity);
         ALIVE.add(entity);
         me.gv0id.arbalests.client.particles.cosmic.CosmicBoomEmiterParticle.claimed(level, x, y, z);
+        me.gv0id.arbalests.client.sound.ClaimBoomSound.play(x, y, z);
     }
 
     /// Those there are now.
