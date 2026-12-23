@@ -47,9 +47,15 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
     private static final double FAR = 200.0;
     private static final double BLEND = 50.0;
 
+    /// How much louder still it is near by.
+    private static final float MORE = 0.5F;
+
     private static void near(double x, double y, double z, float loud) {
         if (loud < 0.01F) return;
-        Minecraft.getInstance().getSoundManager().play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_NEAR, loud, 1.0F, x, y, z));
+        var sounds = Minecraft.getInstance().getSoundManager();
+        // (one alone gets no louder than its file: another on top of it does)
+        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_NEAR, loud, 1.0F, x, y, z));
+        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_NEAR, MORE * loud, 1.0F, x, y, z));
     }
 
     private static void roll(double x, double y, double z, float loud) {
