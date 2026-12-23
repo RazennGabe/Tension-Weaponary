@@ -1014,14 +1014,39 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         return best;
     }
 
-    /// Whether a disc on a run (tech) has got too far from its thrower, still heading away: TECH_LEASH blocks, or
+    /// Whether a disc out flying has got too far from its thrower, still heading away: TECH_LEASH blocks, or
     /// GLIDER_LEASH chasing an elytra flier.
     private boolean pastTechLeash() {
+        // (any disc out flying, not just on a run; not one coming home, lying about or waiting to be claimed)
+        if (this.returning() || this.isInert() || this.grounded || this.inGroundTime > 0 || this.ghost) return false;
         Entity owner = this.getOwner();
         if (owner == null || owner.level() != this.level()) return false;
         Vec3 away = this.position().subtract(owner.position());
         double leash = this.chasingGlider() ? GLIDER_LEASH : TECH_LEASH;
         return away.lengthSqr() > leash * leash && this.getDeltaMovement().dot(away) > 0.0;
+    }
+
+    /// Bounces the disc back in off the edge of its range: what of its speed heads away from its thrower is turned
+    /// round, with a wall bounce's boom and sound. A run goes on, its way turned the same (a target past the edge is
+    /// let go).
+    private void bounceOffLeash() {
+        Entity owner = this.getOwner();
+        if (owner == null) return;
+        Vec3 normal = owner.position().subtract(this.position()).normalize();
+        Vec3 velocity = this.getDeltaMovement();
+        double out = velocity.dot(normal);
+        Vec3 bounced = velocity.subtract(normal.scale(2.0 * out));
+        this.setDeltaMovement(bounced);
+        if (this.trackTarget != null && this.trackTarget.distanceToSqr(owner) > TECH_LEASH * TECH_LEASH && !this.chasingGlider()) {
+            this.trackTarget = null;
+            this.trackHeading = bounced.normalize();
+        } else if (this.trackHeading != null) {
+            this.trackHeading = this.trackHeading.subtract(normal.scale(2.0 * this.trackHeading.dot(normal))).normalize();
+        }
+        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
+        this.shockwave(ModParticles.DISC_WALL_BOOM, normal, at);
+        this.discSound(me.gv0id.arbalests.sound.ModSounds.COPPER_DISC_BOUNCE, 0.8F, 0.9F + this.random.nextFloat() * 0.2F);
+        this.markMoved();
     }
 
     private static final double TECH_LEASH = 64.0;
@@ -1036,12 +1061,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.stopTracking();
             return;
         }
-        if (this.isTracking() && this.pastTechLeash()) {
-            // Too far from its thrower: the run is over and it comes back
-            this.stopTracking();
-            this.BOOMERANG = true;
-            this.dealtDamage = 0;
-            this.countDown = 0;
+        if (this.pastTechLeash()) {
+            // Too far from its thrower: it bounces back off the edge of its range, as off a wall, and flies on
+            this.bounceOffLeash();
             return;
         }
         if (this.isTracking() && this.BOOMERANG && (this.dealtDamage < 1 || this.countDown < 1)) {
