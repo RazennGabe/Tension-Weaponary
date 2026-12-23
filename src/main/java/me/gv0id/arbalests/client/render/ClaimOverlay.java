@@ -240,7 +240,8 @@ public final class ClaimOverlay {
             // past its furthest corner, or from the sphere's edge, its colour behind it: none of it comes on where it is)
             double scale = Math.min(sphere, Math.max(2.0 * CosmicClaim.SCREEN * half, corner)) / (2.0 * CosmicClaim.SIZE);
             //? if <1.21.2 {
-            /*// (all in one go, not each stretch drawn on its own)
+            /*ClaimBend.render(width, height, cx, cy, CosmicClaim.bends(t, seen.edge(), scale, half, seen.shows()));
+            // (all in one go, not each stretch drawn on its own)
             graphics.drawManaged(() -> screen(graphics, width, height, cx, cy, t, scale, seen));
             *///?} else {
             screen(graphics, width, height, cx, cy, t, scale, seen);

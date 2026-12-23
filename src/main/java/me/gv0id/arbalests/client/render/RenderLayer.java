@@ -452,6 +452,9 @@ public class RenderLayer {
     /// The starfield over the world (see StarfieldPass), loaded the same way.
     public static final net.minecraft.resources.ResourceLocation STARFIELD_SHADER_ID = me.gv0id.arbalests.Arbalests.identifierOf("starfield_legacy");
     public static net.minecraft.client.renderer.ShaderInstance starfieldShader;
+    /// The screen bent round a claim's circles (see ClaimBend), loaded the same way.
+    public static final net.minecraft.resources.ResourceLocation CLAIM_BEND_SHADER_ID = me.gv0id.arbalests.Arbalests.identifierOf("claim_bend");
+    public static net.minecraft.client.renderer.ShaderInstance claimBendShader;
 
     public static final java.util.function.Function<net.minecraft.resources.ResourceLocation, net.minecraft.client.renderer.RenderType> END_CUTOUT = net.minecraft.Util.memoize(
             texture -> net.minecraft.client.renderer.RenderType.create(

@@ -59,6 +59,9 @@ public class ArbalestsNeoForgeClient {
                 event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
                                 me.gv0id.arbalests.client.render.RenderLayer.STARFIELD_SHADER_ID, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION),
                         shader -> me.gv0id.arbalests.client.render.RenderLayer.starfieldShader = shader);
+                event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                                me.gv0id.arbalests.client.render.RenderLayer.CLAIM_BEND_SHADER_ID, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION),
+                        shader -> me.gv0id.arbalests.client.render.RenderLayer.claimBendShader = shader);
             } catch (java.io.IOException e) {
                 Arbalests.LOGGER.error("Couldn't load the cosmic shaders", e);
             }
