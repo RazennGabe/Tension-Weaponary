@@ -76,6 +76,11 @@ public final class QuakingGround {
     private static final float COSMIC_BREATH = 0.5F;
     private static final float COSMIC_FRONT = 1.4F;
 
+    /// How far out a shockwave this old is (blocks): slow while small, faster the bigger, WAVE_SPEED over all of it.
+    private static float front(float age) {
+        return WAVE_REACH * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(age * WAVE_SPEED / WAVE_REACH);
+    }
+
     /// How far either side of a shockwave's front its ring of starfield reaches: thinner the further out it has run.
     public static float frontHalf(float front) {
         return COSMIC_FRONT * Math.max(0.0F, 1.0F - front / WAVE_REACH);
@@ -322,7 +327,7 @@ public final class QuakingGround {
         int n = 0;
         for (long at : quake.waveAt) {
             if (at == Long.MIN_VALUE) continue;
-            float front = (time - at) * WAVE_SPEED;
+            float front = front(time - at);
             if (front >= 0.0F && front < WAVE_REACH) fronts[n++] = front;
         }
         return java.util.Arrays.copyOf(fronts, n);
@@ -380,7 +385,7 @@ public final class QuakingGround {
         if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
         // (the shockwaves' lift comes on much sooner than the rest: it goes with their rings, seen from further off)
         float wave = settled(claim) * WAVE * Math.min(1.0F, quake.nearness * 5.0F) * Mth.lerp(ramp, 0.5F, 1.0F);
-        boolean landed = claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.EXPAND;
+        boolean landed = claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_OVER;
         float cosmicRadius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (cosmicRadius > 0.05F) cosmicRadius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, cosmicRadius);
         // Each on its own time, along a new crack as its last wave has run out
@@ -415,8 +420,8 @@ public final class QuakingGround {
             for (int k = 0; k < quake.waveAt.length && settled(claim) > 0.0F; k++) {
                 float since = time - quake.waveAt[k];
                 if (quake.waveAt[k] == Long.MIN_VALUE || since < 0.0F) continue;
-                float behind = block.distance() - since * WAVE_SPEED;
-                if (Math.abs(behind) < frontHalf(since * WAVE_SPEED) * settled(claim)) cosmic = true;
+                float front = front(since), behind = block.distance() - front;
+                if (Math.abs(behind) < frontHalf(front) * settled(claim)) cosmic = true;
                 float off = (behind + WAVE_BEHIND) / WAVE_WIDTH;
                 if (off < -3.0F || off > 3.0F) continue;
                 if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
@@ -458,7 +463,7 @@ public final class QuakingGround {
         if (wave > 0.0F) {
             float aside = 2.0F * WAVE_WIDTH;
             for (int k = 0; k < quake.waveAt.length; k++) {
-                float front = (time - quake.waveAt[k]) * WAVE_SPEED - WAVE_BEHIND;
+                float front = front(time - quake.waveAt[k]) - WAVE_BEHIND;
                 if (quake.waveAt[k] == Long.MIN_VALUE || front < RADIUS - aside || front > WAVE_LIFTS + aside) continue;
                 for (int i = firstPast(quake.ground, front - aside); i < quake.ground.size(); i++) {
                     Cracked block = quake.ground.get(i);

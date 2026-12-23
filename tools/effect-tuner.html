@@ -94,31 +94,32 @@ const P = [
  ['Touchdown shockwaves', [
   ['SHOCK_SIZE_1','Ring 1 reaches (blocks)',2,200,1,80,'CosmicClaim'],
   ['SHOCK_WAIT_1','Ring 1 sets off after (ticks)',0,40,0.5,0,'CosmicClaim'],
-  ['SHOCK_TIME_1','Ring 1 takes (ticks, less is faster)',1,60,0.5,26,'CosmicClaim'],
+  ['SHOCK_TIME_1','Ring 1 takes (ticks, less is faster)',1,60,0.5,54,'CosmicClaim'],
   ['SHOCK_THICK_1','Ring 1 thickness as it sets off (blocks)',0.3,20,0.1,4,'CosmicClaim'],
-  ['SHOCK_FADE_1','Ring 1 thins away over (ticks)',1,120,1,60,'CosmicClaim'],
+  ['SHOCK_FADE_1','Ring 1 thins away over (ticks)',1,120,0.5,70,'CosmicClaim'],
   ['SHOCK_SIZE_2','Ring 2 reaches (blocks)',2,200,1,67,'CosmicClaim'],
   ['SHOCK_WAIT_2','Ring 2 sets off after (ticks)',0,40,0.5,2.5,'CosmicClaim'],
   ['SHOCK_TIME_2','Ring 2 takes (ticks, less is faster)',1,60,0.5,14,'CosmicClaim'],
   ['SHOCK_THICK_2','Ring 2 thickness as it sets off (blocks)',0.3,20,0.1,1.8,'CosmicClaim'],
-  ['SHOCK_FADE_2','Ring 2 thins away over (ticks)',1,120,1,11,'CosmicClaim'],
+  ['SHOCK_FADE_2','Ring 2 thins away over (ticks)',1,120,0.5,13,'CosmicClaim'],
   ['SHOCK_SIZE_3','Ring 3 reaches (blocks)',2,200,1,46,'CosmicClaim'],
   ['SHOCK_WAIT_3','Ring 3 sets off after (ticks)',0,40,0.5,0.5,'CosmicClaim'],
-  ['SHOCK_TIME_3','Ring 3 takes (ticks, less is faster)',1,60,0.5,24,'CosmicClaim'],
+  ['SHOCK_TIME_3','Ring 3 takes (ticks, less is faster)',1,60,0.5,42,'CosmicClaim'],
   ['SHOCK_THICK_3','Ring 3 thickness as it sets off (blocks)',0.3,20,0.1,6,'CosmicClaim'],
-  ['SHOCK_FADE_3','Ring 3 thins away over (ticks)',1,120,1,34,'CosmicClaim'],
+  ['SHOCK_FADE_3','Ring 3 thins away over (ticks)',1,120,0.5,56,'CosmicClaim'],
   ['SHOCK_SIZE_4','Ring 4 reaches (blocks)',2,200,1,38,'CosmicClaim'],
   ['SHOCK_WAIT_4','Ring 4 sets off after (ticks)',0,40,0.5,1.5,'CosmicClaim'],
   ['SHOCK_TIME_4','Ring 4 takes (ticks, less is faster)',1,60,0.5,10,'CosmicClaim'],
   ['SHOCK_THICK_4','Ring 4 thickness as it sets off (blocks)',0.3,20,0.1,2.4,'CosmicClaim'],
-  ['SHOCK_FADE_4','Ring 4 thins away over (ticks)',1,120,1,8,'CosmicClaim'],
+  ['SHOCK_FADE_4','Ring 4 thins away over (ticks)',1,120,0.5,9.5,'CosmicClaim'],
   ['SHOCK_SIZE_5','Ring 5 reaches (blocks)',2,200,1,30,'CosmicClaim'],
   ['SHOCK_WAIT_5','Ring 5 sets off after (ticks)',0,40,0.5,0,'CosmicClaim'],
-  ['SHOCK_TIME_5','Ring 5 takes (ticks, less is faster)',1,60,0.5,20,'CosmicClaim'],
+  ['SHOCK_TIME_5','Ring 5 takes (ticks, less is faster)',1,60,0.5,38,'CosmicClaim'],
   ['SHOCK_THICK_5','Ring 5 thickness as it sets off (blocks)',0.3,20,0.1,3.4,'CosmicClaim'],
-  ['SHOCK_FADE_5','Ring 5 thins away over (ticks)',1,120,1,27,'CosmicClaim'],
+  ['SHOCK_FADE_5','Ring 5 thins away over (ticks)',1,120,0.5,48,'CosmicClaim'],
   ['SHOCK_LIFT','Block wave lift (blocks)',0,3,0.05,0.8,'CosmicClaim'],
   ['SHOCK_BLOCKS','Block wave runs (blocks)',5,60,1,27,'CosmicClaim'],
+  ['SHOCK_BLOCKS_TIME','Block wave takes (ticks)',2,100,1,34,'CosmicClaim'],
   ['SHOCK_BEHIND','Block wave behind by (blocks)',0,12,0.5,3.5,'CosmicClaim'],
   ['SHOCK_TRAIL','Blocks settle over (blocks behind it)',0.5,30,0.5,4,'CosmicClaim'],
   ['SHOCK_CALM','Block wave next to nothing within (blocks)',0,15,0.5,3,'CosmicClaim'],
@@ -144,7 +145,7 @@ const P = [
   ['RESTING_WAVE_FAR','Pulse every (far, ticks)',5,200,1,80,'MusicDiscEntity'],
   ['RESTING_WAVE_NEAR','Pulse every (near, ticks)',2,100,1,14,'MusicDiscEntity'],
   ['WAVE','Pulse lift (blocks)',0,1.5,0.05,0.3,'QuakingGround'],
-  ['WAVE_SPEED','Pulse speed (blocks/tick)',0.05,2,0.05,0.45,'QuakingGround'],
+  ['WAVE_SPEED','Pulse speed over all of it (blocks/tick)',0.05,2,0.05,0.45,'QuakingGround'],
   ['COSMIC_FRONT','Pulse ring reaches either side (at the disc, thinner further out)',0.2,4,0.1,1.4,'QuakingGround'],
   ['WAVE_REACH','Pulse ring runs out this far (blocks)',5,60,1,28,'QuakingGround'],
   ['WAVE_BEHIND','Lifted blocks this far behind the ring (blocks)',0,12,0.5,3.5,'QuakingGround'],
@@ -187,7 +188,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {SHOCK_SIZE_1: [80], SHOCK_TIME_1: [16], SHOCK_SIZE_2: [60], SHOCK_TIME_2: [15, 10.5], SHOCK_SIZE_3: [43], SHOCK_TIME_3: [14], SHOCK_SIZE_4: [29], SHOCK_TIME_4: [13, 8], SHOCK_SIZE_5: [18, 20, 24], SHOCK_TIME_5: [12, 13], WAVE_BEND: [1.3], WAVE: [0.35, 0.22], WAVE_SHARE: [0.4], WAVE_FALLOFF: [8], CRACKS: [5, 12, 18], CRACK_REACH: [48], SHOCK_TIME: [12], SHOCK_LIFT: [0.45], SHOCK_TRAIL: [14], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08, 0.05, 0.03, 0.012], CRACK_BRANCHES_NEAR: [0.3, 0.25], CRACK_NEAR: [7], CRACK_FADE: [6, 24], CRACK_SPEED: [0.3], CRACK_REPEAT: [20, 52], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {SHOCK_SIZE_1: [80], SHOCK_TIME_1: [16, 26], SHOCK_FADE_1: [60], SHOCK_SIZE_2: [60], SHOCK_TIME_2: [15, 10.5, 14], SHOCK_FADE_2: [11], SHOCK_SIZE_3: [43], SHOCK_TIME_3: [14, 24], SHOCK_FADE_3: [34], SHOCK_SIZE_4: [29], SHOCK_TIME_4: [13, 8, 10], SHOCK_FADE_4: [8], SHOCK_SIZE_5: [18, 20, 24], SHOCK_TIME_5: [12, 13, 20], SHOCK_FADE_5: [27], WAVE_BEND: [1.3], WAVE: [0.35, 0.22], WAVE_SHARE: [0.4], WAVE_FALLOFF: [8], CRACKS: [5, 12, 18], CRACK_REACH: [48], SHOCK_TIME: [12], SHOCK_LIFT: [0.45], SHOCK_TRAIL: [14], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08, 0.05, 0.03, 0.012], CRACK_BRANCHES_NEAR: [0.3, 0.25], CRACK_NEAR: [7], CRACK_FADE: [6, 24], CRACK_SPEED: [0.3], CRACK_REPEAT: [20, 52], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -206,6 +207,11 @@ const save = () => { try { localStorage.setItem('cosmic-tuner-changed', JSON.str
 // The mod's curves
 const ramp = x => x <= 0 ? 0 : x >= 1 ? 1 : (Math.exp(V.RAMP * x) - 1) / (Math.exp(V.RAMP) - 1);
 const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(4) - 1);
+const OPEN_K = 2, opening = s => Math.expm1(OPEN_K * s) / Math.expm1(OPEN_K);
+// (how far out a pulse this old is, and the Bloom)
+const front = age => V.WAVE_REACH * opening(age * V.WAVE_SPEED / V.WAVE_REACH);
+const meetAt = () => Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
+const bloom = age => age <= 0 ? 0 : Math.min(V.MAX_RADIUS, V.MAX_RADIUS * opening(age / meetAt()));
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.SHOCK_TIME, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
@@ -224,14 +230,15 @@ const coreR = (t, waiting) => {
 // The touchdown's rings: [from, to] of each still running
 const shocks = t => [1, 2, 3, 4, 5].flatMap(k => {
  const age = t - V.LAND - V['SHOCK_WAIT_' + k], fade = V['SHOCK_FADE_' + k]; if (age <= 0 || age >= fade) return [];
- const at = V['SHOCK_SIZE_' + k] * (1 - closing(Math.min(1, age / V['SHOCK_TIME_' + k]))), half = 0.5 * V['SHOCK_THICK_' + k] * (1 - age / fade);
+ const at = V['SHOCK_SIZE_' + k] * opening(age / V['SHOCK_TIME_' + k]), half = 0.5 * V['SHOCK_THICK_' + k] * (1 - age / fade);
  // (the Bloom swallows them as its edge has gone over them)
- return at + half <= (t - T().EXPAND) * V.SPEED ? [] : [[Math.max(0, at - half), at + half]];
+ return at + half <= bloom(t - T().EXPAND) ? [] : [[Math.max(0, at - half), at + half]];
 });
 const shockLift = (t, d) => {
- const since = V.SHOCK_BLOCKS * (1 - closing((t - V.LAND) / V.SHOCK_TIME)) - V.SHOCK_BEHIND - d; if (t < V.LAND || t >= T().EXPAND || since <= 0) return 0;
+ const over = V.LAND + V.SHOCK_BLOCKS_TIME + 4, since = V.SHOCK_BLOCKS * opening((t - V.LAND) / V.SHOCK_BLOCKS_TIME) - V.SHOCK_BEHIND - d; if (t < V.LAND || t >= over || since <= 0) return 0;
+ const left = t < T().EXPAND ? 1 : Math.max(0, Math.min(1, (d - bloom(t - T().EXPAND)) / 2));
  const s = Math.max(0, Math.min(1, (d - V.SHOCK_CALM) / Math.max(0.01, V.SHOCK_BEST - V.SHOCK_CALM)));
- return V.SHOCK_LIFT * (V.SHOCK_CENTRE + (1 - V.SHOCK_CENTRE) * s * s * (3 - 2 * s)) * Math.min(1, since / 1.5) * Math.exp(-since / V.SHOCK_TRAIL) * Math.min(1, (T().EXPAND - t) / 4);
+ return V.SHOCK_LIFT * (V.SHOCK_CENTRE + (1 - V.SHOCK_CENTRE) * s * s * (3 - 2 * s)) * Math.min(1, since / 1.5) * Math.exp(-since / V.SHOCK_TRAIL) * left * Math.min(1, (over - t) / 4);
 };
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
@@ -285,7 +292,7 @@ function lift(x, z, d, tt, nearness) {
  l += V.CRACK_LIFT * (tt >= 0 ? Math.max(ramp(nearness), 0.4) : r) * 0.8 * highest;
  // (behind each shockwave's ring, and behind the landing's)
  const wave = V.WAVE * settled(tt) * Math.min(1, nearness * 5) * (0.5 + 0.5 * ramp(nearness)), a = Math.atan2(z, x);
- const lifts = tt >= V.LAND ? [[7, shockLift(tt, d)]] : waveAt.map(([at, n]) => { const off = (d - (tt - at) * V.WAVE_SPEED + V.WAVE_BEHIND) / 1.1; return [n, tt < at || Math.abs(off) > 3 ? 0 : wave * Math.exp(-off * off)]; });
+ const lifts = tt >= V.LAND ? [[7, shockLift(tt, d)]] : waveAt.map(([at, n]) => { const off = (d - front(tt - at) + V.WAVE_BEHIND) / 1.1; return [n, tt < at || Math.abs(off) > 3 ? 0 : wave * Math.exp(-off * off)]; });
  for (const [n, up] of lifts) {
   if (up <= 0 || hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
   const bend = 0.5 * Math.sin(a * 3 + n * 2.4) + 0.3 * Math.sin(a * 5 - n * 1.7) + 0.2 * Math.sin(a * 9 + n * 4.1);
@@ -312,7 +319,7 @@ function pulses(tt, nearness) {
  // (even ones are the first maker's, odd ones the second's)
  while (due <= tt && due < 0) { out.push([due, count++]); due += every; }
  outAt = tt;
- out = out.filter(([a], i) => i === out.length - 1 || (tt - a) * V.WAVE_SPEED < V.WAVE_REACH + 5);
+ out = out.filter(([a], i) => i === out.length - 1 || front(tt - a) < V.WAVE_REACH + 5);
  return tt < 8 ? out : [];
 }
 
@@ -387,11 +394,11 @@ function draw() {
  const fields = [];
  if (cR > vR && cR > 0) fields.push([Math.max(0, vR), cR, 0]);
  for (const [a, b] of shocks(tt)) fields.push([a, b, 1]);
- for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH) * settled(tt); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
+ for (const [at] of waveAt) { const r = front(tt - at), half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH) * settled(tt); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
  if (tt >= EXPAND) {
   const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
   if (b < meet) {
-   const out = Math.min(V.MAX_RADIUS, b * V.SPEED), inn = (b - V.CLEAR_AFTER) * V.MAX_RADIUS / (meet - V.CLEAR_AFTER), of = Math.max(0, Math.min(1, (meet - b) / V.FADING));
+   const out = bloom(b), inn = V.MAX_RADIUS * opening((b - V.CLEAR_AFTER) / (meet - V.CLEAR_AFTER)), of = Math.max(0, Math.min(1, (meet - b) / V.FADING));
    fields.push([Math.max(0, inn), out, 1]);
    if (of > 0) { g.strokeStyle = `rgba(0,0,0,${V.DARK / 255 * of})`; g.lineWidth = Math.max(4, 3 * s); g.beginPath(); g.arc(cx, cy, (out + V.DARK_PAST) * s, 0, 7); g.stroke(); }
   }

@@ -19,13 +19,12 @@ import net.minecraft.nbt.CompoundTag;
 /// faster, putting everything back, and catches it up just as it gets as far as it goes: the band closes, and it is gone.
 /// Drawn by CosmicSphereRenderer. Never saved, never sent.
 public class CosmicSphereEntity extends Entity {
-    /// How fast the first sphere grows and how far (blocks a tick, blocks); when the second sets off after it (ticks).
+    /// How fast the first sphere grows over all of it (slow while small, faster the bigger) and how far (blocks a tick, blocks); when the second sets off after it (ticks).
     public static final float SPEED = 4.0F;
     public static final float MAX_RADIUS = 300.0F;
     public static final int CLEAR_AFTER = 25;
-    /// When the second catches the first up, as far out as it goes (ticks), and how fast that makes it (blocks a tick).
+    /// When the second catches the first up, as far out as it goes (ticks).
     public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, MAX_RADIUS / SPEED);
-    public static final float CLEAR_SPEED = MAX_RADIUS / (MEET - CLEAR_AFTER);
     /// The last of it, both edges and the dark sphere fading as they meet (ticks), and when it is gone.
     public static final int FADING = 5;
     public static final int GONE = (int) Math.ceil(MEET);
@@ -76,12 +75,16 @@ public class CosmicSphereEntity extends Entity {
 
     /// The first sphere's radius now (blocks).
     public float radius(float partialTick) {
-        return Math.min(MAX_RADIUS, (this.tickCount + partialTick) * SPEED);
+        return radiusAt(this.tickCount + partialTick);
+    }
+
+    public static float radiusAt(float age) {
+        return age <= 0.0F ? 0.0F : Math.min(MAX_RADIUS, MAX_RADIUS * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening(age / MEET));
     }
 
     /// The second sphere's radius now (blocks; below 0 before it sets off).
     public float clearRadius(float partialTick) {
-        return (this.tickCount + partialTick - CLEAR_AFTER) * CLEAR_SPEED;
+        return MAX_RADIUS * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((this.tickCount + partialTick - CLEAR_AFTER) / (MEET - CLEAR_AFTER));
     }
 
     /// How much of the outer edge (and the dark sphere past it) and of the inner edge still shows (1 to 0).

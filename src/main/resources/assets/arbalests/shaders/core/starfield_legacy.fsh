@@ -163,6 +163,8 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
     lift += floor(texelFetch(Sampler3, pixel, 0).g * 255.0 + 0.5);
     vec3 grid = (place + Eye) * PIXELS - vec3(0.0, lift, 0.0);
     float plane = abs(dot(place, out_of)), error = 0.002 + dot(place, place) * 3.0e-6;
+    // (not quite on that side after all: a corner, where which way it faces can't be told)
+    if (abs(dot(raw - place, out_of)) > 0.004 + error) return false;
     vec4 from = Forward * vec4(place, 1.0);
     if (from.w < 0.01) return false;
     vec2 at = (from.xy / from.w * 0.5 + 0.5) * size;
@@ -172,7 +174,6 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
             vec3 beside = vec3(0.0);
             beside[k] = side / PIXELS;
             float border = place[k] + beside[k] * 0.5;
-            if (side * border < 0.0 && abs(border) > plane) continue;
             vec4 to = Forward * vec4(place + beside, 1.0);
             if (to.w < 0.01) continue;
             vec2 next = (to.xy / to.w * 0.5 + 0.5) * size;
@@ -187,10 +188,12 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
                 float line = (grid[k] + side * 0.5) / 8.0;
                 if (abs(line - floor(line + 0.5)) > 0.03) continue;
             }
+            // (the other side that meets this one there is turned more to the camera: it has the line)
+            if (side * border < 0.0 && abs(border) - (far < 1.5 ? reach : 0.0) > plane) continue;
             if (next.x < 0.0 || next.y < 0.0 || next.x >= size.x || next.y >= size.y) continue;
             float depth = texelFetch(Sampler0, ivec2(next), 0).r;
             if (depth >= 1.0) return true;
-            if (dot(world(ivec2(next), depth) - raw, out_of) < -min(reach * 0.5, 0.3) - error) return true;
+            if (dot(world(ivec2(next), depth) - raw, out_of) < -min(reach * 0.2, 0.3) - error) return true;
         }
     }
     return false;

@@ -54,9 +54,9 @@ public final class CosmicClaim {
     public static final int SHOCK_TIME = 16;
     public static final float[] SHOCK_SIZES = {80.0F, 67.0F, 46.0F, 38.0F, 30.0F};
     public static final float[] SHOCK_WAITS = {0.0F, 2.5F, 0.5F, 1.5F, 0.0F};
-    public static final float[] SHOCK_TIMES = {26.0F, 14.0F, 24.0F, 10.0F, 20.0F};
+    public static final float[] SHOCK_TIMES = {54.0F, 14.0F, 42.0F, 10.0F, 38.0F};
     public static final float[] SHOCK_THICKS = {4.0F, 1.8F, 6.0F, 2.4F, 3.4F};
-    public static final float[] SHOCK_FADES = {60.0F, 11.0F, 34.0F, 8.0F, 27.0F};
+    public static final float[] SHOCK_FADES = {70.0F, 13.0F, 56.0F, 9.5F, 48.0F};
     public static final int EXPAND = LAND + SHOCK_TIME;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
@@ -68,6 +68,14 @@ public final class CosmicClaim {
     /// Slow, then fast (0 to 1 for 0 to 1).
     public static float rising(float s) {
         return MusicDiscEntity.ramp(s);
+    }
+
+    /// How everything that runs out grows (the shockwaves, the big one): 0 to 1 over s, slow while small and faster the
+    /// bigger it is, and on past 1 the same way.
+    public static final double OPEN_K = 2.0;
+
+    public static float opening(float s) {
+        return (float) (Math.expm1(OPEN_K * s) / Math.expm1(OPEN_K));
     }
 
     /// Fast, then slow, down from 1 to 0 (for 0 to 1).
@@ -144,10 +152,10 @@ public final class CosmicClaim {
         return core * closing((t - shellCloses(-1)) / (LAND - shellCloses(-1)));
     }
 
-    /// How far out the middle of the landing's shockwave k is (blocks): fast, then slow. Below 0 when it isn't there.
+    /// How far out the middle of the landing's shockwave k is (blocks): slow, then faster and faster. Below 0 when it isn't there.
     public static float shock(int k, float t) {
         float age = t - LAND - SHOCK_WAITS[k];
-        return age <= 0.0F || age >= SHOCK_FADES[k] ? -1.0F : SHOCK_SIZES[k] * (1.0F - closing(Math.min(1.0F, age / SHOCK_TIMES[k])));
+        return age <= 0.0F || age >= SHOCK_FADES[k] ? -1.0F : SHOCK_SIZES[k] * opening(age / SHOCK_TIMES[k]);
     }
 
     /// How far either side of that its ring reaches.
@@ -160,6 +168,8 @@ public final class CosmicClaim {
     /// strongest at SHOCK_BEST, less and less from there.
     public static final float SHOCK_LIFT = 0.8F;
     public static final float SHOCK_BLOCKS = 27.0F;
+    public static final float SHOCK_BLOCKS_TIME = 34.0F;
+    public static final float SHOCK_OVER = LAND + SHOCK_BLOCKS_TIME + 4.0F;
     public static final float SHOCK_BEHIND = 3.5F;
     public static final float SHOCK_TRAIL = 4.0F;
     public static final float SHOCK_CALM = 3.0F;
@@ -167,12 +177,15 @@ public final class CosmicClaim {
     public static final float SHOCK_CENTRE = 0.04F;
 
     public static float shockLift(float t, float distance) {
-        if (t < LAND || t >= EXPAND) return 0.0F;
-        float since = SHOCK_BLOCKS * (1.0F - closing((t - LAND) / SHOCK_TIME)) - SHOCK_BEHIND - distance;
+        if (t < LAND || t >= SHOCK_OVER) return 0.0F;
+        float since = SHOCK_BLOCKS * opening((t - LAND) / SHOCK_BLOCKS_TIME) - SHOCK_BEHIND - distance;
         if (since <= 0.0F) return 0.0F;
+        // (down again as the big one gets to it)
+        float left = t < EXPAND ? 1.0F : Math.min(1.0F, (distance - me.gv0id.arbalests.entity.effect.CosmicSphereEntity.radiusAt(t - EXPAND)) / 2.0F);
+        if (left <= 0.0F) return 0.0F;
         float s = Math.max(0.0F, Math.min(1.0F, (distance - SHOCK_CALM) / (SHOCK_BEST - SHOCK_CALM)));
         float here = SHOCK_CENTRE + (1.0F - SHOCK_CENTRE) * s * s * (3.0F - 2.0F * s);
-        return SHOCK_LIFT * here * Math.min(1.0F, since / 1.5F) * (float) Math.exp(-since / SHOCK_TRAIL) * Math.min(1.0F, (EXPAND - t) / 4.0F);
+        return SHOCK_LIFT * here * Math.min(1.0F, since / 1.5F) * (float) Math.exp(-since / SHOCK_TRAIL) * left * Math.min(1.0F, (SHOCK_OVER - t) / 4.0F);
     }
 
     /// The cracks in the ground as it comes down: their waves turn round and run back in to it. How far they have come by
