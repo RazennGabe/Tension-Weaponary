@@ -44,16 +44,18 @@ public class CosmicSphereEntity extends Entity {
     private static final float FAR_STEADY = (float) Math.log(FAR_FASTEST / FAR_FIRST) / FAR_QUICKENS;
     private static final float FAR_STEADY_AT = (FAR_FASTEST - FAR_FIRST) / FAR_QUICKENS;
     public static final float FAR_TIME = FAR_STEADY + (FAR_SIZE - FAR_STEADY_AT) / FAR_FASTEST;
-    /// Seen from far off, its wall swells and sags once at its full size, unevenly, wilder and smaller all along, as if about to
+    /// Seen from far off, its wall keeps its full size a while (HOLDS ticks), then swells and sags, unevenly, hardly at
+    /// first, then quicker, wilder and smaller all along, as if about to
     /// collapse on itself (ticks; how much of its size it flickers by, a swell about every FLICKER_TIME ticks; how
     /// much smaller it gets in all); then it bursts out to this many times its full size, fading as it does (ticks).
-    public static final float LINGERS = 40.0F;
-    public static final float FLICKERS = 0.16F;
-    public static final float FLICKER_TIME = 5.0F;
+    public static final float HOLDS = 30.0F;
+    public static final float LINGERS = 80.0F;
+    public static final float FLICKERS = 0.2F;
+    public static final float FLICKER_TIME = 7.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 14.0F;
     public static final float BURSTS = 1.6F;
-    public static final int GONE = (int) Math.ceil(Math.max(MEET + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
+    public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
     /// Its middle. The entity itself stays by the camera: it runs and is drawn wherever that is, however far off its
@@ -148,18 +150,18 @@ public class CosmicSphereEntity extends Entity {
 
     /// How much of its wall still shows from far off (1 to 0), and how big it is there against its size (1: as it is).
     public float farShows(float partialTick) {
-        return Math.max(0.0F, Math.min(1.0F, (MEET + LINGERS + LINGER_FADES - this.tickCount - partialTick) / LINGER_FADES));
+        return Math.max(0.0F, Math.min(1.0F, (MEET + HOLDS + LINGERS + LINGER_FADES - this.tickCount - partialTick) / LINGER_FADES));
     }
 
     public float flicker(float partialTick) {
-        float since = this.tickCount + partialTick - MEET;
+        float since = this.tickCount + partialTick - MEET - HOLDS;
         if (since <= 0.0F) return 1.0F;
         float left = 1.0F - COLLAPSES;
         if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES);
         float on = since / LINGERS;
-        // (coming on smoothly, still again just as it bursts)
-        float much = smooth(since / 5.0F) * smooth((LINGERS - since) / 5.0F) * (0.45F + 0.55F * on);
-        return 1.0F - COLLAPSES * on * (0.6F + 0.4F * on) + FLICKERS * much * unrest(since / FLICKER_TIME * (1.0F + 0.35F * on));
+        // (ramping up from nothing, still again just as it bursts)
+        float much = (float) Math.pow(on, 1.4) * smooth((LINGERS - since) / 5.0F);
+        return 1.0F - COLLAPSES * (float) Math.pow(on, 1.6) + FLICKERS * much * unrest(since / FLICKER_TIME * (1.0F + 0.6F * on));
     }
 
     private static float smooth(float s) {

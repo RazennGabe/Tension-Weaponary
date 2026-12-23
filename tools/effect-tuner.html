@@ -183,9 +183,10 @@ const P = [
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
   ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
-  ['LINGERS','From far off: flickers at full size for (ticks)',0,120,1,40,'CosmicSphereEntity'],
-  ['FLICKERS','From far off: flickers by (share of its size)',0,0.4,0.01,0.16,'CosmicSphereEntity'],
-  ['FLICKER_TIME','From far off: one swell takes about (ticks, less is faster)',1,20,0.1,5,'CosmicSphereEntity'],
+  ['HOLDS','From far off: keeps its full size for (ticks)',0,200,1,30,'CosmicSphereEntity'],
+  ['LINGERS','From far off: then flickers, building up, for (ticks)',1,300,1,80,'CosmicSphereEntity'],
+  ['FLICKERS','From far off: flickers by at most (share of its size)',0,0.4,0.01,0.2,'CosmicSphereEntity'],
+  ['FLICKER_TIME','From far off: one swell takes about, at first (ticks)',1,20,0.1,7,'CosmicSphereEntity'],
   ['COLLAPSES','From far off: shrinks by in all as it flickers (share)',0,0.9,0.01,0.25,'CosmicSphereEntity'],
   ['LINGER_FADES','From far off: then bursts out and fades over (ticks)',1,60,1,14,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.05,1.6,'CosmicSphereEntity'],
@@ -233,8 +234,10 @@ const farOut = age => { const most = Math.max(V.FAR_FIRST, V.FAR_FASTEST), stead
 const easing = s => { s = Math.max(0, Math.min(1, s)); return s * s * (3 - 2 * s); };
 const unrest = at => { const turn = 2 * Math.PI * (at + 0.16 * Math.sin(at * 2.3) + 0.03 * Math.sin(at * 5.1 + 1));
  return (0.68 * Math.sin(turn) + 0.3 * Math.sin(turn * 1.73 + 1.7) + 0.07 * Math.sin(turn * 2.91 + 0.6)) * (0.8 + 0.3 * Math.sin(at * 1.7 + 2)); };
+// (the end of the preview: long enough to see all of the Bloom from far off)
+const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.LINGER_FADES + 10 : 0));
 const collapse = p => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS; if (p >= V.LINGERS) return left + (V.BURSTS - left) * opening((p - V.LINGERS) / V.LINGER_FADES);
- return 1 - V.COLLAPSES * on * (0.6 + 0.4 * on) + V.FLICKERS * easing(p / 5) * easing((V.LINGERS - p) / 5) * (0.45 + 0.55 * on) * unrest(p / V.FLICKER_TIME * (1 + 0.35 * on)); };
+ return 1 - V.COLLAPSES * Math.pow(on, 1.6) + V.FLICKERS * Math.pow(on, 1.4) * easing((V.LINGERS - p) / 5) * unrest(p / V.FLICKER_TIME * (1 + 0.6 * on)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.SHOCK_TIME, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
@@ -477,13 +480,13 @@ function draw() {
  }
  // (the Bloom's wall: the starfield from outside, black from within; made more of from far off, here with 12 chunks seen)
  const since = tt - EXPAND, off = V.TUNER_AWAY || yd;
- const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), flicker = farOff && past > 0 ? collapse(past) : 1;
- if (since > 0 && (past < 0 || farOff && past < V.LINGERS + V.LINGER_FADES)) {
+ const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), late = past - V.HOLDS, flicker = farOff && late > 0 ? collapse(late) : 1;
+ if (since > 0 && (past < 0 || farOff && late < V.LINGERS + V.LINGER_FADES)) {
   const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * flicker * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
   else {
    const R = eh / 2 / Math.tan(35 * Math.PI / 180) * r / Math.sqrt(off * off - r * r);
-   e.save(); e.globalAlpha = Math.max(0, Math.min(1, farOff ? (V.LINGERS + V.LINGER_FADES - past) / V.LINGER_FADES : 1)); e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.strokeStyle = edgeWhite(e, ew, eh, tt); e.lineWidth = 4; e.beginPath(); e.arc(ex, ey, R, 0, 7); e.stroke(); e.restore();
+   e.save(); e.globalAlpha = Math.max(0, Math.min(1, farOff ? (V.LINGERS + V.LINGER_FADES - late) / V.LINGER_FADES : 1)); e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.strokeStyle = edgeWhite(e, ew, eh, tt); e.lineWidth = 4; e.beginPath(); e.arc(ex, ey, R, 0, 7); e.stroke(); e.restore();
   }
  }
  e.fillStyle = '#fff'; e.font = '12px Outfit'; e.fillText('your screen' + (V.TUNER_AWAY ? ' · Bloom seen from ' + V.TUNER_AWAY + ' blocks' : ''), 10, 16);
@@ -505,7 +508,7 @@ function draw() {
 
  $('phase').textContent = phaseName(tt);
  $('tval').textContent = 't = ' + tt.toFixed(1) + ' (' + (tt / 20).toFixed(2) + ' s)';
- $('time').value = tt; $('time').max = Math.ceil(FLY + 40);
+ $('time').value = tt; $('time').max = endAt();
  timeline();
 }
 
@@ -530,7 +533,7 @@ $('click').addEventListener('click', () => { t = 0; if (!playing) $('play').clic
 $('reset').addEventListener('click', () => { V = {...D}; document.querySelectorAll('[id^=p-]').forEach(e => e.value = V[e.id.slice(2)]); sync(); });
 $('copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText($('out').textContent); $('copied').textContent = 'Copied. Paste it to Claude in the chat.'; } catch (e) { $('copied').textContent = 'Copy was blocked: select the text below and copy it by hand.'; } });
 let last = 0;
-function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > FLY + 40) t = -80; draw(); requestAnimationFrame(loop); }
+function loop(now) { if (!playing) return; t += (now - last) / 50; last = now; const {FLY} = T(); if (t > endAt()) t = -80; draw(); requestAnimationFrame(loop); }
 let dragging = false;
 const toMap = e => { const r = top.getBoundingClientRect(), reach = +$('zoom').value, s = Math.min(r.width, r.height) / 2 / reach; return {x: (e.clientX - r.left - r.width / 2) / s, z: (e.clientY - r.top - r.height / 2) / s}; };
 top.addEventListener('pointerdown', e => { dragging = true; top.setPointerCapture(e.pointerId); you = toMap(e); draw(); });
