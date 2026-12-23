@@ -48,76 +48,35 @@ public final class CosmicClaim {
     /// the furthest corner from the disc where that is further.
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
-    /// From further off than SEEN_FULL (blocks) only the middle of it all is there in full, round where the disc is on the
-    /// screen, and it fades away round that; both smaller the further off, down to nothing at SEEN_LAST. How far out it is
-    /// there in full as that starts, and how much further it fades over (against half the screen's diagonal), and how
-    /// steeply the first gets smaller.
+    /// From further off than SEEN_FULL (blocks) all of it is fainter, evenly over the screen, down to nothing at SEEN_LAST.
     public static final float SEEN_FULL = 1500.0F;
-    public static final float SEEN_LAST = 3000.0F;
-    public static final float SEEN_MIDDLE = 2.0F;
-    public static final float SEEN_FADES = 3.0F;
-    public static final double SEEN_STEEP = 6.0;
-    /// How the stretch it fades over gets smaller (under 1: slowly at first), and how it fades over that (more: sooner,
-    /// trailing off longer): a tint's darkness first, its colour lingering further out; and the colours turned round, red,
-    /// green and blue each at its own (all at once, they would all go through the same flat grey on the way).
-    public static final double SEEN_SPREAD = 0.7;
-    public static final double SEEN_DARK = 3.8;
-    public static final double SEEN_HUE = 2.6;
-    public static final double[] SEEN_TURNS = {3.4, 2.0, 1.2};
+    public static final float SEEN_LAST = 6000.0F;
+    /// The colours turned round get fainter red, green and blue each at its own pace (more: sooner): all at once, they would
+    /// all be the same flat grey half way.
+    public static final double[] SEEN_TURNS = {5.0, 2.2, 0.9};
 
-    /// All round where it fades, and on past it, what is seen is darkened: how much at most (share), how far along the fade
-    /// it is darkest, and where that is gone (1: where the rest of it is gone); and how much of a tint's colour it has where
-    /// it is darkest (share).
-    public static final double SEEN_DARKENS = 0.5;
-    public static final double SEEN_DARKEST = 0.5;
-    public static final double SEEN_DARK_OUT = 1.6;
-    public static final double SEEN_TINGE = 0.65;
-
-    /// How much of that darkness there is, this far along the fade (0 to 1).
-    private static double darkened(double along) {
-        double s = along < SEEN_DARKEST ? along / SEEN_DARKEST : (SEEN_DARK_OUT - along) / (SEEN_DARK_OUT - SEEN_DARKEST);
-        return soft(Math.max(0.0, Math.min(1.0, s)), 1.0);
+    /// How strong it is from this far off (1 to 0).
+    public static double seen(double distance) {
+        double s = Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));
+        return s * s * (3.0 - 2.0 * s);
     }
 
-    /// How much of something fading that softly there is (1: all of it, to 0).
-    private static double soft(double s, double softness) {
-        return Math.pow(s * s * (3.0 - 2.0 * s), softness);
-    }
-
-    /// A tint (RGB) this far along the fade (0: all of it, 1: gone), with the darkness round it all.
-    public static int tinted(int colour, double along) {
-        double s = Math.max(0.0, 1.0 - along);
-        int most = Math.max(1, Math.max(colour >> 16 & 255, Math.max(colour >> 8 & 255, colour & 255)));
-        double darkened = darkened(along), dark = (1.0 - SEEN_DARKENS * darkened) * (1.0 + (most / 255.0 - 1.0) * soft(s, SEEN_DARK));
-        // (its colour carried on out into the darkness)
-        double hue = 1.0 - (1.0 - soft(s, SEEN_HUE)) * (1.0 - SEEN_TINGE * darkened);
+    /// A tint (RGB) this strong: in even steps to the eye (a share of its strength, not of the way to white).
+    public static int tinted(int colour, double shows) {
         int mixed = 0;
         for (int shift = 0; shift <= 16; shift += 8) {
-            mixed |= (int) Math.round(255.0 * dark * (1.0 + ((colour >> shift & 255) / (double) most - 1.0) * hue)) << shift;
+            mixed |= (int) Math.round(255.0 * Math.pow(Math.max(1, colour >> shift & 255) / 255.0, shows)) << shift;
         }
         return mixed;
     }
 
-    /// How much each colour is turned round (RGB) this far along the fade, where it would be this much in the middle.
-    public static int turned(float turned, double along) {
-        double s = Math.max(0.0, 1.0 - along);
+    /// How much each colour is turned round (RGB) with it this strong.
+    public static int turned(double shows) {
         int mixed = 0;
-        for (int k = 0; k < 3; k++) mixed |= (int) Math.round(255.0 * turned * soft(s, SEEN_TURNS[k])) << 16 - 8 * k;
+        for (int k = 0; k < 3; k++) mixed |= (int) Math.round(255.0 * Math.pow(shows, SEEN_TURNS[k])) << 16 - 8 * k;
         return mixed;
     }
 
-    private static double seen(double distance) {
-        return Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));
-    }
-
-    /// How far out it is all there from this far off, and where it is gone (against half the screen's diagonal).
-    public static double seenFull(double distance) {
-        return SEEN_MIDDLE * Math.expm1(SEEN_STEEP * seen(distance)) / Math.expm1(SEEN_STEEP);
-    }
-
-    public static double seenOut(double distance) {
-        return seenFull(distance) + SEEN_FADES * Math.pow(seen(distance), SEEN_SPREAD);
-    }
     /// The shockwaves as it lands, no two alike and in no order: how long before the big one goes off (ticks); how far each
     /// runs (blocks), how long after landing it sets off and how long it takes to get there (ticks); how thick a ring of
     /// starfield it is as it sets off (blocks), and how long until it has thinned away to nothing (ticks). Some are still

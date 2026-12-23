@@ -21,7 +21,6 @@
     "RenderRegionMixin",
     "GuiClaimMixin",
     "GuiSnippetAccessor",
-    "GuiStateAccessor",
     "ShaderProgramKeysMixin",
     "SoundManagerMixin",
     "StarfieldPassMixin"
