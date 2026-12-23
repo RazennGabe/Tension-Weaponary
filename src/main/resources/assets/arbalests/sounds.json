@@ -309,34 +309,77 @@
       "minecraft:ambient/weather/thunder3"
     ]
   },
-  "entity.cosmic_blast.smash": {
+  "entity.cosmic_disc.glitch": {
     "sounds": [
-      "minecraft:item/mace/smash_ground_heavy"
+      {
+        "name": "arbalests:cosmic_disc/dropout_click",
+        "volume": 0.6,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/data_burst",
+        "volume": 0.36,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/far_moan",
+        "volume": 0.36,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/crackle_fall",
+        "volume": 0.6,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/hollow_knock",
+        "volume": 0.6,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/backwards_bell",
+        "volume": 0.48,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/sinking_chord",
+        "volume": 0.48,
+        "weight": 4,
+        "attenuation_distance": 24
+      },
+      {
+        "name": "arbalests:cosmic_disc/sunken_bell",
+        "volume": 0.54,
+        "attenuation_distance": 24
+      }
     ]
   },
-  "entity.cosmic_blast.deep": {
+  "entity.cosmic_blast.near": {
     "sounds": [
-      "minecraft:mob/wither/spawn"
+      "arbalests:cosmic_disc/explosion"
     ]
   },
-  "entity.cosmic_blast.wind": {
+  "entity.cosmic_disc.hum": {
     "sounds": [
-      "minecraft:entity/wind_charge/wind_burst1"
+      {
+        "name": "arbalests:cosmic_disc/void_breath",
+        "volume": 0.6,
+        "attenuation_distance": 24
+      }
     ]
   },
-  "entity.cosmic_blast.sweep": {
+  "entity.cosmic_disc.ramp_up": {
     "sounds": [
-      "minecraft:item/trident/riptide3"
-    ]
-  },
-  "entity.cosmic_blast.echo": {
-    "sounds": [
-      "minecraft:block/end_portal/endportal"
-    ]
-  },
-  "entity.cosmic_blast.back": {
-    "sounds": [
-      "minecraft:block/beacon/deactivate"
+      {
+        "name": "arbalests:cosmic_disc/ramp_up",
+        "attenuation_distance": 32
+      }
     ]
   }
 }

@@ -9,7 +9,7 @@ import net.minecraft.util.RandomSource;
 
 /// The boom of a claimed Cosmic Disc (see CosmicSphereEntity), from where it goes off, as its shockwave gets there. From
 /// far off, as loud however far (it is seen from anywhere too): the End's sky flash, a hit with a blast deep under it, and a
-/// rumble rolling on after it has gone by, trailing off (some twenty seconds in all). Near by, another: see near.
+/// rumble rolling on after it has gone by, trailing off (some twenty seconds in all). Near by, one of its own.
 public final class ClaimBoomSound extends AbstractSoundInstance {
     private ClaimBoomSound(net.minecraft.sounds.SoundEvent sound, float volume, float pitch, double x, double y, double z) {
         super(sound, SoundSource.NEUTRAL, RandomSource.create());
@@ -35,8 +35,8 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
         Minecraft.getInstance().getSoundManager().play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 0.35F, 1.2F, x, y, z));
     }
 
-    /// The whole boom, as its shockwave gets to someone this far off (blocks): near by a sound of its own, from the middle
-    /// of it, going over into the far one round FAR blocks (gone by FAR + BLEND, the far one from FAR - BLEND on).
+    /// The whole boom, as its shockwave gets to someone this far off (blocks): near by a sound of its own, going
+    /// over into the far one round FAR blocks (gone by FAR + BLEND, the far one from FAR - BLEND on).
     public static void play(double x, double y, double z, double distance) {
         double over = Math.max(0.0, Math.min(1.0, (distance - FAR + BLEND) / (2.0 * BLEND)));
         // (as loud all the way across)
@@ -49,14 +49,7 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
 
     private static void near(double x, double y, double z, float loud) {
         if (loud < 0.01F) return;
-        var sounds = Minecraft.getInstance().getSoundManager();
-        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_SMASH, loud, 0.7F, x, y, z));
-        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_DEEP, 0.45F * loud, 0.5F, x, y, z));
-        sounds.playDelayed(new ClaimBoomSound(ModSounds.COSMIC_BLAST_WIND, loud, 0.55F, x, y, z), 1);
-        sounds.playDelayed(new ClaimBoomSound(ModSounds.COSMIC_BLAST_SWEEP, loud, 0.5F, x, y, z), 2);
-        sounds.playDelayed(new ClaimBoomSound(ModSounds.COSMIC_BLAST_ECHO, 0.55F * loud, 0.6F, x, y, z), 3);
-        // (as its inner edge sets off, putting everything back)
-        sounds.playDelayed(new ClaimBoomSound(ModSounds.COSMIC_BLAST_BACK, 0.9F * loud, 0.55F, x, y, z), me.gv0id.arbalests.entity.effect.CosmicSphereEntity.CLEAR_AFTER);
+        Minecraft.getInstance().getSoundManager().play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_NEAR, loud, 1.0F, x, y, z));
     }
 
     private static void roll(double x, double y, double z, float loud) {

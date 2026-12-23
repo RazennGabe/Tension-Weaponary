@@ -206,6 +206,9 @@ public final class QuakingGround {
     /// By disc: when each of its shockwaves that hasn't got to this client's player yet went off (the disc's ticks).
     private static final Map<Integer, List<Integer>> UNHEARD = new HashMap<>();
 
+    /// Nearer than this (blocks) the flash of a clicked disc touching down isn't heard.
+    private static final double QUIET_LANDING = 60.0;
+
     /// The sound of each shockwave, as its ring gets to the player.
     private static void hear(MusicDiscEntity disc, float claim) {
         List<Integer> unheard = UNHEARD.get(disc.getId());
@@ -220,7 +223,8 @@ public final class QuakingGround {
                 boolean running = false;
                 for (int k = 0; k < me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_SIZES.length; k++) {
                     if (me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(k, claim) >= distance) {
-                        heard(disc);
+                        // (near by it stays quiet between the build-up and the explosion)
+                        if (distance > QUIET_LANDING) heard(disc);
                         return true;
                     }
                     if (claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND + me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_WAITS[k]
@@ -259,6 +263,7 @@ public final class QuakingGround {
         if (waiting) HEARD_WAVES.put(disc.getId(), waves);
         if (waved) UNHEARD.computeIfAbsent(disc.getId(), id -> new ArrayList<>()).add(disc.tickCount);
         hear(disc, claim);
+        if (waiting) me.gv0id.arbalests.client.sound.DiscGlitchSound.tick(disc, claim);
         if (waiting) shake(disc, waved);
         if (waiting && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FADE) sparks(disc);
         // (neither slowed nor pushed once its owner has clicked it)
@@ -385,6 +390,7 @@ public final class QuakingGround {
     public static void forget(MusicDiscEntity disc) {
         HEARD_WAVES.remove(disc.getId());
         UNHEARD.remove(disc.getId());
+        me.gv0id.arbalests.client.sound.DiscGlitchSound.forget(disc);
         Quake quake = QUAKES.remove(disc.getId());
         if (quake != null && quake.lingering < 0) unhide(disc.level(), quake);
     }

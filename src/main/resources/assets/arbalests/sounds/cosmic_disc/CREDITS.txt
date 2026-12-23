@@ -1,0 +1,8 @@
+Made from scratch for this mod (no samples): void_breath, dropout_click, data_burst, far_moan, crackle_fall, hollow_knock,
+backwards_bell, sinking_chord, sunken_bell.
+
+OpenGameArt.org, CC0 1.0 (public domain dedication), https://creativecommons.org/publicdomain/zero/1.0/ - converted to mono Ogg Vorbis:
+  explosion.ogg  <- "Various Sound Effects" by Spring Spring, dull_explosion (trimmed, levelled)
+                    https://opengameart.org/content/various-sound-effects-0
+  ramp_up.ogg    <- "Spell sounds" by Augmentality (Brandon Morris), submitted by HaelDB, teleport (a part of it at half speed, faded)
+                    https://opengameart.org/content/spell-sounds
