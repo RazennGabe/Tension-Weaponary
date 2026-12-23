@@ -28,8 +28,8 @@ public final class CosmicClaim {
     public static final int VEIL_BEFORE = 4;
     public static final double CLOSE_K = 2.0;
     /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, one
-    /// that turns the colours round, really dark green). Each closes in from 2X once the one inside it has, the last meeting the disc as it lands. The next
-    /// one's colour fades in all round the outermost, as that goes from 2X down to X.
+    /// that turns the colours round, really dark green). Each closes in from past the edges of the
+    /// screen once the one inside it has, the next one's colour behind it, the last meeting the disc as it lands.
     /// The shells' colour (RGB: what is seen through
     /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
     public static final int LAYERS = 4;
@@ -44,8 +44,8 @@ public final class CosmicClaim {
     public static final double SHELL_QUICKENS = 0.85;
     public static final float SHELL_NEXT = 1.0F;
     public static final double SHELL_K = 2.1;
-    /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
-    /// fading in round the Veil.
+    /// How far X reaches on the screen (from its middle to its corners: 1); each circle sets off from twice that, or from
+    /// the furthest corner from the disc where that is further.
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
     /// From further off than SEEN_FULL (blocks) only the middle of it all is there in full, round where the disc is on the
@@ -154,9 +154,6 @@ public final class CosmicClaim {
         return (float) ((Math.exp(-k * s) - Math.exp(-k)) / (1.0 - Math.exp(-k)));
     }
 
-    /// How much of its closing it takes to halve (0 to 1): a circle from 2X to X, while the next one fades in.
-    private static final float HALVED = (float) (-Math.log(0.5 + 0.5 * Math.exp(-SHELL_K)) / SHELL_K);
-
     /// When shell k starts closing in (-1: the Veil, on the screen and over the ground): the last is
     /// closed as the disc lands.
     public static float shellCloses(int k) {
@@ -184,11 +181,6 @@ public final class CosmicClaim {
     /// A shell's radius (blocks; -1: the Veil's, on the screen).
     public static float layer(float t, int k) {
         return 2.0F * SIZE * closing(shellClosed(t, k), SHELL_K);
-    }
-
-    /// How far a shell has faded in (0 to 1), taking over from the one inside it all round that one's circle.
-    public static float layerShows(float t, int k) {
-        return Math.min(1.0F, shellClosed(t, k - 1) / HALVED);
     }
 
     /// A shell's filter (RGB; the Veil's, and what is past the last: white, nothing changed).

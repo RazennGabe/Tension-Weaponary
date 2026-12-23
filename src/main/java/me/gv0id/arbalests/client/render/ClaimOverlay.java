@@ -231,13 +231,13 @@ public final class ClaimOverlay {
             if (ahead < NEAREST) continue;
             double across = -(rx * left.x() + ry * left.y() + rz * left.z()), high = rx * up.x() + ry * up.y() + rz * up.z();
             double cx = width / 2.0 * (1.0 + across / ahead / tanX), cy = height / 2.0 * (1.0 - high / ahead / tanY);
-            // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world, so X takes up as
-            // much of it wherever they are seen from; only from far off are they as small as they would look)
-            double scale = Math.min(CosmicClaim.SCREEN * Math.sqrt(width * (double) width + height * (double) height) / 2.0 / CosmicClaim.SIZE, height / 2.0 / tanY / ahead);
             // (from far off only the middle of it is there, fading away round that)
             double half = Math.sqrt(width * (double) width + height * (double) height) / 2.0;
             Seen seen = new Seen(CosmicClaim.seenFull(distance) * half, CosmicClaim.seenOut(distance) * half,
                     Math.hypot(Math.max(Math.abs(cx), Math.abs(width - cx)), Math.max(Math.abs(cy), Math.abs(height - cy))));
+            // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world. From wherever they are seen
+            // each sets off past its furthest corner, its colour behind it: none of it comes on where it is)
+            double scale = Math.max(2.0 * CosmicClaim.SCREEN * half, seen.corner() + 1.0) / (2.0 * CosmicClaim.SIZE);
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
             graphics.drawManaged(() -> screen(graphics, width, height, cx, cy, t, scale, seen));
@@ -395,20 +395,16 @@ public final class ClaimOverlay {
         // From the innermost circle still closing out: each one's colour within it, up to the one inside it
         int k = -1;
         while (k < CosmicClaim.LAYERS && CosmicClaim.layer(t, k) <= 0.0F) k++;
-        if (k >= CosmicClaim.LAYERS) return;
         // (to past the furthest corner)
         double all = Math.abs(cx) + Math.abs(cy) + width + height, hole = 0.0;
-        while (true) {
-            double r = Math.min(all, CosmicClaim.layer(t, k) * scale);
+        for (; k < CosmicClaim.LAYERS; k++) {
+            // (one that hasn't set off is past the corners still, and so are those after it)
+            boolean waits = t <= CosmicClaim.shellCloses(k);
+            double r = waits ? all : Math.min(all, CosmicClaim.layer(t, k) * scale);
             ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS ? 1.0F : 0.0F, seen);
+            if (waits) return;
             hole = r;
-            if (k + 1 >= CosmicClaim.LAYERS || t <= CosmicClaim.shellCloses(k + 1)) break;
-            k++;
         }
-        // All round the outermost, the next one's colour coming on
-        float next = CosmicClaim.layerShows(t, k + 1);
-        ring(graphics, width, height, cx, cy, all, hole, CosmicClaim.mix(CosmicClaim.filter(k), CosmicClaim.filter(k + 1), next),
-                k == CosmicClaim.INVERTS ? 1.0F - next : k + 1 == CosmicClaim.INVERTS ? next : 0.0F, seen);
     }
 
     /// A ring of a colour (as a filter), its colours turned round this much (0 to 1).
