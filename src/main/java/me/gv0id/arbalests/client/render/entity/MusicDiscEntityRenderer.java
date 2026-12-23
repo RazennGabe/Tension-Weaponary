@@ -287,7 +287,9 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             *///?} else if >=1.21.9 {
             /*collector.submitBlock(poseStack, block.state(), state.quakeLight[k], OverlayTexture.NO_OVERLAY, 0);
             *///?} else {
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block.state(), poseStack, buffers, state.quakeLight[k], OverlayTexture.NO_OVERLAY);
+            // (some through the end portal's starfield instead: see QuakingGround)
+            MultiBufferSource into = block.cosmic() ? type -> buffers.getBuffer(ClientCompat.endPortal()) : buffers;
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(block.state(), poseStack, into, state.quakeLight[k], OverlayTexture.NO_OVERLAY);
             //?}
             poseStack.popPose();
         }

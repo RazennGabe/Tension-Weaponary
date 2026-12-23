@@ -49,12 +49,25 @@ public final class QuakingGround {
     private static final float WAVE_SHAKE_NEAR = 0.7F;
     private static final double SHAKE_RANGE = 24.0;
 
-    public record Block(BlockPos pos, BlockState state, float distance, float speed, float phase, float speed2, float phase2, float turnSpeed, float turnPhase) {
+    public record Block(BlockPos pos, BlockState state, float distance, float speed, float phase, float speed2, float phase2, float turnSpeed, float turnPhase,
+                        float cosmicSpeed, float cosmicPhase) {
     }
 
-    /// A block as drawn now: where it is and how far up.
-    public record Drawn(BlockPos pos, BlockState state, float lift) {
+    /// A block as drawn now: where it is, how far up, and whether it shows the end's starfield.
+    public record Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic) {
     }
+
+    /// The share of the time a block shows the starfield at most (right by the disc, its owner right by it), and how
+    /// slowly blocks take turns at it.
+    private static final float COSMIC_SHARE = 0.55F;
+    private static final float COSMIC_SPEED = 0.02F;
+    /// The push away from the disc on this client's player (speed added a tick, right by the disc; within how far):
+    /// enough that they can't run in, only walk slowly. Each shockwave knocks them back a little on top (outward, up).
+    private static final double PUSH = 0.07;
+    private static final double PUSH_RANGE = 16.0;
+    private static final double PUSH_IN_AIR = 0.25;
+    private static final double WAVE_KNOCK = 0.35;
+    private static final double WAVE_KNOCK_UP = 0.12;
 
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
@@ -78,6 +91,7 @@ public final class QuakingGround {
         boolean waved = waiting && heard != null && waves != heard;
         if (waiting) HEARD_WAVES.put(disc.getId(), waves);
         if (waiting) shake(disc, waved);
+        if (waiting && disc.ownerNearness() > 0.0F) push(disc, waved);
 
         Quake quake = QUAKES.get(disc.getId());
         float nearness = waiting ? disc.ownerNearness() : 0.0F;
@@ -115,6 +129,22 @@ public final class QuakingGround {
         }
     }
 
+    /// Pushes this client's player away from the disc, harder the nearer they are; knocked back with a shockwave.
+    private static void push(MusicDiscEntity disc, boolean waved) {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null || player.isSpectator() || player.getAbilities().flying) return;
+        double dx = player.getX() - disc.getX(), dz = player.getZ() - disc.getZ();
+        double distance = Math.sqrt(dx * dx + dz * dz);
+        if (distance > PUSH_RANGE || distance < 1.0E-3) return;
+        double close = 1.0 - distance / PUSH_RANGE;
+        dx /= distance;
+        dz /= distance;
+        double force = PUSH * close * (player.onGround() ? 1.0 : PUSH_IN_AIR);
+        net.minecraft.world.phys.Vec3 v = player.getDeltaMovement().add(dx * force, 0.0, dz * force);
+        if (waved) v = v.add(dx * WAVE_KNOCK * close, WAVE_KNOCK_UP * close, dz * WAVE_KNOCK * close);
+        player.setDeltaMovement(v);
+    }
+
     /// The disc is gone from this client.
     public static void forget(MusicDiscEntity disc) {
         HEARD_WAVES.remove(disc.getId());
@@ -128,7 +158,7 @@ public final class QuakingGround {
         if (quake == null) return List.of();
         List<Drawn> drawn = new ArrayList<>(quake.blocks.size());
         if (quake.lingering >= 0) {
-            for (Block block : quake.blocks) drawn.add(new Drawn(block.pos(), block.state(), 0.0F));
+            for (Block block : quake.blocks) drawn.add(new Drawn(block.pos(), block.state(), 0.0F, false));
             return drawn;
         }
         float time = disc.level().getGameTime() + partialTick;
@@ -151,7 +181,10 @@ public final class QuakingGround {
                 float fade = 1.0F - block.distance() / (RADIUS + 2.0F);
                 lift += wave * fade * (float) Math.exp(-off * off);
             }
-            drawn.add(new Drawn(block.pos(), block.state(), lift));
+            // Its turn at the starfield: more of the time the nearer its owner is and the nearer it is to the disc
+            float share = COSMIC_SHARE * quake.nearness * (1.0F - block.distance() / (RADIUS + 1.0F));
+            boolean cosmic = share > 0.0F && Mth.sin(time * block.cosmicSpeed() + block.cosmicPhase()) > Mth.cos((float) Math.PI * share);
+            drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
         return drawn;
     }
@@ -186,7 +219,8 @@ public final class QuakingGround {
                         quake.blocks.add(new Block(pos.immutable(), state, Mth.sqrt(dx * dx + dz * dz),
                                 0.08F + random.nextFloat() * 0.15F, random.nextFloat() * Mth.TWO_PI,
                                 0.17F + random.nextFloat() * 0.2F, random.nextFloat() * Mth.TWO_PI,
-                                TURN_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI));
+                                TURN_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI,
+                                COSMIC_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI));
                     }
                     break;
                 }

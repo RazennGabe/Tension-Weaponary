@@ -1331,7 +1331,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// more the nearer its owner is.
     private void restingSparks() {
         float near = this.ownerNearness();
-        float chance = RESTING_SPARK_CHANCE + near * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
+        // Few far off, ramping up steeply as its owner closes in
+        float chance = RESTING_SPARK_CHANCE + near * near * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
         for (; chance > 0.0F; chance -= 1.0F) {
             if (this.random.nextFloat() > chance) return;
             // From the ground round it, up and away from it
@@ -1383,8 +1384,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private int restingWaveIn;
     /// Chance a tick that a resting Cosmic Disc gives off a spark, with its owner far and right by it (past 1: more
     /// than one a tick); how fast one rises and drifts (blocks per tick).
-    private static final float RESTING_SPARK_CHANCE = 0.35F;
-    private static final float RESTING_SPARK_NEAR = 3.0F;
+    private static final float RESTING_SPARK_CHANCE = 0.05F;
+    private static final float RESTING_SPARK_NEAR = 1.6F;
     private static final double RESTING_SPARK_RISE = 0.035;
     private static final double RESTING_SPARK_RISE_NEAR = 0.1;
     private static final double RESTING_SPARK_DRIFT = 0.03;
