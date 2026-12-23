@@ -112,7 +112,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
             poseStack.translate(ox, oy, oz);
             poseStack.scale(COVER, COVER, COVER);
             poseStack.translate(-0.5, -0.5, -0.5);
-            MultiBufferSource into = white > 0.0F ? type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), white) : starfield;
+            MultiBufferSource into = white > 0.0F ? type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), white(ox - sight.x(), oy - sight.y(), oz - sight.z(), white)) : starfield;
             net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(odd.state(), poseStack, into, 0xF000F0, OverlayTexture.NO_OVERLAY);
             poseStack.popPose();
         }
@@ -167,7 +167,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         float x = (float) (state.xs[k] - state.cx), y = (float) (state.ys[k] - state.cy), z = (float) (state.zs[k] - state.cz);
         if (!sight.shows(x + 0.5, y + 0.5, z + 0.5)) return;
         int open = state.faces[k];
-        int c = (int) (255 * shows);
+        int c = shows > 0.0F ? white(x - sight.x(), y - sight.y(), z - sight.z(), shows) : 0;
         // Further off it stands out more from the block (depth is told apart less finely there)
         double away = sight.distance(x + 0.5, y + 0.5, z + 0.5);
         float g = (COVER - 1.0F) / 2.0F + (float) (away * away * 2.0E-6);
@@ -190,13 +190,25 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         }
     }
 
+    /// The white of the edges, this much of it, seen this way from the camera: a touch blue here, a touch purple there (as
+    /// the cosmic particles are), drifting (as in starfield_legacy.fsh).
+    private static int white(double x, double y, double z, float shows) {
+        double away = Math.max(1.0E-3, Math.sqrt(x * x + y * y + z * z));
+        double time = (System.nanoTime() / 1_000_000L % 3_600_000L) / 1000.0;
+        double a = Math.sin(6.2831853 * ((x + z) / away * 0.9 + y / away * 0.6 + time * 0.25));
+        double b = Math.sin(6.2831853 * ((z - x) / away * 0.5 + y / away * 0.9 + time * 0.16));
+        double purple = 0.5 + 0.3 * a + 0.2 * b;
+        int red = (int) (255 * shows * (0.70 + 0.15 * purple)), green = (int) (255 * shows * (0.83 - 0.07 * purple)), blue = (int) (255 * shows);
+        return red << 16 | green << 8 | blue;
+    }
+
     private static void corner(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, int c, float x, float y, float z) {
-        out.addVertex(pose, x, y, z).setColor(c, c, c, 255).setUv(0.5F, 0.5F);
+        out.addVertex(pose, x, y, z).setColor(c >> 16 & 0xFF, c >> 8 & 0xFF, c & 0xFF, 255).setUv(0.5F, 0.5F);
     }
 
     //? if <1.21.9 {
     /// Passes everything on, its colour scaled (for the white edges fading away, drawn added on).
-    private record Tinted(com.mojang.blaze3d.vertex.VertexConsumer out, float scale) implements com.mojang.blaze3d.vertex.VertexConsumer {
+    private record Tinted(com.mojang.blaze3d.vertex.VertexConsumer out, int white) implements com.mojang.blaze3d.vertex.VertexConsumer {
         @Override
         public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
             this.out.addVertex(x, y, z);
@@ -205,7 +217,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
 
         @Override
         public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
-            this.out.setColor((int) (r * this.scale), (int) (g * this.scale), (int) (b * this.scale), a);
+            this.out.setColor(r * (this.white >> 16 & 0xFF) / 255, g * (this.white >> 8 & 0xFF) / 255, b * (this.white & 0xFF) / 255, a);
             return this;
         }
 

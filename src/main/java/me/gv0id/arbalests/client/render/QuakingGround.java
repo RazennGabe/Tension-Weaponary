@@ -66,7 +66,13 @@ public final class QuakingGround {
     /// it, breathing in and out a little; each shockwave's front runs out through the ground as a ring of it too.
     private static final float COSMIC_REACH = 5.5F;
     private static final float COSMIC_BREATH = 0.5F;
-    public static final float COSMIC_FRONT = 0.6F;
+    private static final float COSMIC_FRONT = 1.4F;
+
+    /// How far either side of a shockwave's front its ring of starfield reaches: thinner the further out it has run.
+    public static float frontHalf(float front) {
+        return COSMIC_FRONT * Math.max(0.0F, 1.0F - front / (RADIUS + 1.0F));
+    }
+
     /// How far round the disc the ground rises under it (blocks), and how high in the middle with its owner right by.
     private static final float CENTER_RADIUS = 2.6F;
     private static final float CENTER_RISE = 0.7F;
@@ -213,15 +219,15 @@ public final class QuakingGround {
     }
 
     /// Where the ground shows the end's starfield now: inside a circle round the disc (radius, blocks), and along each
-    /// shockwave's front (a ring each, at these radii, COSMIC_FRONT either side).
+    /// shockwave's front (a ring each, at these radii, frontHalf either side). How white the edges of the first are.
     /// Inside clear (the second circle, as it is claimed) none of it shows.
-    public record Starfield(float radius, float[] fronts, float clear) {
+    public record Starfield(float radius, float[] fronts, float clear, float white) {
         /// The distances it shows at: from, to for each stretch of them.
         public float[][] bands() {
             float[][] bands = new float[this.fronts.length + 1][];
             bands[0] = new float[] {this.clear, this.radius};
             for (int k = 0; k < this.fronts.length; k++) {
-                bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - COSMIC_FRONT), this.fronts[k] + COSMIC_FRONT};
+                bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - frontHalf(this.fronts[k])), this.fronts[k] + frontHalf(this.fronts[k])};
             }
             return bands;
         }
@@ -230,7 +236,7 @@ public final class QuakingGround {
         public int covers(double near, double far) {
             if (far <= this.clear) return -1;
             boolean crossed = false;
-            for (float front : this.fronts) if (far > front - COSMIC_FRONT && near < front + COSMIC_FRONT) crossed = true;
+            for (float front : this.fronts) if (far > front - frontHalf(front) && near < front + frontHalf(front)) crossed = true;
             if (far < this.radius && !crossed) return near >= this.clear ? 1 : 0;
             if (near >= this.radius && !crossed) return -1;
             return 0;
@@ -246,7 +252,7 @@ public final class QuakingGround {
 
     public static Starfield starfield(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());
-        if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0], 0.0F);
+        if (quake == null || quake.lingering >= 0) return new Starfield(0.0F, new float[0], 0.0F, 0.0F);
         float time = disc.tickCount + partialTick;
         float radius = Mth.lerp(partialTick, quake.cosmicRadiusO, quake.cosmicRadius);
         if (radius > 0.05F) radius += Mth.sin(time * 0.07F) * COSMIC_BREATH * Math.min(1.0F, radius);
@@ -257,9 +263,9 @@ public final class QuakingGround {
             radius = me.gv0id.arbalests.entity.projectile.CosmicClaim.first(claim, radius);
             if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND) {
                 // Landed: its shockwave, a ring of it running out
-                return new Starfield(me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(claim), new float[0], me.gv0id.arbalests.entity.projectile.CosmicClaim.shockInner(claim));
+                return new Starfield(me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(claim), new float[0], me.gv0id.arbalests.entity.projectile.CosmicClaim.shockInner(claim), 1.0F);
             }
-            return new Starfield(radius, new float[0], clear);
+            return new Starfield(radius, new float[0], clear, 0.0F);
         }
         float[] fronts = new float[quake.waveAt.length];
         int n = 0;
@@ -268,7 +274,7 @@ public final class QuakingGround {
             float front = (time - at) * WAVE_SPEED;
             if (front >= 0.0F && front < RADIUS + 1.0F) fronts[n++] = front;
         }
-        return new Starfield(radius, java.util.Arrays.copyOf(fronts, n), 0.0F);
+        return new Starfield(radius, java.util.Arrays.copyOf(fronts, n), 0.0F, 0.0F);
     }
 
     /// The discs with quaking ground round them here.
@@ -331,7 +337,7 @@ public final class QuakingGround {
                 if (quake.waveAt[k] == Long.MIN_VALUE || since < 0.0F) continue;
                 float off = (block.distance() - since * WAVE_SPEED) / WAVE_WIDTH;
                 if (off < -3.0F || off > 3.0F) continue;
-                if (Math.abs(off * WAVE_WIDTH) < COSMIC_FRONT) cosmic = true;
+                if (Math.abs(off * WAVE_WIDTH) < frontHalf(since * WAVE_SPEED)) cosmic = true;
                 if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
                 lift += wave * centre * (float) Math.exp(-off * off);
             }

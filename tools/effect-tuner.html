@@ -114,6 +114,7 @@ const P = [
   ['RESTING_WAVE_NEAR','Pulse every (near, ticks)',2,100,1,14,'MusicDiscEntity'],
   ['WAVE','Pulse lift (blocks)',0,1.5,0.05,0.35,'QuakingGround'],
   ['WAVE_SPEED','Pulse speed (blocks/tick)',0.05,2,0.05,0.45,'QuakingGround'],
+  ['COSMIC_FRONT','Pulse ring reaches either side (at the disc, thinner further out)',0.2,4,0.1,1.4,'QuakingGround'],
   ['WAVE_SHARE','Share of blocks a pulse lifts',0,1,0.05,0.4,'QuakingGround'],
   ['RESTING_FLOAT','Disc float height',0,4,0.1,1.6,'MusicDiscEntity']]],
  ['Pedestal and cracks', [
@@ -137,7 +138,7 @@ const P = [
   ['MAX_RADIUS','Max radius',4,500,1,300,'CosmicSphereEntity'],
   ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
-  ['EDGE','Rim depth (blocks)',0.2,5,0.1,1.2,'CosmicSphereRenderer'],
+  ['EDGE','White edge depth (blocks, at most)',0.2,5,0.1,1.2,'CosmicSphereRenderer'],
   ['DARK','Umbra darkness (0-255)',0,255,1,150,'CosmicSphereRenderer'],
   ['DARK_PAST','Umbra past the rim',0,6,0.25,1,'CosmicSphereRenderer']]],
 ];
@@ -252,6 +253,28 @@ function pulses(tt, nearness) {
  return list.filter(([a]) => tt - a < 40);
 }
 
+// White edges of stretches of starfield [from, to, how white], only round the outside of all of them together: each
+// fades away before it meets another (as in starfield_legacy.fsh)
+const smooth = (a, b, v) => { const u = Math.max(0, Math.min(1, (v - a) / (b - a))); return u * u * (3 - 2 * u); };
+// (their white a touch blue here, a touch purple there, drifting across)
+function edgeWhite(g, w, h, tt) {
+ const p = g.createLinearGradient(0, 0, w, h * 0.55);
+ for (let i = 0; i <= 12; i++) { const m = 0.5 + 0.5 * Math.sin(Math.PI * 2 * (i / 12 * 1.8 + tt / 80)); p.addColorStop(i / 12, `rgb(${179 + 38 * m},${212 - 18 * m},255)`); }
+ return p;
+}
+function whiteEdges(fields) {
+ const list = [];
+ fields.forEach(([a, b, on], i) => {
+  const thick = b - a, wide = 0.75 * Math.min(V.EDGE, thick * 0.2);
+  for (const [r, at, hole] of [[b, b - wide / 2, 1], [a, a + wide / 2, smooth(0.3, 1.5, a)]]) {
+   let white = on * hole * smooth(0.3, 0.9, thick);
+   fields.forEach(([c, d], j) => { if (j !== i) white *= smooth(1, 3, -Math.min(d - r, c > 0 ? r - c : 1e9)); });
+   if (r > 0 && white > 0.01) list.push({at, wide, white, r});
+  }
+ });
+ return list;
+}
+
 const top = $('top'), side = $('side');
 function size(c) { const r = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight; if (c.width !== Math.round(w * r)) { c.width = Math.round(w * r); c.height = Math.round(h * r); } const g = c.getContext('2d'); g.setTransform(r, 0, 0, r, 0, 0); return [g, w, h]; }
 
@@ -300,33 +323,30 @@ function draw() {
   const b = Math.min(1, l / 0.3); g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
  g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
- // Core: starfield from the Veil out to its edge
- if (cR > vR && cR > 0) {
-  g.save(); g.beginPath(); g.arc(cx, cy, cR * s, 0, 7); g.closePath(); g.arc(cx, cy, vR * s, 0, 2 * Math.PI); g.clip('evenodd');
-  g.fillStyle = 'rgba(40,10,70,0.92)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, cR * s, 11 + Math.floor(tt / 4)); g.restore();
+ // The starfield, all of it one shape (as the shader draws it): the Core or landing shockwave, the pulses, the Bloom
+ const fields = [];
+ if (cR > vR && cR > 0) fields.push([Math.max(0, vR), cR, tt >= V.LAND ? 1 : 0]);
+ if (tt < 0) for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / (R + 1)); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
+ if (tt >= EXPAND) {
+  const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
+  if (b < meet) {
+   const out = Math.min(V.MAX_RADIUS, b * V.SPEED), inn = (b - V.CLEAR_AFTER) * V.MAX_RADIUS / (meet - V.CLEAR_AFTER), of = Math.max(0, Math.min(1, (meet - b) / V.FADING));
+   fields.push([Math.max(0, inn), out, of]);
+   if (of > 0) { g.strokeStyle = `rgba(0,0,0,${V.DARK / 255 * of})`; g.lineWidth = Math.max(4, 3 * s); g.beginPath(); g.arc(cx, cy, (out + V.DARK_PAST) * s, 0, 7); g.stroke(); }
+  }
  }
- // Pulse rings (their starfield shells too)
- for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED; if (r <= 0 || r > R + 1) continue; g.strokeStyle = 'rgba(180,120,255,0.7)'; g.lineWidth = Math.max(1, 0.6 * 2 * s); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.stroke(); }
+ if (fields.length) {
+  g.save(); g.beginPath();
+  for (const [a, b] of fields) { g.moveTo(cx + b * s, cy); g.arc(cx, cy, b * s, 0, 2 * Math.PI); if (a > 0) { g.moveTo(cx + a * s, cy); g.arc(cx, cy, a * s, 0, 2 * Math.PI, true); } }
+  g.clip(); g.fillStyle = 'rgb(40,10,70)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, Math.max(...fields.map(f => f[1])) * s, 11 + Math.floor(tt / 4)); g.restore();
+  for (const f of whiteEdges(fields)) { g.globalAlpha = f.white; g.strokeStyle = edgeWhite(g, w, h, tt); g.lineWidth = Math.max(1, f.wide * s); g.beginPath(); g.arc(cx, cy, f.at * s, 0, 7); g.stroke(); g.globalAlpha = 1; }
+ }
  // Veil edge
  if (tt >= 0 && tt < V.LAND && vR > 0) { g.setLineDash([6, 5]); g.strokeStyle = '#9ad'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, vR * s, 0, 7); g.stroke(); g.setLineDash([]); }
  const yd = Math.hypot(you.x, you.z);
  const cols = [[79, 191, 99], [107, 63, 156], [255, 255, 255], [42, 122, 66]];
  // Outlines of every shell (their colour is on the screen: see below)
  if (tt >= 0 && tt < V.LAND) for (let k = 0; k < 4; k++) { const r = layer(tt, k); g.strokeStyle = `rgba(${cols[k]},0.6)`; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.stroke(); }
- // Bloom
- if (tt >= EXPAND) {
-  const b = tt - EXPAND;
-  const meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
-  if (b < meet) {
-   const out = Math.min(V.MAX_RADIUS, b * V.SPEED), inn = (b - V.CLEAR_AFTER) * V.MAX_RADIUS / (meet - V.CLEAR_AFTER);
-   const of = Math.max(0, Math.min(1, (meet - b) / V.FADING)), inf = of;
-   g.save(); g.beginPath(); g.arc(cx, cy, out * s, 0, 7); if (inn > 0) { g.closePath(); g.arc(cx, cy, Math.min(inn, out) * s, 0, 2 * Math.PI); } g.clip('evenodd');
-   g.fillStyle = 'rgba(40,10,70,0.92)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, out * s, 5 + Math.floor(tt / 4)); g.restore();
-   if (of > 0) { g.strokeStyle = `rgba(255,255,255,${of})`; g.lineWidth = Math.max(2, V.EDGE * s); g.beginPath(); g.arc(cx, cy, Math.max(0, out - V.EDGE / 2) * s, 0, 7); g.stroke();
-    g.strokeStyle = `rgba(0,0,0,${V.DARK / 255 * of})`; g.lineWidth = Math.max(4, 3 * s); g.beginPath(); g.arc(cx, cy, (out + V.DARK_PAST) * s, 0, 7); g.stroke(); }
-   if (inn > 0 && inn < out && inf > 0) { g.strokeStyle = `rgba(255,255,255,${inf})`; g.lineWidth = Math.max(2, V.EDGE * s); g.beginPath(); g.arc(cx, cy, (inn + V.EDGE / 2) * s, 0, 7); g.stroke(); }
-  }
- }
  // The disc, and you
  let dx = 0, dz = 0;
  if (tt >= FLY) { const f = Math.min(1, (tt - FLY) / Math.max(4, yd / 0.4)); dx = you.x * f; dz = you.z * f; }

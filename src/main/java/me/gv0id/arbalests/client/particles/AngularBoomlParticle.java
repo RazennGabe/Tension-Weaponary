@@ -246,6 +246,13 @@ public class AngularBoomlParticle extends ArbParticle {
 
         private boolean cosmic;
         private boolean rainbow;
+        private boolean onGround;
+
+        /// Not shown where the ground itself shows the shockwave (see StarfieldPass): one ring, not two over each other.
+        public Factory onGround() {
+            this.onGround = true;
+            return this;
+        }
 
         /// Runs through the rainbow over its life, starting from the colour it is given.
         public Factory rainbow() {
@@ -300,6 +307,7 @@ public class AngularBoomlParticle extends ArbParticle {
         *///?} else {
         public Particle createParticle(AngularColoredParticleEffect parameters, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
         //?}
+            if (this.onGround && me.gv0id.arbalests.client.render.StarfieldPass.active()) return null;
             AngularBoomlParticle streakParticle = new AngularBoomlParticle(clientWorld, d, e, f, this.spriteProvider);
             // (lightened: moved toward white; the water-tinted ones lighten the water's colour instead, below)
             float toWhite = this.water ? 0.0F : this.lighten;

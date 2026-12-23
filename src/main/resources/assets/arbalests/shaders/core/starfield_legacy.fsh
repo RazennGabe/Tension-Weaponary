@@ -1,11 +1,15 @@
 #version 150
 
 // The starfield of a Cosmic Disc over the world on 1.21.1, for the whole screen at once: where each pixel is in the
-// world is worked out from its depth, and it shows the starfield if that is within the band round the disc.
+// world is worked out from its depth, and it shows the starfield if that is within any band round a disc.
 
 #define PORTAL_LAYERS 15
-// How deep the white edges are (blocks)
+// How deep the white edges are (blocks), at most this much of how thick their band is
 #define EDGE 1.2
+#define EDGE_SHARE 0.2
+// How near another band an edge has faded all away by, and from how near it starts to (blocks): two edges never meet
+#define MERGED 1.0
+#define NEARING 3.0
 
 // The world's depth, the end sky, the stars
 uniform sampler2D Sampler0;
@@ -14,13 +18,12 @@ uniform sampler2D Sampler2;
 
 // From the screen back to the world, round the camera
 uniform mat4 Inverse;
-// The middle of the band (from the camera)
-uniform vec3 Centre;
-// From, to (blocks from the middle), and how white its inner and outer edges are (0 to 1)
-uniform vec4 Band;
-// Rings running out besides it (blocks from the middle; below 0: none), and how far they reach either side
-uniform vec4 Fronts;
-uniform float FrontWidth;
+// Every stretch of the starfield there is (Count of them), taken as one shape: the middle of each (from the camera), and
+// from, to (blocks from its middle) and how white its inner and outer edges are (0 to 1)
+#define BANDS 12
+uniform vec3 Middle[BANDS];
+uniform vec4 Band[BANDS];
+uniform float Count;
 uniform float GameTime;
 
 in vec2 screen;
@@ -75,10 +78,16 @@ mat4 end_portal_layer(float layer) {
     return mat4(scale * rotate) * translate * SCALE_TRANSLATE;
 }
 
-// How much of the starfield shows d blocks out, for a stretch of it (its edges as soft as a pixel there)
-float within(float d, float from, float to, float soft) {
-    float inner = from <= 0.0 ? 1.0 : smoothstep(from - soft, from + soft, d);
-    return inner * (1.0 - smoothstep(to - soft, to + soft, d));
+// The white of the edges: a touch blue here, a touch purple there (as the cosmic particles are), across the screen and
+// drifting over it (whole turns a day, so it never jumps as the time starts over)
+const vec3 BLUE = vec3(0.70, 0.83, 1.0);
+const vec3 PURPLE = vec3(0.85, 0.76, 1.0);
+
+vec3 edge_white() {
+    float turn = 6.2831853;
+    float a = sin(turn * (screen.x * 1.3 + screen.y * 0.7 + GameTime * 300.0));
+    float b = sin(turn * (screen.x * -0.6 + screen.y * 1.1 + GameTime * 190.0));
+    return mix(BLUE, PURPLE, 0.5 + 0.3 * a + 0.2 * b);
 }
 
 void main() {
@@ -87,21 +96,44 @@ void main() {
     if (depth >= 1.0) discard;
     vec4 place = Inverse * vec4(vec3(screen, depth) * 2.0 - 1.0, 1.0);
     place.xyz /= place.w;
-    float d = distance(place.xyz, Centre);
+    // (about a pixel, there)
     float soft = max(0.01, length(place.xyz) * 0.0015);
 
-    float shows = Band.y > Band.x ? within(d, Band.x, Band.y, soft) : 0.0;
-    for (int i = 0; i < 4; i++) {
-        if (Fronts[i] >= 0.0) shows = max(shows, within(d, Fronts[i] - FrontWidth, Fronts[i] + FrontWidth, soft));
+    // How far inside each band this is (below 0: outside, that far from it)
+    int count = int(Count + 0.5);
+    float inside[BANDS];
+    float shows = 0.0;
+    for (int i = 0; i < count; i++) {
+        float d = distance(place.xyz, Middle[i]);
+        inside[i] = Band[i].y - d;
+        if (Band[i].x > 0.0) inside[i] = min(inside[i], d - Band[i].x);
+        if (Band[i].y <= Band[i].x) inside[i] = -1.0e6;
+        shows = max(shows, smoothstep(-soft, soft, inside[i]));
     }
     if (shows <= 0.0) discard;
+
+    // The white edges: only round the outside of all of them together
+    float white = 0.0;
+    for (int i = 0; i < count; i++) {
+        if (inside[i] < -soft) continue;
+        float d = distance(place.xyz, Middle[i]);
+        float thick = Band[i].y - Band[i].x;
+        float edge = min(EDGE, thick * EDGE_SHARE);
+        float here = Band[i].w * (1.0 - smoothstep(edge * 0.5, edge, Band[i].y - d));
+        // (gone before the hole in it closes up)
+        if (Band[i].x > 0.0) here = max(here, Band[i].z * smoothstep(0.3, 1.5, Band[i].x) * (1.0 - smoothstep(edge * 0.5, edge, d - Band[i].x)));
+        // (and before a thin one's two edges come together)
+        here *= smoothstep(max(0.3, soft * 4.0), max(0.9, soft * 12.0), thick);
+        for (int j = 0; j < count; j++) {
+            if (j != i) here *= smoothstep(max(MERGED, soft * 4.0), max(NEARING, soft * 12.0), -inside[j]);
+        }
+        white = max(white, here);
+    }
 
     vec4 projected = vec4(screen, 0.0, 1.0);
     vec3 color = textureProj(Sampler1, projected).rgb * COLORS[0];
     for (int i = 0; i < PORTAL_LAYERS; i++) {
         color += textureProj(Sampler2, projected * end_portal_layer(float(i + 1))).rgb * COLORS[i];
     }
-    float white = Band.w * (1.0 - smoothstep(EDGE * 0.5, EDGE, Band.y - d));
-    if (Band.x > 0.0) white = max(white, Band.z * (1.0 - smoothstep(EDGE * 0.5, EDGE, d - Band.x)));
-    fragColor = vec4(mix(color, vec3(1.0), white), shows);
+    fragColor = vec4(mix(color, edge_white(), white), shows);
 }

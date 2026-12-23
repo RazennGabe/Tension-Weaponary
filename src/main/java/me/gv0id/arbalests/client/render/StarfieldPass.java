@@ -29,24 +29,33 @@ public final class StarfieldPass {
         net.minecraft.world.phys.Vec3 eye = camera.getPosition();
         java.util.List<me.gv0id.arbalests.entity.projectile.MusicDiscEntity> discs = QuakingGround.discs(minecraft.level);
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) quake(minecraft, eye, disc, partialTick);
-        boolean begun = false;
+        // All of it in one go, as one shape: where stretches of it meet they are one, edged only round the outside
+        java.util.List<Band> bands = new java.util.ArrayList<>();
+        for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(minecraft.level)) {
+            bands.add(new Band(sphere.position().subtract(eye), sphere.clearRadius(partialTick), sphere.radius(partialTick),
+                    sphere.innerShows(partialTick), sphere.outerShows(partialTick)));
+        }
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) {
             QuakingGround.Starfield field = QuakingGround.starfield(disc, partialTick);
-            if (field.none()) continue;
-            if (!begun) begin(minecraft);
-            begun = true;
-            float[] fronts = {-1.0F, -1.0F, -1.0F, -1.0F};
-            System.arraycopy(field.fronts(), 0, fronts, 0, Math.min(4, field.fronts().length));
-            draw(disc.getPosition(partialTick).subtract(eye), field.clear(), field.radius(), 0.0F, 0.0F, fronts);
+            net.minecraft.world.phys.Vec3 middle = disc.getPosition(partialTick).subtract(eye);
+            if (field.radius() > Math.max(0.0F, field.clear())) bands.add(new Band(middle, field.clear(), field.radius(), field.white(), field.white()));
+            for (float front : field.fronts()) {
+                float half = QuakingGround.frontHalf(front);
+                bands.add(new Band(middle, front - half, front + half, 1.0F, 1.0F));
+            }
         }
-        for (me.gv0id.arbalests.entity.effect.CosmicSphereEntity sphere : me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(minecraft.level)) {
-            if (!begun) begin(minecraft);
-            begun = true;
-            draw(sphere.position().subtract(eye), sphere.clearRadius(partialTick), sphere.radius(partialTick),
-                    sphere.innerShows(partialTick), sphere.outerShows(partialTick), new float[] {-1.0F, -1.0F, -1.0F, -1.0F});
-        }
-        if (begun) end();
+        if (bands.isEmpty()) return;
+        begin(minecraft);
+        draw(bands);
+        end();
     }
+
+    /// A stretch of the starfield: its middle (from the camera), from and to (blocks from it), how white its edges are.
+    private record Band(net.minecraft.world.phys.Vec3 middle, float from, float to, float whiteFrom, float whiteTo) {
+    }
+
+    /// The most of them drawn (as the shader has).
+    private static final int BANDS = 12;
 
     /// The quaking ground round a disc, each block where it is, lifted.
     private static void quake(net.minecraft.client.Minecraft minecraft, net.minecraft.world.phys.Vec3 eye, me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc, float partialTick) {
@@ -90,14 +99,17 @@ public final class StarfieldPass {
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, RenderLayer.STARS);
         RenderLayer.starfieldShader.safeGetUniform("Inverse").set(new org.joml.Matrix4f(com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix())
                 .mul(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).invert());
-        RenderLayer.starfieldShader.safeGetUniform("FrontWidth").set(QuakingGround.COSMIC_FRONT);
     }
 
-    private static void draw(net.minecraft.world.phys.Vec3 centre, float from, float to, float whiteFrom, float whiteTo, float[] fronts) {
+    private static void draw(java.util.List<Band> bands) {
         net.minecraft.client.renderer.ShaderInstance shader = RenderLayer.starfieldShader;
-        shader.safeGetUniform("Centre").set((float) centre.x, (float) centre.y, (float) centre.z);
-        shader.safeGetUniform("Band").set(Math.max(0.0F, from), to, whiteFrom, whiteTo);
-        shader.safeGetUniform("Fronts").set(fronts[0], fronts[1], fronts[2], fronts[3]);
+        int count = Math.min(BANDS, bands.size());
+        for (int k = 0; k < count; k++) {
+            Band band = bands.get(k);
+            shader.safeGetUniform("Middle[" + k + "]").set((float) band.middle().x, (float) band.middle().y, (float) band.middle().z);
+            shader.safeGetUniform("Band[" + k + "]").set(Math.max(0.0F, band.from()), band.to(), band.whiteFrom(), band.whiteTo());
+        }
+        shader.safeGetUniform("Count").set((float) count);
         com.mojang.blaze3d.vertex.BufferBuilder screen = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION);
         screen.addVertex(-1.0F, -1.0F, 0.0F);
