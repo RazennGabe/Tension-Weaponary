@@ -82,7 +82,7 @@ public final class ClaimOverlay {
                     rays[row * columns + column] = new double[] {dx, dy, dz, end};
                 }
             }
-            for (int layer = 0; layer < CosmicClaim.LAYER_MAX.length; layer++) {
+            for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
                 float radius = CosmicClaim.layer(t, layer);
                 // Not seen from inside it; from outside, coming into view as it closes in (see CosmicClaim)
                 double distance = Math.sqrt(ox * ox + oy * oy + oz * oz);

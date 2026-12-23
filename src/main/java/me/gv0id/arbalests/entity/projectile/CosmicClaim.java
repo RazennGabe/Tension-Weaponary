@@ -3,14 +3,12 @@ package me.gv0id.arbalests.entity.projectile;
 /// The timeline of a new Cosmic Disc being claimed by its owner (ticks since they clicked it), shared by the server
 /// (what happens when) and the client (how it looks):
 ///
-/// 1. A second circle grows out from it (slow, then fast), clearing the starfield of the first (the one round it while
-///    it waited). It floats slowly down to the ground, the ground settling back, the shockwaves still coming (no
+/// 1. On the click it floats slowly down to the ground, the ground settling back, the shockwaves still coming (no
 ///    knockback).
-/// 2. Out past everything in view are three more layers: green, a really dark purple and a really dark green (each
-///    darkening and tinting what is inside it). They start unseen; closing in they come into view to anyone they
-///    have not reached yet, fully there by the time they pass them (never seen from inside). As it falls they close
-///    in on it one after another (the second circle first, the first circle with the green), all of them
-///    meeting at the very spot it lands just as it touches down: LAND.
+/// 2. The Core (starfield) and the Veil spread out together to X, and stop. Three shells wait at 2X, unseen: green, a
+///    really dark purple and a really dark green (each darkening and tinting what is inside it). The Veil closes in
+///    with the green one; as it gets down to X the purple starts closing in from 2X, then likewise the last, which
+///    meets the disc at the very spot it lands just as it touches down: LAND. The Core closes in with the green.
 /// 3. LAND: a shockwave and a little bounce; EXPAND: a band of starfield sweeps out over the ground (see
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
@@ -18,22 +16,18 @@ public final class CosmicClaim {
     public static final int LAND = 120;
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
+    /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
+    public static final float SIZE = 32.0F;
+    /// How long the Veil takes to spread (ticks), and how far ahead of it the Core keeps (blocks).
     public static final int SECOND_GROW = 30;
-    public static final float SECOND_MAX = 160.0F;
-    /// How far the Core (the starfield round the disc) spreads as it is claimed, the Veil close behind it (blocks), and
-    /// how far ahead of the Veil it keeps as they spread.
-    public static final float CORE_MAX = 24.0F;
     public static final float CORE_AHEAD = 3.0F;
-    /// How long each closes in for (ticks), and when each is closed (the second circle, then the layers out).
+    /// How long the Veil and each shell take to close in (ticks), and how steeply (fast, then slow).
     public static final int CLOSING = 50;
-    public static final int SECOND_CLOSED = LAND - 30;
-    /// The layers, inside out: how big they start (blocks), when they are closed, their colour (RGB) and how strong.
-    public static final float LAYER_START = 190.0F;
-    public static final float[] LAYER_MAX = {LAYER_START, LAYER_START, LAYER_START};
-    /// Closing in, a layer starts to show at LAYER_APPEARS blocks, fully there by LAYER_SHOWN (never from inside it).
-    public static final float LAYER_APPEARS = 100.0F;
-    public static final float LAYER_SHOWN = 60.0F;
-    public static final int[] LAYER_CLOSED = {LAND - 20, LAND - 10, LAND};
+    public static final double CLOSE_K = 4.0;
+    /// The shells, inside out (green, really dark purple, really dark green): each starts closing in from 2X as the
+    /// one inside it gets down to X, the last meeting the disc as it lands; unseen at 2X, fully there by X (and never
+    /// from inside it). Their colour (RGB) and how strong.
+    public static final int LAYERS = 3;
     public static final int[] LAYER_COLOUR = {0x0C3A16, 0x1C0628, 0x031806};
     public static final int LAYER_ALPHA = 0x70;
     public static final int EXPAND = LAND + 2;
@@ -53,41 +47,43 @@ public final class CosmicClaim {
     public static float closing(float s) {
         if (s <= 0.0F) return 1.0F;
         if (s >= 1.0F) return 0.0F;
-        double k = 4.0;
+        double k = CLOSE_K;
         return (float) ((Math.exp(-k * s) - Math.exp(-k)) / (1.0 - Math.exp(-k)));
     }
 
-    /// Closing in by closed, over CLOSING ticks, from max.
-    private static float closingIn(float t, float max, int closed) {
-        return max * closing((t - (closed - CLOSING)) / CLOSING);
+    /// How long closing takes to halve (ticks): a shell from 2X to X, when the next one sets off.
+    private static final float HALVED = (float) (-Math.log(0.5 + 0.5 * Math.exp(-CLOSE_K)) / CLOSE_K) * CLOSING;
+
+    /// When shell k starts closing in (the Veil with the first): the last is closed as the disc lands.
+    public static float shellCloses(int k) {
+        return LAND - CLOSING - (LAYERS - 1 - k) * HALVED;
     }
 
-    /// The second circle's radius (blocks).
+    /// The Veil's radius (blocks): spreading out to X, then closing in with the first shell (at half its size).
     public static float second(float t) {
         if (t < 0.0F) return 0.0F;
-        if (t < SECOND_GROW) return SECOND_MAX * rising(t / SECOND_GROW);
-        return closingIn(t, SECOND_MAX, SECOND_CLOSED);
+        if (t < shellCloses(0)) return SIZE * rising(Math.min(1.0F, t / SECOND_GROW));
+        return SIZE * closing((t - shellCloses(0)) / CLOSING);
     }
 
-    /// How much of a layer shows at its size now (0 to 1).
+    /// A shell's radius (blocks).
+    public static float layer(float t, int k) {
+        if (t < shellCloses(k)) return 2.0F * SIZE;
+        return 2.0F * SIZE * closing((t - shellCloses(k)) / CLOSING);
+    }
+
+    /// How much of a shell shows at its size now (0 at 2X, 1 by X).
     public static float layerShows(float t, int k) {
         float r = layer(t, k);
         if (r <= 0.0F) return 0.0F;
-        return Math.max(0.0F, Math.min(1.0F, (LAYER_APPEARS - r) / (LAYER_APPEARS - LAYER_SHOWN)));
+        return Math.max(0.0F, Math.min(1.0F, (2.0F * SIZE - r) / SIZE));
     }
 
-    /// A layer's radius (blocks).
-    public static float layer(float t, int k) {
-        if (t < 0.0F) return 0.0F;
-        return closingIn(t, LAYER_MAX[k], LAYER_CLOSED[k]);
-    }
-
-
-    /// The Core's radius, from what it was as the disc waited: spreading out just ahead of the Veil (which clears it
-    /// behind), then closing in with the first layer.
+    /// The Core's radius, from what it was as the disc waited: spreading out to X just ahead of the Veil (which
+    /// clears it behind), then closing in with the first shell.
     public static float first(float t, float waiting) {
-        float veil = t < SECOND_GROW ? SECOND_MAX * rising(Math.max(0.0F, t) / SECOND_GROW) : SECOND_MAX;
-        float core = Math.max(waiting, Math.min(CORE_MAX, veil + CORE_AHEAD));
+        float veil = SIZE * rising(Math.max(0.0F, Math.min(1.0F, t / SECOND_GROW)));
+        float core = Math.max(waiting, Math.min(SIZE, veil + CORE_AHEAD));
         return Math.min(core, layer(t, 0));
     }
 

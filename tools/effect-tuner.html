@@ -57,7 +57,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span class="phase" id="phase">Waiting</span>
 <input id="time" type="range" min="-100" max="300" step="0.5" value="-20" aria-label="Time since the click, in ticks">
 <span id="tval">t = -20</span>
-<label style="display:flex;gap:8px;margin:0">Zoom <input id="zoom" type="range" min="8" max="240" step="1" value="30" aria-label="Map reach in blocks"></label>
+<label style="display:flex;gap:8px;margin:0">Zoom <input id="zoom" type="range" min="8" max="240" step="1" value="70" aria-label="Map reach in blocks"></label>
 <div class="tl" id="tl" aria-hidden="true"></div>
 </div>
 <canvas id="side" aria-label="Side cut through the disc"></canvas>
@@ -66,7 +66,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The shells are drawn as the "you" dot sees them: hidden from inside a shell, and from anywhere inside the Veil. From outside they fade in as they shrink from the "starts showing" size to the "fully showing" size. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The shells are drawn as the "you" dot sees them: hidden from inside a shell, and from anywhere inside the Veil. From outside they fade in as they shrink from 2X to X. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -89,25 +89,15 @@ const P = [
   ['EXPAND_AFTER','Bloom starts after landing',0,40,1,2,'CosmicClaim'],
   ['FADE_AFTER','Settle starts after Bloom',0,200,1,60,'CosmicClaim'],
   ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
- ['Veil (clearing circle)', [
-  ['SECOND_GROW','Grow time',1,120,1,30,'CosmicClaim'],
-  ['SECOND_MAX','Max radius',10,300,1,160,'CosmicClaim'],
-  ['SECOND_CLOSED_BEFORE','Closed this long before landing',0,120,1,30,'CosmicClaim'],
-  ['CLOSING','Closing time (Veil and shells)',5,150,1,50,'CosmicClaim']]],
- ['Core (starfield sphere)', [
-  ['COSMIC_REACH','Waiting max radius',0,12,0.1,5.5,'QuakingGround'],
-  ['COSMIC_BREATH','Breathing',0,2,0.05,0.5,'QuakingGround'],
-  ['CORE_MAX','Spread on click (max)',0,60,1,24,'CosmicClaim'],
-  ['CORE_AHEAD','Ahead of the Veil by',0,15,0.5,3,'CosmicClaim']]],
- ['Shells', [
-  ['LAYER_START','Start radius (all)',10,300,1,190,'CosmicClaim'],
-  ['LAYER_APPEARS','Starts showing at radius',1,300,1,100,'CosmicClaim'],
-  ['LAYER_SHOWN','Fully showing at radius',0,300,1,60,'CosmicClaim'],
-  ['L0_BEFORE','Green closed before landing',0,120,1,20,'CosmicClaim'],
-  ['L1_BEFORE','Purple closed before landing',0,120,1,10,'CosmicClaim'],
-  ['L2_BEFORE','Dark green closed before landing',0,120,1,0,'CosmicClaim'],
-  ['LAYER_ALPHA','Strength (0-255)',0,255,1,112,'CosmicClaim'],
-  ['CLOSE_K','Closing curve steepness',0.5,10,0.1,4,'CosmicClaim']]],
+ ['Veil, Core and shells', [
+  ['SIZE','X: Core and Veil spread to (shells start at 2X)',4,200,1,32,'CosmicClaim'],
+  ['SECOND_GROW','Veil spread time',1,120,1,30,'CosmicClaim'],
+  ['CORE_AHEAD','Core ahead of the Veil by',0,15,0.5,3,'CosmicClaim'],
+  ['CLOSING','Closing time (Veil and each shell)',5,150,1,50,'CosmicClaim'],
+  ['CLOSE_K','Closing curve steepness',0.5,10,0.1,4,'CosmicClaim'],
+  ['LAYER_ALPHA','Shell strength (0-255)',0,255,1,112,'CosmicClaim'],
+  ['COSMIC_REACH','Core while waiting (max)',0,12,0.1,5.5,'QuakingGround'],
+  ['COSMIC_BREATH','Core breathing',0,2,0.05,0.5,'QuakingGround']]],
  ['Ramp and pulses', [
   ['RAMP','Nearness curve steepness',0.5,10,0.1,4,'MusicDiscEntity'],
   ['OWNER_NEAR','Nearness range (blocks)',4,64,1,24,'MusicDiscEntity'],
@@ -130,7 +120,7 @@ const P = [
   ['CRACK_LIFT','Crack wave lift',0,2,0.05,0.45,'QuakingGround'],
   ['CRACK_SPEED','Crack wave speed',0.05,2,0.05,0.3,'QuakingGround'],
   ['CRACK_WIDTH','Crack wave width',0.2,5,0.1,1.2,'QuakingGround'],
-  ['CRACK_REPEAT','Crack wave spacing',2,60,1,20,'QuakingGround'],
+  ['CRACK_REPEAT','Crack wave run (new cracks after)',2,60,1,20,'QuakingGround'],
   ['SEED','Crack pattern (seed)',1,99,1,7,'tuner only']]],
  ['Bloom (expansion)', [
   ['SPEED','Outer edge speed',0.1,5,0.1,1.2,'CosmicSphereEntity'],
@@ -161,22 +151,25 @@ const ramp = x => x <= 0 ? 0 : x >= 1 ? 1 : (Math.exp(V.RAMP * x) - 1) / (Math.e
 const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(4) - 1);
 const closing = s => { const k = V.CLOSE_K; return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
-const closingIn = (t, max, closed) => max * closing((t - (closed - V.CLOSING)) / V.CLOSING);
-const veil = t => t < 0 ? 0 : t < V.SECOND_GROW ? V.SECOND_MAX * rising(t / V.SECOND_GROW) : closingIn(t, V.SECOND_MAX, V.LAND - V.SECOND_CLOSED_BEFORE);
-const LM = () => [V.LAYER_START, V.LAYER_START, V.LAYER_START], LB = () => [V.L0_BEFORE, V.L1_BEFORE, V.L2_BEFORE];
-const layer = (t, k) => t < 0 ? 0 : closingIn(t, LM()[k], V.LAND - LB()[k]);
+const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.CLOSE_K)) / V.CLOSE_K * V.CLOSING;
+const shellCloses = k => V.LAND - V.CLOSING - (2 - k) * halved();
+const veil = t => t < 0 ? 0 : t < shellCloses(0) ? V.SIZE * rising(Math.min(1, t / V.SECOND_GROW)) : V.SIZE * closing((t - shellCloses(0)) / V.CLOSING);
+const layer = (t, k) => t < shellCloses(k) ? 2 * V.SIZE : 2 * V.SIZE * closing((t - shellCloses(k)) / V.CLOSING);
 const coreR = (t, waiting) => {
  if (t < 0) return waiting;
- const v = t < V.SECOND_GROW ? V.SECOND_MAX * rising(t / V.SECOND_GROW) : V.SECOND_MAX;
- return Math.min(Math.max(waiting, Math.min(V.CORE_MAX, v + V.CORE_AHEAD)), layer(t, 0));
+ const v = V.SIZE * rising(Math.max(0, Math.min(1, t / V.SECOND_GROW)));
+ return Math.min(Math.max(waiting, Math.min(V.SIZE, v + V.CORE_AHEAD)), layer(t, 0));
 };
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
 
 // Cracks, as QuakingGround makes them (own seeded random)
 let cracks = null;
-function makeCracks() {
- let s = V.SEED * 9301 + 49297; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+// (each wave along cracks of its own, new ones once the last has run out)
+const waveOf = tt => Math.floor((tt + 1000) * V.CRACK_SPEED / V.CRACK_REPEAT);
+function cracksFor(tt) { const w = waveOf(tt); if (!cracks || cracks.w !== w) { cracks = makeCracks(w); cracks.w = w; } return cracks; }
+function makeCracks(w) {
+ let s = (V.SEED * 9301 + 49297 + w * 7919) % 2147483646 + 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
  const map = new Map(), lines = [];
  const crack = (x, z, h, along, str, len, depth) => {
   const pts = [[x, z]];
@@ -199,11 +192,11 @@ let t = -20, you = {x: 9, z: 4}, playing = false, waveAt = [];
 const near = () => Math.max(0, Math.min(1, 1 - Math.hypot(you.x, you.z) / V.OWNER_NEAR));
 
 function lift(x, z, d, tt, nearness) {
- if (!cracks) cracks = makeCracks();
+ cracksFor(tt);
  let r = ramp(nearness); if (tt >= 0) r *= upright(tt);
  const centre = Math.exp(-d / V.CENTER_FALLOFF), c = cracks.map.get(x + ',' + z);
  let l = 0;
- if (c) { const front = ((tt + 1000) * V.CRACK_SPEED) % V.CRACK_REPEAT, off = (c[0] - front) / V.CRACK_WIDTH; l += V.CRACK_LIFT * r * c[1] * 0.8 * Math.exp(-off * off); }
+ if (c) { const front = (tt + 1000) * V.CRACK_SPEED - waveOf(tt) * V.CRACK_REPEAT, off = (c[0] - front) / V.CRACK_WIDTH; l += V.CRACK_LIFT * r * c[1] * 0.8 * Math.exp(-off * off); }
  for (const [at, n] of waveAt) {
   const since = tt - at; if (since < 0) continue;
   const off = (d - since * V.WAVE_SPEED) / 1.1; if (Math.abs(off) > 3) continue;
@@ -267,7 +260,7 @@ function draw() {
   g.fillRect(X(x) + 0.5, Y(z) + 0.5, s - 1, s - 1);
  }
  // Cracks
- if (!cracks) cracks = makeCracks();
+ cracksFor(tt);
  g.lineWidth = 1; for (const [pts, str] of cracks.lines) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // Core: starfield from the Veil out to its edge
  if (cR > vR && cR > 0) {
@@ -284,7 +277,7 @@ function draw() {
  if (tt >= 0 && tt < V.LAND && yd >= vR) {
   for (let k = 0; k < 3; k++) {
    const r = layer(tt, k); if (r <= 0 || yd < r) continue;
-   const shows = Math.max(0, Math.min(1, (V.LAYER_APPEARS - r) / Math.max(0.01, V.LAYER_APPEARS - V.LAYER_SHOWN))), a = V.LAYER_ALPHA / 255 * shows;
+   const shows = Math.max(0, Math.min(1, (2 * V.SIZE - r) / V.SIZE)), a = V.LAYER_ALPHA / 255 * shows;
    g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
    g.fillStyle = `rgba(${cols[k]},${a})`; g.fillRect(0, 0, w, h); g.restore();
   }
