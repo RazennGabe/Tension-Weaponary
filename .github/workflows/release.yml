@@ -77,6 +77,12 @@ jobs:
           loader="${node##*-}"
           version="$(grep '^mod.version' stonecutter.properties.toml | cut -d'"' -f2)"
           echo "mc=$mc" >> "$GITHUB_OUTPUT"
+          # (every version the node's jar runs on: mod.mc_releases of its section)
+          {
+            echo "releases<<END"
+            awk -v at="[\"$mc\"]" '$0 == at {on = 1; next} /^\[/ {on = 0} on && /^mod.mc_releases/ {gsub(/.*\[|\].*|[" ]/, ""); gsub(/,/, "\n"); print}' stonecutter.properties.toml
+            echo "END"
+          } >> "$GITHUB_OUTPUT"
           echo "loader=$loader" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "java=$([[ $mc == 1.* ]] && echo 21 || echo 25)" >> "$GITHUB_OUTPUT"
@@ -98,7 +104,7 @@ jobs:
           version: ${{ steps.meta.outputs.version }}+${{ steps.meta.outputs.mc }}-${{ steps.meta.outputs.loader }}
           version-type: ${{ inputs.version_type || 'release' }}
           loaders: ${{ steps.meta.outputs.loader }}
-          game-versions: ${{ steps.meta.outputs.mc }}
+          game-versions: ${{ steps.meta.outputs.releases }}
           dependencies: ${{ steps.meta.outputs.dependencies }}
           java: ${{ steps.meta.outputs.java }}
           github-tag: ${{ github.ref_name }}

@@ -1,6 +1,6 @@
 package me.gv0id.arbalests.client.render;
 
-//? if <1.21.9 {
+//? if <26.1 {
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
@@ -25,7 +25,32 @@ public final class LiftedBlock {
     private LiftedBlock() {
     }
 
-    //? if <1.21.9 {
+    //? if >=26.1 && <26.2 {
+    /*/// Draws the block at pos (the pose at its corner, where it is lifted to), as the game draws a block being moved.
+    public static void draw(net.minecraft.client.multiplayer.ClientLevel level, net.minecraft.core.BlockPos pos, net.minecraft.world.level.block.state.BlockState state,
+                            com.mojang.blaze3d.vertex.PoseStack poseStack, net.minecraft.client.renderer.MultiBufferSource buffers) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.client.renderer.block.MovingBlockRenderState moving = new net.minecraft.client.renderer.block.MovingBlockRenderState();
+        moving.randomSeedPos = pos;
+        moving.blockPos = pos.above();
+        moving.blockState = state;
+        moving.biome = level.getBiome(pos);
+        moving.cardinalLighting = level.cardinalLighting();
+        moving.lightEngine = level.getLightEngine();
+        new net.minecraft.client.renderer.block.ModelBlockRenderer(true, false, minecraft.getBlockColors()).tesselateBlock((x, y, z, quad, instance) -> {
+            poseStack.pushPose();
+            poseStack.translate(x, y, z);
+            buffers.getBuffer(switch (quad.materialInfo().layer()) {
+                case SOLID -> net.minecraft.client.renderer.rendertype.RenderTypes.solidMovingBlock();
+                case CUTOUT -> net.minecraft.client.renderer.rendertype.RenderTypes.cutoutMovingBlock();
+                case TRANSLUCENT -> net.minecraft.client.renderer.rendertype.RenderTypes.translucentMovingBlock();
+            }).putBakedQuad(poseStack.last(), quad, instance);
+            poseStack.popPose();
+        }, 0.0F, 0.0F, 0.0F, moving, moving.blockPos, state, minecraft.getModelManager().getBlockStateModelSet().get(state), state.getSeed(pos));
+    }
+    *///?}
+
+    //? if <26.1 {
     /// Draws the block at pos (the pose at its corner, where it is lifted to).
     public static void draw(BlockAndTintGetter level, BlockPos pos, BlockState state, PoseStack poseStack, MultiBufferSource buffers) {
         BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();

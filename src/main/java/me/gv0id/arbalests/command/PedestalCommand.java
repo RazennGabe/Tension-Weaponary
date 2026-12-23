@@ -30,7 +30,7 @@ public final class PedestalCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("arbalests")
                 //? if >=1.21.11 {
-                /*.requires(source -> source.permissions().hasPermission(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER))
+                /*.requires(Commands.hasPermission(new net.minecraft.server.permissions.PermissionCheck.Require(net.minecraft.server.permissions.Permissions.COMMANDS_GAMEMASTER)))
                 *///?} else {
                 .requires(source -> source.hasPermission(2))
                 //?}
