@@ -30,15 +30,16 @@ public final class QuakingGround {
     private static final int DEPTH = 3;
     /// A block's own bobbing at most (blocks, with its owner right by it); how slowly blocks take turns at it (a
     /// block's turn comes round every 2π / this ticks, give or take) and how much of the time one has a turn.
-    private static final float JITTER = 0.08F;
+    private static final float JITTER = 0.28F;
     private static final float TURN_SPEED = 0.025F;
-    private static final float TURN_SHARE = 0.35F;
+    /// A block bobs while its slow wave is over this (0.9: about a seventh of the time, so a few at once).
+    private static final float TURN_OVER = 0.9F;
     /// A shockwave's wave through the ground: how high (blocks, at most), how fast it runs out (blocks a tick), how
     /// wide it is (blocks) and the share of blocks it lifts.
-    private static final float WAVE = 0.3F;
+    private static final float WAVE = 0.45F;
     private static final float WAVE_SPEED = 0.45F;
     private static final float WAVE_WIDTH = 1.1F;
-    private static final float WAVE_SHARE = 0.65F;
+    private static final float WAVE_SHARE = 0.4F;
     /// Ticks the copies are still drawn after the blocks go back into the terrain (until its mesh is rebuilt).
     private static final int LINGER = 20;
     /// The camera shake looking at the disc (degrees: far, right by it) and with a shockwave; within how far.
@@ -136,10 +137,10 @@ public final class QuakingGround {
         for (Block block : quake.blocks) {
             // Its turn at bobbing: a slow wave of its own, only its top part counts (so a few at a time, taking turns)
             float turn = Mth.sin(time * block.turnSpeed() + block.turnPhase());
-            float on = Mth.clamp((turn - (1.0F - 2.0F * TURN_SHARE)) / (2.0F * TURN_SHARE) * 2.0F, 0.0F, 1.0F);
+            float on = Mth.clamp((turn - TURN_OVER) / (1.0F - TURN_OVER), 0.0F, 1.0F);
             // Its own bobbing: two quicker waves of its own, up only (down would open the ground)
             float own = 0.5F + 0.25F * Mth.sin(time * block.speed() + block.phase()) + 0.25F * Mth.sin(time * block.speed2() + block.phase2());
-            float lift = on * on * own * jitter;
+            float lift = on * own * jitter;
             // The shockwaves running out through the ground
             for (int k = 0; k < quake.waveAt.length; k++) {
                 float since = time - quake.waveAt[k];
