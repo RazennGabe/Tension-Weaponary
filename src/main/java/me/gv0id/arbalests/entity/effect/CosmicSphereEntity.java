@@ -68,7 +68,9 @@ public class CosmicSphereEntity extends Entity {
     public static final float LURCH_EVERY = 13.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 28.0F;
-    public static final float BURSTS = 1.02F;
+    public static final float BURSTS = 1.005F;
+    /// The most it ever goes past its full size, whatever its flickers (share of it).
+    public static final float EXCEEDS = 0.01F;
     /// The burst pushes out hard, then strains, creeping, as if it couldn't get any bigger: how soon (share of its time).
     public static final float STRAINS = 0.28F;
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
@@ -188,9 +190,16 @@ public class CosmicSphereEntity extends Entity {
     }
 
     public float flicker(float partialTick) {
+        float grown = this.radius(partialTick) / MAX_RADIUS, size = grown * this.unheld(partialTick), over = size - 1.0F;
+        // (held back harder and harder past its full size)
+        return over <= 0.0F || grown <= 0.0F ? size / Math.max(1.0E-4F, grown) : (1.0F + EXCEEDS * (1.0F - (float) Math.exp(-over / EXCEEDS))) / grown;
+    }
+
+    private float unheld(float partialTick) {
         float since = this.tickCount + partialTick - MEET - HOLDS;
         float age = this.tickCount + partialTick;
-        float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
+        // (mostly inward once it is grown)
+        float ripple = RIPPLES * smooth(age / 12.0F) * (this.flutter(age / RIPPLE_TIME, 6) - 0.35F * smooth(age / MEET));
         if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
         if (since >= LINGERS) return left + (BURSTS - left) * (1.0F - (float) Math.exp(-Math.pow((since - LINGERS) / LINGER_FADES / STRAINS, 1.6)))
@@ -209,6 +218,12 @@ public class CosmicSphereEntity extends Entity {
 
     /// This boom's own randomness.
     private final int unrest = this.random.nextInt(1000);
+    /// The order its wall burns away in, worked out by CosmicSphereRenderer once it starts to.
+    public float[] burns;
+
+    public int unrest() {
+        return this.unrest;
+    }
 
     private float chance(int k, int what) {
         double x = Math.sin(k * 12.9898 + what * 37.719 + this.unrest * 78.233) * 43758.5453;

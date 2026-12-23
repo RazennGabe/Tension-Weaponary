@@ -28,6 +28,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         public float radius, clearRadius, outer, inner;
         /// How much of its wall shows, and how big it flickers (from far off).
         public float wall, flicker;
+        /// The order it burns away in (see burns), once it does.
+        public float[] burns;
     }
 
     /// How finely the spheres are drawn (around, and from top to bottom).
@@ -73,6 +75,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         boolean far = away(ClientCompat.sight(state.cx, state.cy, state.cz)) > CosmicSphereEntity.MAX_RADIUS + chunks();
         state.wall = far ? entity.farShows(partialTick) : state.outer;
         state.flicker = far ? entity.flicker(partialTick) : 1.0F;
+        if (state.wall < 1.0F && entity.burns == null) entity.burns = burns(entity.unrest());
+        state.burns = entity.burns;
         state.ox = state.cx - entity.getX();
         state.oy = state.cy - entity.getY();
         state.oz = state.cz - entity.getZ();
@@ -104,7 +108,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         poseStack.popPose();
         if (state.wall > 0.0F) {
             boolean within = within(state);
-            out.submitCustomGeometry(poseStack, within ? ClientCompat.darkQuads() : band, (pose, v) -> wall(v, pose.pose(), state, within));
+            out.submitCustomGeometry(poseStack, within ? ClientCompat.darkQuads() : band, (pose, v) -> wall(v, pose.pose(), state, within, false));
+            if (!within && state.wall < 1.0F) out.submitCustomGeometry(poseStack, ClientCompat.darkQuads(), (pose, v) -> wall(v, pose.pose(), state, false, true));
             if (!within) out.submitCustomGeometry(poseStack, ClientCompat.darkQuads(), (pose, v) -> outline(v, pose.pose(), state));
         }
     }
@@ -137,7 +142,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         // Its wall just past the outer edge
         if (state.wall > 0.0F) {
             boolean within = within(state);
-            wall(buffers.getBuffer(within ? ClientCompat.darkQuads() : band), poseStack.last().pose(), state, within);
+            wall(buffers.getBuffer(within ? ClientCompat.darkQuads() : band), poseStack.last().pose(), state, within, false);
+            if (!within && state.wall < 1.0F) wall(buffers.getBuffer(ClientCompat.darkQuads()), poseStack.last().pose(), state, false, true);
             if (!within) outline(buffers.getBuffer(ClientCompat.darkQuads()), poseStack.last().pose(), state);
         }
     }
@@ -286,28 +292,118 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
 
     /// Its wall: the starfield from outside, black from within. Further off than anything is drawn, it is brought nearer
     /// and smaller, looking the same: seen from anywhere. At the end it goes piece by piece.
-    private static void wall(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state, boolean within) {
+    private static void wall(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state, boolean within, boolean edge) {
         ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
         double away = away(sight), r = within ? state.radius + WALL_PAST : shown(state, away), nearer = nearer(away, r);
+        boolean burning = !within && state.wall < 1.0F;
+        // (what burns next: white; hardly any while it has hardly begun)
+        float burnt = state.wall, white = burnt - BURNING * Math.min(1.0F, (1.0F - burnt) / 0.15F);
         for (int i = 0; i < RINGS; i++) {
             double a0 = Math.PI * i / RINGS - Math.PI / 2, a1 = Math.PI * (i + 1) / RINGS - Math.PI / 2;
             for (int j = 0; j < SEGMENTS; j++) {
-                if (!within && state.wall < 1.0F && ((i * 73856093 ^ j * 19349663) >>> 4) % 97 / 97.0F >= state.wall) continue;
                 double b0 = 2 * Math.PI * j / SEGMENTS, b1 = 2 * Math.PI * (j + 1) / SEGMENTS;
                 if (!within) {
                     // (only what of it faces the camera)
                     double a = (a0 + a1) / 2, b = (b0 + b1) / 2;
                     if (Math.cos(a) * Math.cos(b) * sight.x() + Math.sin(a) * sight.y() + Math.cos(a) * Math.sin(b) * sight.z() < r - r * 0.01 - 1.0) continue;
                 }
-                float[] p00 = point(state, sight, r, nearer, a0, b0), p01 = point(state, sight, r, nearer, a0, b1);
-                float[] p11 = point(state, sight, r, nearer, a1, b1), p10 = point(state, sight, r, nearer, a1, b0);
-                // (both ways round: whichever way it is seen from)
-                for (float[] p : new float[][] {p00, p01, p11, p10, p10, p11, p01, p00}) {
-                    if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.wall));
-                    else corner(out, pose, 0, p[0], p[1], p[2]);
+                float[][] piece = {point(state, sight, r, nearer, a0, b0), point(state, sight, r, nearer, a0, b1),
+                        point(state, sight, r, nearer, a1, b1), point(state, sight, r, nearer, a1, b0)};
+                if (burning) {
+                    int at = i * (SEGMENTS + 1) + j, up = at + SEGMENTS + 1;
+                    float[] burns = {state.burns[at], state.burns[at + 1], state.burns[up + 1], state.burns[up]};
+                    for (int c = 0; c < 4; c++) piece[c] = new float[] {piece[c][0], piece[c][1], piece[c][2], burns[c]};
+                    piece = edge ? cut(cut(piece, burnt, true), white, false) : cut(piece, white, true);
+                }
+                // (in fours, the last corner twice where there are only three; both ways round: whichever way it is seen from)
+                for (int k = 1; k + 1 < piece.length; k += 2) {
+                    float[] p0 = piece[0], p1 = piece[k], p2 = piece[k + 1], p3 = piece[Math.min(k + 2, piece.length - 1)];
+                    for (float[] p : new float[][] {p0, p1, p2, p3, p3, p2, p1, p0}) {
+                        if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.wall));
+                        else if (edge) {
+                            int tint = white(p[0] - state.ox - sight.x(), p[1] - state.oy - sight.y(), p[2] - state.oz - sight.z(), 1.0F);
+                            out.addVertex(pose, p[0], p[1], p[2]).setColor(tint >> 16 & 0xFF, tint >> 8 & 0xFF, tint & 0xFF, 255);
+                        } else corner(out, pose, 0, p[0], p[1], p[2]);
+                    }
                 }
             }
         }
+    }
+
+    /// What of a piece (its corners: where, and when each burns) burns before this, or after.
+    private static float[][] cut(float[][] piece, float at, boolean before) {
+        int in = 0;
+        for (float[] p : piece) if (p[3] < at == before) in++;
+        if (in == piece.length) return piece;
+        if (in == 0) return new float[0][];
+        List<float[]> left = new java.util.ArrayList<>(8);
+        for (int k = 0; k < piece.length; k++) {
+            float[] p = piece[k], q = piece[(k + 1) % piece.length];
+            if (p[3] < at == before) left.add(p);
+            if (p[3] < at != q[3] < at) {
+                float s = (at - p[3]) / (q[3] - p[3]);
+                left.add(new float[] {p[0] + (q[0] - p[0]) * s, p[1] + (q[1] - p[1]) * s, p[2] + (q[2] - p[2]) * s, at});
+            }
+        }
+        return left.toArray(new float[0][]);
+    }
+
+    /// How wide the white edge of its burning holes is (share of the wall), and how many holes across it, about.
+    private static final float BURNING = 0.06F;
+    private static final double BURN_HOLES = 3.2;
+
+    /// The order its wall burns away in: for each corner of its pieces, how much of the wall is left when it goes (0 to 1).
+    /// In patches, from random spots outward.
+    private static float[] burns(int seed) {
+        float[] burns = new float[(RINGS + 1) * (SEGMENTS + 1)];
+        List<Integer> above = new java.util.ArrayList<>();
+        for (int i = 0; i <= RINGS; i++) {
+            double a = Math.PI * i / RINGS - Math.PI / 2;
+            for (int j = 0; j <= SEGMENTS; j++) {
+                double b = 2 * Math.PI * (j % SEGMENTS) / SEGMENTS;
+                double x = Math.cos(a) * Math.cos(b), y = Math.sin(a), z = Math.cos(a) * Math.sin(b);
+                burns[i * (SEGMENTS + 1) + j] = (float) (0.62 * lumps(x, y, z, BURN_HOLES, seed) + 0.27 * lumps(x, y, z, BURN_HOLES * 2.3, seed + 1) + 0.11 * lumps(x, y, z, BURN_HOLES * 5.0, seed + 2));
+                if (i >= RINGS / 2 && j < SEGMENTS) above.add(i * (SEGMENTS + 1) + j);
+            }
+        }
+        // (spread so that as much of it is gone as should be, going by the half above ground)
+        above.sort(java.util.Comparator.comparingDouble(k -> burns[k]));
+        float[] sizes = new float[above.size()], shares = new float[above.size()];
+        double all = 0.0;
+        for (int k = 0; k < sizes.length; k++) {
+            sizes[k] = burns[above.get(k)];
+            shares[k] = (float) (all += Math.cos(Math.PI * (above.get(k) / (SEGMENTS + 1)) / RINGS - Math.PI / 2));
+        }
+        for (int k = 0; k < burns.length; k++) {
+            int at = java.util.Arrays.binarySearch(sizes, burns[k]);
+            burns[k] = (float) (shares[Math.min(sizes.length - 1, at < 0 ? -at - 1 : at)] / all);
+        }
+        return burns;
+    }
+
+    /// When the wall goes that way from its middle.
+    private static float burnsAt(float[] burns, double x, double y, double z) {
+        double i = (Math.asin(Math.max(-1.0, Math.min(1.0, y))) / Math.PI + 0.5) * RINGS, j = (Math.atan2(z, x) / (2 * Math.PI) + 1.0) % 1.0 * SEGMENTS;
+        int i0 = Math.min(RINGS - 1, (int) i), j0 = Math.min(SEGMENTS - 1, (int) j), at = i0 * (SEGMENTS + 1) + j0, up = at + SEGMENTS + 1;
+        double s = i - i0, t = j - j0;
+        return (float) ((burns[at] * (1 - t) + burns[at + 1] * t) * (1 - s) + (burns[up] * (1 - t) + burns[up + 1] * t) * s);
+    }
+
+    /// Smooth random lumps in space, this many to 1 (0 to 1).
+    private static double lumps(double x, double y, double z, double many, int seed) {
+        x = x * many + 100.0; y = y * many + 100.0; z = z * many + 100.0;
+        int ix = (int) x, iy = (int) y, iz = (int) z;
+        double all = 0.0;
+        for (int c = 0; c < 8; c++) {
+            int cx = c & 1, cy = c >> 1 & 1, cz = c >> 2;
+            double sx = x - ix, sy = y - iy, sz = z - iz;
+            sx = sx * sx * (3 - 2 * sx); sy = sy * sy * (3 - 2 * sy); sz = sz * sz * (3 - 2 * sz);
+            int h = (ix + cx) * 374761393 + (iy + cy) * 668265263 + (iz + cz) * 1274126177 + seed * 69069;
+            h = (h ^ h >>> 13) * 1274126177;
+            h ^= h >>> 16;
+            all += (h & 0xFFFF) / 65535.0 * (cx == 1 ? sx : 1 - sx) * (cy == 1 ? sy : 1 - sy) * (cz == 1 ? sz : 1 - sz);
+        }
+        return all;
     }
 
     private static double away(ClientCompat.Sight sight) {
@@ -347,8 +443,12 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         // (from just within it: the wall is made of flat pieces)
         double from = round * 0.999, to = round + Math.max(OUTLINE, OUTLINE_PIXELS * pixel * distance);
         for (int k = 0; k < OUTLINE_PIECES; k++) {
-            if (state.wall < 1.0F && (k * 73856093 >>> 4) % 97 / 97.0F >= state.wall) continue;
             double t0 = 2 * Math.PI * k / OUTLINE_PIECES, t1 = 2 * Math.PI * (k + 1) / OUTLINE_PIECES;
+            if (state.wall < 1.0F) {
+                // (gone where the wall under it has burnt away)
+                double cos = Math.cos((t0 + t1) / 2) * round, sin = Math.sin((t0 + t1) / 2) * round;
+                if (burnsAt(state.burns, (nx * middle + ax * cos + bx * sin) / r, (ny * middle + ay * cos + by * sin) / r, (nz * middle + az * cos + bz * sin) / r) >= state.wall) continue;
+            }
             double[][] corners = {{t0, from}, {t0, to}, {t1, to}, {t1, from}};
             for (int i = 0; i < 8; i++) {
                 double[] c = corners[i < 4 ? i : 7 - i];

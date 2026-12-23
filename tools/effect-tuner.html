@@ -183,6 +183,8 @@ const P = [
   ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
   ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
+  ['BURNING','From far off: white edge of the holes as it dissolves (share of the wall)',0,0.3,0.005,0.06,'CosmicSphereRenderer'],
+  ['BURN_HOLES','From far off: holes across it, about',1,12,0.1,3.2,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
   ['RIPPLES','From far off: soft ripples from the start, by at most (share of its size)',0,0.3,0.005,0.07,'CosmicSphereEntity'],
   ['RIPPLE_TIME','From far off: a soft ripple every (ticks)',1,30,0.5,6,'CosmicSphereEntity'],
@@ -200,7 +202,8 @@ const P = [
   ['FALTERS','From far off: falters as it fades, by at most (share)',0,1,0.01,0.35,'CosmicSphereEntity'],
   ['FALTER_TIME','From far off: falters every, about (ticks)',0.5,15,0.1,4.5,'CosmicSphereEntity'],
   ['STRAINS','From far off: loses its push, straining, after (share of the burst)',0.05,0.9,0.01,0.28,'CosmicSphereEntity'],
-  ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.01,1.02,'CosmicSphereEntity'],
+  ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.005,1.005,'CosmicSphereEntity'],
+  ['EXCEEDS','From far off: the most it ever goes past its full size (share)',0.001,0.5,0.001,0.01,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
   ['FAR_FIRST','Far shockwave sets off at (blocks/tick)',0.2,10,0.1,2.1,'CosmicSphereEntity'],
@@ -257,7 +260,8 @@ const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND +
 const farShows = since => { if (since <= -V.FALTER_EARLY) return 1; if (since >= V.LINGER_FADES) return 0;
  const s = Math.max(0, since / V.LINGER_FADES), at = (since + V.FALTER_EARLY) / V.FALTER_TIME, falter = drift(at + 0.35 * drift(at * 0.6, 50), 40) - 0.5 * (1 - s);
  return Math.max(0, Math.min(1, 1 - s ** 1.6 + V.FALTERS * easing((since + V.FALTER_EARLY) / V.FALTER_EARLY) * easing((1 - s) / 0.5) * falter)); };
-const collapse = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * flutter(age / V.RIPPLE_TIME, 6);
+const collapse = (p, age) => { const grown = bloom(age) / V.MAX_RADIUS, size = grown * unheld(p, age), over = size - 1; return over <= 0 || grown <= 0 ? size / Math.max(1e-4, grown) : (1 + V.EXCEEDS * (1 - Math.exp(-over / V.EXCEEDS))) / grown; };
+const unheld = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * (flutter(age / V.RIPPLE_TIME, 6) - 0.35 * easing(age / meetAt()));
  if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * (1 - Math.exp(-(((p - V.LINGERS) / V.LINGER_FADES / V.STRAINS) ** 1.6))) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
  return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (ripple + V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME, 0) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
@@ -404,6 +408,29 @@ function phaseName(tt) {
  return 'Return to you';
 }
 
+// The Bloom's wall burning away: when each spot of it goes (as CosmicSphereRenderer), seen from the front.
+const lumps = (x, y, z, many, seed) => { x = x * many + 100; y = y * many + 100; z = z * many + 100; const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z), f = v => v * v * (3 - 2 * v), sx = f(x - ix), sy = f(y - iy), sz = f(z - iz); let all = 0;
+ for (let c = 0; c < 8; c++) { const cx = c & 1, cy = c >> 1 & 1, cz = c >> 2; let h = Math.imul(ix + cx, 374761393) + Math.imul(iy + cy, 668265263) + Math.imul(iz + cz, 1274126177) + Math.imul(seed, 69069) | 0; h = Math.imul(h ^ h >>> 13, 1274126177); h ^= h >>> 16;
+  all += (h & 0xFFFF) / 65535 * (cx ? sx : 1 - sx) * (cy ? sy : 1 - sy) * (cz ? sz : 1 - sz); } return all; };
+const BURN_N = 220; let burnt = {};
+function burnOrder() {
+ const key = unrest + ' ' + V.BURN_HOLES; if (burnt.key === key) return burnt.order;
+ const N = BURN_N, raw = new Float32Array(N * N), seen = [];
+ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let x = (i + 0.5) / N * 2 - 1, y = 1 - (j + 0.5) / N * 2; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), k = V.BURN_HOLES;
+  raw[j * N + i] = 0.62 * lumps(x, y, z, k, unrest) + 0.27 * lumps(x, y, z, k * 2.3, unrest + 1) + 0.11 * lumps(x, y, z, k * 5, unrest + 2); if (d <= 1 && y >= 0) seen.push(raw[j * N + i]); }
+ seen.sort((a, b) => a - b);
+ const order = raw.map(v => { let lo = 0, hi = seen.length; while (lo < hi) { const m = lo + hi >> 1; if (seen[m] < v) lo = m + 1; else hi = m; } return lo / seen.length; });
+ burnt = {key, order}; return order;
+}
+const layerOf = {}, scratch = (name, w, h) => { const c = layerOf[name] || (layerOf[name] = document.createElement('canvas')); if (c.width !== Math.ceil(w) || c.height !== Math.ceil(h)) { c.width = Math.ceil(w); c.height = Math.ceil(h); } const g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); return [c, g]; };
+/// Leaves of g's drawing (a dome round cx, cy) only what hasn't burnt yet, with a white edge round the holes.
+function burn(g, cx, cy, R, shows) {
+ const N = BURN_N, order = burnOrder(), white = shows - V.BURNING * Math.min(1, (1 - shows) / 0.15), [mc, m] = scratch('mask', N, N), [ec, w] = scratch('edge', N, N), a = m.createImageData(N, N), b = w.createImageData(N, N);
+ for (let k = 0; k < N * N; k++) { if (order[k] < shows) a.data[k * 4 + 3] = 255; if (order[k] < shows && order[k] >= white) { b.data[k * 4] = 200; b.data[k * 4 + 1] = 205; b.data[k * 4 + 2] = 255; b.data[k * 4 + 3] = 255; } }
+ m.putImageData(a, 0, 0); w.putImageData(b, 0, 0);
+ g.globalCompositeOperation = 'source-atop'; g.drawImage(ec, cx - R, cy - R, 2 * R, 2 * R);
+ g.globalCompositeOperation = 'destination-in'; g.drawImage(mc, cx - R, cy - R, 2 * R, 2 * R); g.globalCompositeOperation = 'source-over';
+}
 function stars(g, cx, cy, rad, seed) {
  let s = seed; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
  for (let i = 0; i < 40; i++) { const a = rnd() * 6.283, d = Math.sqrt(rnd()) * rad; g.fillStyle = ['#ff6bff', '#7ff', '#fff', '#b58bff'][i % 4]; g.fillRect(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 2, 2); }
@@ -508,7 +535,10 @@ function draw() {
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
   else {
    const R = eh / 2 / Math.tan(35 * Math.PI / 180) * r / Math.sqrt(off * off - r * r);
-   e.save(); e.globalAlpha = farOff ? farShows(late - V.LINGERS) : 1; e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.strokeStyle = edgeWhite(e, ew, eh, tt); e.lineWidth = 4; e.beginPath(); e.arc(ex, ey, R, 0, 7); e.stroke(); e.restore();
+   const shows = farOff ? farShows(late - V.LINGERS) : 1, [dc, d] = scratch('dome', ew, eh);
+   d.save(); d.beginPath(); if (V.TUNER_AWAY) d.rect(0, 0, ew, ey + 1); else d.rect(0, 0, ew, eh); d.clip(); d.beginPath(); d.arc(ex, ey, R, 0, 7); d.clip(); d.fillStyle = 'rgb(40,10,70)'; d.fillRect(0, 0, ew, eh); stars(d, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); d.strokeStyle = edgeWhite(d, ew, eh, tt); d.lineWidth = 4; d.beginPath(); d.arc(ex, ey, R, 0, 7); d.stroke(); d.restore();
+   if (shows < 1) burn(d, ex, ey, R, shows);
+   e.drawImage(dc, 0, 0);
   }
  }
  e.fillStyle = '#fff'; e.font = '12px Outfit'; e.fillText('your screen' + (V.TUNER_AWAY ? ' · Bloom seen from ' + V.TUNER_AWAY + ' blocks' : ''), 10, 16);
