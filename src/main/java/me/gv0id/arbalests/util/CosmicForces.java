@@ -29,7 +29,7 @@ public final class CosmicForces {
     /// How high the starfield's border flings things as it touches them (blocks): how long until about two thirds of the way
     /// up, two thirds of what is left after as long again, and so on (ticks); when they are let go, having hung there; how
     /// long until about a third of the hold on them is left, a third of that again after as long; and when none is.
-    private static final double FLINGS = 5.0;
+    private static final double FLINGS = 7.0;
     private static final double FLUNG = 3.0;
     private static final float HANGS = 26.0F;
     private static final double LETS_GO = 3.0;
