@@ -115,6 +115,8 @@ const P = [
   ['WAVE','Pulse lift (blocks)',0,1.5,0.05,0.35,'QuakingGround'],
   ['WAVE_SPEED','Pulse speed (blocks/tick)',0.05,2,0.05,0.45,'QuakingGround'],
   ['COSMIC_FRONT','Pulse ring reaches either side (at the disc, thinner further out)',0.2,4,0.1,1.4,'QuakingGround'],
+  ['WAVE_REACH','Pulse runs out this far (blocks)',5,60,1,28,'QuakingGround'],
+  ['WAVE_FALLOFF','Pulse lift fades over (blocks)',1,30,0.5,8,'QuakingGround'],
   ['WAVE_BEND','Unevenness: how far the lifted front bends (blocks)',0,5,0.1,1.3,'QuakingGround'],
   ['WAVE_JITTER','Unevenness: each block early or late by (blocks)',0,4,0.1,0.8,'QuakingGround'],
   ['WAVE_ROUGH','Unevenness: each block higher or lower by (share)',0,1,0.05,0.7,'QuakingGround'],
@@ -122,7 +124,6 @@ const P = [
   ['RESTING_FLOAT','Disc float height',0,4,0.1,1.6,'MusicDiscEntity']]],
  ['Pedestal and cracks', [
   ['RADIUS','Pedestal radius',3,24,1,11,'QuakingGround'],
-  ['CENTER_FALLOFF','Movement falloff (blocks)',0.5,12,0.1,2.5,'QuakingGround'],
   ['CENTER_RADIUS','Centre rise radius',0,8,0.1,2.6,'QuakingGround'],
   ['CENTER_RISE','Centre rise height',0,2,0.05,0.7,'QuakingGround'],
   ['CRACK_REACH','How far cracks run',5,160,1,80,'QuakingGround'],
@@ -236,7 +237,6 @@ const near = () => Math.max(0, Math.min(1, 1 - Math.hypot(you.x, you.z) / V.OWNE
 function lift(x, z, d, tt, nearness) {
  cracksFor(tt);
  let r = ramp(nearness); if (tt >= 0) r *= upright(tt);
- const centre = Math.exp(-d / V.CENTER_FALLOFF);
  let l = 0;
  let highest = 0;
  for (const k of cracks) { const c = k.map.get(x + ',' + z); if (!c) continue; const off = (c[0] - k.front) / (V.CRACK_WIDTH * (tt >= 0 ? 1.6 : 1)); highest = Math.max(highest, c[1] * (tt >= 0 ? pull(tt, c[0]) : 1) * Math.exp(-off * off)); }
@@ -246,7 +246,7 @@ function lift(x, z, d, tt, nearness) {
   const a = Math.atan2(z, x), bend = 0.5 * Math.sin(a * 3 + n * 2.4) + 0.3 * Math.sin(a * 5 - n * 1.7) + 0.2 * Math.sin(a * 9 + n * 4.1), own = 2 * hash(x * 13 + n * 7, z * 29 + n) - 1;
   const off = (d - since * V.WAVE_SPEED + (V.WAVE_BEND * bend + V.WAVE_JITTER * own) * Math.min(1, d / 2)) / 1.1; if (Math.abs(off) > 3) continue;
   if (hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
-  l += V.WAVE * r * centre * (1 + V.WAVE_ROUGH * (2 * hash(x * 41 - n, z * 7 + n * 3) - 1)) * Math.exp(-off * off);
+  l += V.WAVE * r * Math.exp(-d / V.WAVE_FALLOFF) * (1 + V.WAVE_ROUGH * (2 * hash(x * 41 - n, z * 7 + n * 3) - 1)) * Math.exp(-off * off);
  }
  if (d < V.CENTER_RADIUS) l += V.CENTER_RISE * r * (1 - d / V.CENTER_RADIUS);
  return l;
@@ -262,7 +262,7 @@ function pulses(tt, nearness) {
   at += Math.round(V.RESTING_WAVE_FAR + (V.RESTING_WAVE_NEAR - V.RESTING_WAVE_FAR) * ramp(nearness));
  }
  if (tt >= V.LAND) list.push([V.LAND, 999]);
- return list.filter(([a]) => tt - a < 40 && !(tt >= 0 && a < V.LAND));
+ return list.filter(([a]) => (tt - a) * V.WAVE_SPEED < V.WAVE_REACH + 5 && !(tt >= 0 && a < V.LAND));
 }
 
 // White edges of stretches of starfield [from, to, how white], only round the outside of all of them together: one
@@ -315,28 +315,27 @@ function draw() {
  g.fillStyle = '#2a2716'; g.beginPath(); g.arc(cx, cy, Math.min(reach, 60) * s, 0, 7); g.fill();
  const waiting = V.COSMIC_REACH * ramp(nearness) + (tt < V.LAND ? Math.sin((tt + 200) * 0.07) * V.COSMIC_BREATH * Math.min(1, V.COSMIC_REACH * ramp(nearness)) : 0);
  const vR = tt >= V.LAND ? shockInner(tt) : veil(tt), cR = tt >= V.LAND ? shock(tt) : coreR(tt, Math.max(0, waiting));
- // Pedestal blocks
- const R = V.RADIUS;
- for (let x = -R; x <= R; x++) for (let z = -R; z <= R; z++) {
-  if (x * x + z * z > R * R + 1) continue;
-  const d = Math.hypot(x, z), l = tt >= FLY ? 0 : lift(x, z, d, tt, nearness);
-  const b = Math.min(1, l / 0.6);
-  g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`;
-  g.fillRect(X(x) + 0.5, Y(z) + 0.5, s - 1, s - 1);
+ // Blocks the ground lifts (all the ground is one colour: only how high a block is shows, brighter the higher)
+ const R = V.RADIUS, W = Math.ceil(V.WAVE_REACH);
+ for (let x = -W; x <= W; x++) for (let z = -W; z <= W; z++) {
+  const d = Math.hypot(x, z); if (d > V.WAVE_REACH || tt >= FLY) continue;
+  const l = lift(x, z, d, tt, nearness); if (l < 0.02) continue;
+  const b = Math.min(1, Math.sqrt(l / 0.6));
+  g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
  // Cracks
  cracksFor(tt);
  // (past the pedestal: only the blocks the wave is lifting)
  if (tt < FLY) for (const key of new Set(cracks.flatMap(c => [...c.map.keys()]))) {
-  const [x, z] = key.split(',').map(Number); if (x * x + z * z <= R * R + 1) continue;
+  const [x, z] = key.split(',').map(Number); if (Math.hypot(x, z) <= V.WAVE_REACH) continue;
   const l = lift(x, z, 1e9, tt, nearness); if (l < 0.02) continue;
-  const b = Math.min(1, l / 0.3); g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
+  const b = Math.min(1, Math.sqrt(l / 0.6)); g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
  }
  g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // The starfield, all of it one shape (as the shader draws it): the Core or landing shockwave, the pulses, the Bloom
  const fields = [];
  if (cR > vR && cR > 0) fields.push([Math.max(0, vR), cR, tt >= V.LAND ? 1 : 0]);
- if (tt < 0) for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / (R + 1)); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
+ if (tt < 0) for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED, half = V.COSMIC_FRONT * (1 - r / V.WAVE_REACH); if (r > 0 && half > 0) fields.push([Math.max(0, r - half), r + half, 1]); }
  if (tt >= EXPAND) {
   const b = tt - EXPAND, meet = Math.max(V.CLEAR_AFTER + 1, V.MAX_RADIUS / V.SPEED);
   if (b < meet) {
