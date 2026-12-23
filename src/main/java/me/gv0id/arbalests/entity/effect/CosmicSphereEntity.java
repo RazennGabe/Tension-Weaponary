@@ -216,12 +216,6 @@ public class CosmicSphereEntity extends Entity {
         return MAX_RADIUS * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((this.tickCount + partialTick - CLEAR_AFTER) / (MEET - CLEAR_AFTER));
     }
 
-    /// How old it is as the second gets this far out (ticks).
-    public static float clearedAt(double distance) {
-        double k = me.gv0id.arbalests.entity.projectile.CosmicClaim.OPEN_K;
-        return CLEAR_AFTER + (MEET - CLEAR_AFTER) * (float) (Math.log1p(distance / MAX_RADIUS * Math.expm1(k)) / k);
-    }
-
     /// How much of the outer edge (and the dark sphere past it) and of the inner edge still shows (1 to 0).
     public float outerShows(float partialTick) {
         return Math.max(0.0F, Math.min(1.0F, (MEET - this.tickCount - partialTick) / FADING));
@@ -320,7 +314,10 @@ public class CosmicSphereEntity extends Entity {
     /// Whether the far shockwave has shoved this client's player.
     private boolean shoved;
 
-    /// Lifts this client's player while within it, and shoves them as its far shockwave gets to them (see CosmicForces).
+    /// When its border touched this client's player (ticks old; below 0: not yet).
+    private float touched = -1.0F;
+
+    /// Flings this client's player up from when its border touches them, and shoves them as its far shockwave gets to them (see CosmicForces).
     private void move() {
         net.minecraft.world.entity.player.Player player = net.minecraft.client.Minecraft.getInstance().player;
         if (player == null) return;
@@ -329,7 +326,8 @@ public class CosmicSphereEntity extends Entity {
             this.shoved = true;
             if (moves) me.gv0id.arbalests.util.CosmicForces.shove(this.centre, player);
         }
-        if (moves) me.gv0id.arbalests.util.CosmicForces.sphere(this.centre, this.tickCount, player);
+        if (this.touched < 0.0F && me.gv0id.arbalests.util.CosmicForces.touches(player.position().distanceTo(this.centre), this.tickCount)) this.touched = this.tickCount;
+        if (moves && this.touched >= 0.0F) me.gv0id.arbalests.util.CosmicForces.sphere(this.tickCount - this.touched, player);
     }
 
     private void arrive() {

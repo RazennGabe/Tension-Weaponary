@@ -1804,7 +1804,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.movedAt = this.level().getGameTime();
         if (this.level().isClientSide() && this.getEntityData().get(CLAIMED_AT) != NOT_CLAIMED) this.claimTicks++;
         if (this.isInert() && this.claimTime(0.0F) >= CosmicClaim.OVER) {
-            if (!this.level().isClientSide()) this.claimOver();
+            if (this.isGiven() && this.claimTime(0.0F) < me.gv0id.arbalests.util.CosmicForces.DONE && this.level() instanceof ServerLevel server) {
+                // (what it flung up is still coming down)
+                this.shoved = me.gv0id.arbalests.util.CosmicForces.tick(server, this, this.claimTime(0.0F), this.shoved);
+                Compat.loadChunksAround(server, this);
+            } else if (!this.level().isClientSide()) this.claimOver();
             return;
         }
         if (this.isInert() && this.isCosmicDisc() && this.level() instanceof ServerLevel server) {

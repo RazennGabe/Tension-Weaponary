@@ -14,8 +14,8 @@ import net.minecraft.world.phys.Vec3;
 
 /// What a waiting or claimed Cosmic Disc does to how things move round it. Waiting: things weigh less near it. As it comes
 /// down: its owner is drawn in and all else pushed out, and right by it things float slowly up; not once it has touched
-/// down. As it goes off: whatever is within the starfield (see CosmicSphereEntity) floats up, more strongly, and gets its
-/// weight back after that has gone by; and the far shockwave shoves whatever it passes.
+/// down. As it goes off: whatever the starfield's border (see CosmicSphereEntity) touches is flung up, that wearing off
+/// quickly at first, then ever more slowly; and the far shockwave shoves whatever it passes.
 /// Each player's own game moves them (see QuakingGround and CosmicSphereEntity), the server all else.
 public final class CosmicForces {
     /// How far off it draws in and pushes out as it comes down, and lifts (blocks); how fast at most (blocks a tick), and
@@ -24,18 +24,24 @@ public final class CosmicForces {
     private static final double DRAWS = 0.25;
     private static final double PUSHES = 0.3;
     private static final float SETS_IN = 8.0F;
-    /// How fast things float up right by it as it comes down, and within the starfield (blocks a tick); how long that takes
-    /// to wear off once the starfield has gone by (ticks).
+    /// How fast things float up right by it as it comes down (blocks a tick).
     private static final double RISE = 0.06;
-    private static final double SPHERE_RISE = 0.2;
-    private static final float WEARS_OFF = 40.0F;
+    /// How hard the starfield's border pulls things up as it touches them (times their weight), how long until about a third
+    /// of that is left, a third of that again after as long, and so on (ticks), and when it is as good as gone.
+    private static final double SPHERE_LIFT = 4.0;
+    private static final double WEARS_OFF = 10.0;
+    private static final float WORN_OFF = 60.0F;
+    /// How far behind the border things may still be touched by it: as far as they get in a tick, about (blocks).
+    private static final double TOUCHES = 8.0;
+    /// When a claim has nothing more to do to how things move (ticks): the last it touched have been let go.
+    public static final float DONE = CosmicClaim.EXPAND + CosmicSphereEntity.MEET + WORN_OFF;
     /// Waiting: how far off things weigh less (blocks), and how much of their weight is gone at most (share).
     private static final double WAITING_RANGE = 8.0;
     private static final float WAITING_LIFT = 0.7F;
     /// How much steeper than its ramp the lift comes on: all of it a little way out from the middle already.
     private static final float LIFT_FULL = 1.8F;
-    /// How far below where the starfield leaves things the ground may be without hurting them (blocks, on top of the usual).
-    private static final int SOFT = 5;
+    /// How far things may fall from where the starfield flung them without being hurt (blocks, on top of the usual).
+    private static final int SOFT = 45;
     /// How quickly things get to the speed they float at (share of what is missing, a tick).
     private static final double EASES = 0.15;
     /// How far the far shockwave shoves (blocks): this to SHOVE_FULL blocks out, quickly less to that at SHOVE_LESS, and
@@ -54,6 +60,9 @@ public final class CosmicForces {
 
     /// Which of its ticks each thing (the server's) last felt any of this in: once a tick, however time runs where it is.
     private static final Map<Entity, Integer> FELT = new WeakHashMap<>();
+
+    /// When the border of each disc's starfield touched each thing (the server's; ticks since it went off).
+    private static final Map<MusicDiscEntity, Map<Entity, Float>> TOUCHED = new WeakHashMap<>();
 
     private CosmicForces() {
     }
@@ -82,15 +91,18 @@ public final class CosmicForces {
         return Math.min(1.0F, LIFT_FULL * MusicDiscEntity.ramp((float) (1.0 - distance / range)));
     }
 
-    /// The starfield of an explosion this many ticks old, lifting something for a tick.
-    public static void sphere(Vec3 centre, float age, Entity entity) {
-        lift(entity, within(entity.position().distanceTo(centre), age), SPHERE_RISE);
+    /// Whether the border of the starfield of an explosion this many ticks old is touching something this far out.
+    public static boolean touches(double distance, float age) {
+        return distance <= CosmicSphereEntity.radiusAt(age) && distance >= CosmicSphereEntity.radiusAt(age - 1.0F) - TOUCHES;
     }
 
-    /// How much of the starfield's lift there is this far out: all within it, wearing off after.
-    private static float within(double distance, float age) {
-        if (distance > CosmicSphereEntity.radiusAt(age)) return 0.0F;
-        return CosmicClaim.closing((age - CosmicSphereEntity.clearedAt(distance)) / WEARS_OFF);
+    /// Flings something up for a tick, this long after that border touched it (ticks).
+    public static void sphere(float since, Entity entity) {
+        if (since < 0.0F || since >= WORN_OFF) return;
+        double weight = entity.getGravity();
+        if (weight <= 0.0) return;
+        Vec3 v = entity.getDeltaMovement();
+        entity.setDeltaMovement(v.x, v.y + weight * SPHERE_LIFT * Math.exp(-since / WEARS_OFF), v.z);
     }
 
     /// Takes this share of something's weight off it, and has it rise toward this speed (blocks a tick) as much.
@@ -162,6 +174,7 @@ public final class CosmicForces {
         if (age < 0.0F) return 0.0;
         Vec3 centre = disc.position().add(0.0, 0.5, 0.0);
         double far = CosmicSphereEntity.farRadiusAt(age), near = CosmicSphereEntity.radiusAt(age);
+        Map<Entity, Float> touched = TOUCHED.computeIfAbsent(disc, d -> new WeakHashMap<>());
         for (Entity entity : level.getAllEntities()) {
             if (!moves(entity)) continue;
             double distance = entity.position().distanceTo(centre);
@@ -169,15 +182,17 @@ public final class CosmicForces {
             if (distance <= near) {
                 // (still up as all of it is over: the rest of the way down doesn't hurt either)
                 if (entity.onGround()) entity.resetFallDistance();
-                else entity.fallDistance = -SOFT;
+                else if (entity.fallDistance > -SOFT) entity.fallDistance = -SOFT;
             }
             if (entity instanceof Player) continue;
             if (distance > shoved) {
                 shove(centre, entity);
                 tell(entity);
             }
-            if (distance <= near && feels(entity)) {
-                sphere(centre, age, entity);
+            Float at = touched.get(entity);
+            if (at == null && touches(distance, age)) touched.put(entity, at = age);
+            if (at != null && age - at < WORN_OFF && feels(entity)) {
+                sphere(age - at, entity);
                 if (entity.tickCount % 4 == 0) tell(entity);
             }
         }
