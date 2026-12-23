@@ -13,7 +13,8 @@
 #define PIXELS 16.0
 #define SMALLEST 0.0625
 
-// The world's depth, the end sky, the stars, how far off the grid what shows is lifted (red: a pixel's share)
+// The world's depth, the end sky, the stars, how far off the grid what shows is lifted (red: a pixel's share, green: whole
+// ones), how much of it shows the starfield anyway (blue) and its own randomness (alpha)
 uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
@@ -212,6 +213,22 @@ bool pokes(ivec2 pixel, vec3 raw, vec3 place, vec3 ways) {
     return false;
 }
 
+float odds(vec3 at) {
+    at = fract(at * vec3(0.1031, 0.1030, 0.0973));
+    at += dot(at, at.yxz + 33.33);
+    return fract((at.x + at.y) * at.z);
+}
+
+// Whether this pixel of a block shows the starfield by itself, where a crack runs under it: a few of them, in clumps.
+bool touched(ivec2 pixel, vec3 place) {
+    vec4 block = texelFetch(Sampler3, pixel, 0);
+    if (block.b < 0.01) return false;
+    // (which of its block's pixels it is, wherever the camera is)
+    vec3 at = mod(floor((place + Eye) * PIXELS - vec3(0.0, block.r + floor(block.g * 255.0 + 0.5), 0.0) + 0.25), 16.0);
+    float own = floor(block.a * 255.0 + 0.5) * 17.0;
+    return 0.6 * odds(floor(at / 3.0) + own) + 0.4 * odds(at + own + 40.0) < block.b;
+}
+
 void main() {
     ivec2 pixel = ivec2(gl_FragCoord.xy);
     float depth = texelFetch(Sampler0, pixel, 0).r;
@@ -236,12 +253,13 @@ void main() {
 
     // All of a pixel, or none of it
     vec2 here = inside(place, join);
-    if (here.x < 0.0) discard;
+    bool alone = here.x < 0.0;
+    if (alone && !(whole && touched(pixel, place))) discard;
 
     // The white edge, one pixel wide, all white or not at all: the pixels with one beside them, on the same side of the
     // block, that the starfield doesn't cover (the block's pixels, or the screen's where those are the bigger)
     float white = 0.0;
-    if (here.y > 0.0) {
+    if (!alone && here.y > 0.0) {
         float least = here.x;
         for (int k = 0; k < 3; k++) {
             if (ways[k] < 0.5) continue;
@@ -258,7 +276,7 @@ void main() {
         }
         if (least < 0.0) white = 1.0;
     }
-    if (white < 1.0 && pokes(pixel, raw, place, sides)) white = 1.0;
+    if (!alone && white < 1.0 && pokes(pixel, raw, place, sides)) white = 1.0;
 
     // (the stars by the screen's own pixels, not the blocks': they are far off behind the blocks, not painted on them)
     vec4 projected = vec4(screen, 0.0, 1.0);

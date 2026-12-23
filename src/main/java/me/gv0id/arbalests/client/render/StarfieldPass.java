@@ -46,13 +46,13 @@ public final class StarfieldPass {
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) {
             QuakingGround.Starfield field = QuakingGround.starfield(disc, partialTick);
             net.minecraft.world.phys.Vec3 middle = disc.getPosition(partialTick).subtract(eye);
-            if (field.radius() > Math.max(0.0F, field.clear())) bands.add(new Band(middle, field.clear(), field.radius(), 0.0F, 0.0F));
+            if (field.radius() > Math.max(0.0F, field.clear())) bands.add(new Band(middle, field.clear(), field.radius(), 1.0F, 1.0F));
             for (int k = 0; k < field.fronts().length; k++) {
                 float front = field.fronts()[k], half = field.halves()[k];
                 if (half > 0.0F) bands.add(new Band(middle, front - half, front + half, 1.0F, 1.0F));
             }
         }
-        if (bands.isEmpty()) return;
+        if (bands.isEmpty() && lifted.stream().noneMatch(block -> block.touched() > 0.01F)) return;
         begin(minecraft, eye, lifted);
         draw(bands);
         end();
@@ -81,7 +81,8 @@ public final class StarfieldPass {
     }
 
     /// How far off its place in the texture's grid each lifted block is, into the colour of the depth's copy: a pixel's
-    /// share (0 to 1, red) and whole pixels (green) wherever one of them is what shows, so the shader can follow their own.
+    /// share (0 to 1, red) and whole pixels (green) wherever one of them is what shows, so the shader can follow their own;
+    /// and how much of it shows the starfield anyway (blue), at which of its pixels (alpha: its own randomness).
     private static void grid(net.minecraft.world.phys.Vec3 eye, java.util.List<QuakingGround.Drawn> lifted) {
         depth.bindWrite(false);
         com.mojang.blaze3d.systems.RenderSystem.clearColor(0.0F, 0.0F, 0.0F, 0.0F);
@@ -99,7 +100,7 @@ public final class StarfieldPass {
                     {x0, y1, z0}, {x0, y1, z1}, {x1, y1, z1}, {x1, y1, z0}, {x0, y0, z0}, {x1, y0, z0}, {x1, y0, z1}, {x0, y0, z1},
                     {x0, y0, z0}, {x0, y1, z0}, {x1, y1, z0}, {x1, y0, z0}, {x0, y0, z1}, {x1, y0, z1}, {x1, y1, z1}, {x0, y1, z1},
                     {x0, y0, z0}, {x0, y0, z1}, {x0, y1, z1}, {x0, y1, z0}, {x1, y0, z0}, {x1, y1, z0}, {x1, y1, z1}, {x1, y0, z1}};
-            for (float[] c : corners) boxes.addVertex(c[0], c[1], c[2]).setColor(share, whole, 0.0F, 1.0F);
+            for (float[] c : corners) boxes.addVertex(c[0], c[1], c[2]).setColor(share, whole, Math.min(1.0F, block.touched()), block.odds());
         }
         com.mojang.blaze3d.vertex.MeshData mesh = boxes.build();
         if (mesh == null) return;

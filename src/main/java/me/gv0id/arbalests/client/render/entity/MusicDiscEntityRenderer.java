@@ -243,13 +243,13 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
             float upright = claim >= 0.0F ? me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim) : 1.0F;
             if (claim >= 0.0F) {
                 // Claimed: floating slowly down, a little bounce as it lands (then flat, still)
-                float bob = Mth.sin(age * 0.08F) * 0.1F * near * upright;
+                float bob = musicDiscEntity.bob(age) * upright;
                 musicDiscEntityState.floatUp = me.gv0id.arbalests.entity.projectile.CosmicClaim.height(claim, musicDiscEntity.restingFloat() + bob);
             }
             if (near > 0.0F && upright > 0.0F) {
-                if (claim < 0.0F) musicDiscEntityState.floatUp = musicDiscEntity.restingFloat() + Mth.sin(age * 0.08F) * 0.1F * near;
+                if (claim < 0.0F) musicDiscEntityState.floatUp = musicDiscEntity.restingFloat() + musicDiscEntity.bob(age);
                 float tilt = MusicDiscEntity.ramp(near) * Mth.HALF_PI * upright;
-                float turn = age * (0.02F + 0.1F * near);
+                float turn = musicDiscEntity.turned(age);
                 musicDiscEntityState.normal = new Vec3(Mth.sin(tilt) * Mth.cos(turn), Mth.cos(tilt), Mth.sin(tilt) * Mth.sin(turn));
             }
         }

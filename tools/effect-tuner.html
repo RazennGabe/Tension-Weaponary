@@ -154,11 +154,21 @@ const P = [
   ['WAVE_BEND','Unevenness: stronger some ways out than others (share)',0,1,0.05,0.6,'QuakingGround'],
   ['WAVE_ROUGH','Unevenness: each block stronger or weaker by (share)',0,1,0.05,0.7,'QuakingGround'],
   ['WAVE_SHARE','Share of blocks a pulse lifts',0,1,0.05,0.6,'QuakingGround'],
-  ['RESTING_FLOAT','Disc float height',0,4,0.1,1.6,'MusicDiscEntity']]],
+  ['RESTING_FLOAT','Disc float height',0,4,0.1,1.6,'MusicDiscEntity'],
+  ['BOB','Disc bobs up and down by',0,1,0.02,0.26,'MusicDiscEntity'],
+  ['BOB_TIME','One bob takes about (ticks)',10,300,5,75,'MusicDiscEntity']]],
  ['Pedestal and cracks', [
   ['RADIUS','Pedestal radius',3,24,1,11,'QuakingGround'],
-  ['CENTER_RADIUS','Centre rise radius',0,8,0.1,2.6,'QuakingGround'],
-  ['CENTER_RISE','Centre rise height',0,2,0.05,0.7,'QuakingGround'],
+  ['CENTER_RADIUS','Middle cluster: radius',0.1,8,0.1,2.9,'QuakingGround'],
+  ['CENTER_RISE','Middle cluster: height',0,2,0.05,0.95,'QuakingGround'],
+  ['CENTER_STEEP','Middle cluster: how concentrated',0.3,5,0.1,1.5,'QuakingGround'],
+  ['CLUSTERS','Clusters round it',0,16,1,7,'QuakingGround'],
+  ['CLUSTER_RISE','Clusters: height',0,2,0.05,0.5,'QuakingGround'],
+  ['CLUSTER_TIME','Clusters: each lasts about (ticks)',10,300,5,70,'QuakingGround'],
+  ['CLUSTER_FROM','Clusters: from how far out',0,12,0.1,4.2,'QuakingGround'],
+  ['CLUSTER_TO','Clusters: to how far out',0,14,0.1,9.5,'QuakingGround'],
+  ['CLUSTER_SMALL','Clusters: smallest radius',0.5,6,0.1,1.3,'QuakingGround'],
+  ['CLUSTER_BIG','Clusters: biggest radius',0.5,6,0.1,2.3,'QuakingGround'],
   ['CRACK_REACH','How far cracks run',5,160,1,80,'QuakingGround'],
   ['CRACKS','Cracks (each on its own time)',0,24,1,7,'QuakingGround'],
   ['CRACK_WANDER','Wander',0,2,0.05,0.35,'QuakingGround'],
@@ -167,6 +177,7 @@ const P = [
   ['CRACK_NEAR','Extra branches within about (blocks)',1,40,0.5,5,'QuakingGround'],
   ['CRACK_BRANCH_STRENGTH','Branch strength',0,1,0.05,0.7,'QuakingGround'],
   ['CRACK_FADE','Fade distance',1,60,0.5,40,'QuakingGround'],
+  ['CRACK_COSMIC','Starfield on the blocks a crack wave lifts',0,1,0.05,0.35,'QuakingGround'],
   ['CRACK_LIFT','Crack wave lift',0,2,0.05,0.45,'QuakingGround'],
   ['CRACK_SPEED','Crack wave speed (each a bit different)',0.05,2,0.05,0.6,'QuakingGround'],
   ['CRACK_WIDTH','Crack wave width',0.2,5,0.1,1.2,'QuakingGround'],
@@ -294,6 +305,7 @@ const shockLift = (t, d) => {
  return V.SHOCK_LIFT * (V.SHOCK_CENTRE + (1 - V.SHOCK_CENTRE) * s * s * (3 - 2 * s)) * Math.min(1, since / 1.5) * Math.exp(-since / V.SHOCK_TRAIL) * left * Math.min(1, (over - t) / 4);
 };
 const height = (t, w) => t < 0 ? w : t < V.LAND ? w * (1 - t / V.LAND) : t < V.LAND + V.BOUNCE ? V.BOUNCE_HEIGHT * 4 * ((t - V.LAND) / V.BOUNCE) * (1 - (t - V.LAND) / V.BOUNCE) : 0;
+const bob = t => { const at = t * 2 * Math.PI / V.BOB_TIME; return V.BOB * (0.75 * Math.sin(at + 0.7 * Math.sin(at * 0.27)) + 0.25 * Math.sin(at * 0.43 + 2)); };
 const upright = t => t < 0 ? 1 : t < V.LAND ? 1 - t / V.LAND : 0;
 
 // Cracks, as QuakingGround makes them (own seeded random)
@@ -336,13 +348,30 @@ function makeCrack(w, k) {
 let t = -20, you = {x: 9, z: 4}, playing = false, waveAt = [];
 const near = () => Math.max(0, Math.min(1, 1 - Math.hypot(you.x, you.z) / V.OWNER_NEAR));
 
+// The clusters round the middle: each comes up and sinks again in its own time, then somewhere else.
+let clustersOf = {};
+function clustersAt(tt) {
+ const key = [tt, V.CLUSTERS, V.CLUSTER_TIME, V.CLUSTER_RISE, V.CLUSTER_FROM, V.CLUSTER_TO, V.CLUSTER_SMALL, V.CLUSTER_BIG, V.RADIUS].join(' '); if (clustersOf.key === key) return clustersOf.all;
+ const frac = v => v - Math.floor(v), odds = (which, what) => frac(Math.sin(which * 12.9898 + what * 37.719) * 43758.5453), all = [];
+ for (let k = 0; k < V.CLUSTERS; k++) { const turn = tt / V.CLUSTER_TIME * (0.75 + 0.5 * frac(k * 0.7549 + 0.2)) + frac(k * 0.618034), which = Math.floor(turn) * 64 + k + 7919, a = (k + 0.15 + 0.7 * odds(which, 1)) * 2 * Math.PI / V.CLUSTERS, out = V.CLUSTER_FROM + (V.CLUSTER_TO - V.CLUSTER_FROM) * odds(which, 2);
+  all.push({x: Math.cos(a) * out, z: Math.sin(a) * out, size: V.CLUSTER_SMALL + (V.CLUSTER_BIG - V.CLUSTER_SMALL) * odds(which, 4), high: V.CLUSTER_RISE * (1 - 0.5 * out / V.RADIUS) * (0.6 + 0.4 * odds(which, 3)) * Math.sin(frac(turn) * Math.PI) ** 2, which}); }
+ clustersOf = {key, all}; return all;
+}
+// How much of the last block looked at shows the starfield because of a crack; and a few of its pixels, in clumps, drawn.
+let touchedBy = 0;
+function speckle(g, x0, y0, s, x, z) {
+ if (touchedBy < 0.01 || s < 4) return; const n = 16, px = s / n, own = hash(x * 5 + 3, z * 9 - 4) * 997;
+ g.fillStyle = 'rgb(40,10,70)';
+ for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (0.6 * hash(Math.floor(i / 3) * 7 + own, Math.floor(j / 3) * 13 - own) + 0.4 * hash(i * 19 + own, j * 23 + own) < touchedBy) g.fillRect(x0 + i * px, y0 + j * px, px + 0.3, px + 0.3);
+}
 function lift(x, z, d, tt, nearness) {
  cracksFor(tt);
  let r = ramp(nearness); if (tt >= 0) r *= upright(tt);
  let l = 0;
  let highest = 0;
  for (const k of cracks) { const c = k.map.get(x + ',' + z); if (!c) continue; const off = (c[0] - k.front) / (V.CRACK_WIDTH * (tt >= 0 ? 1.6 : 1)); highest = Math.max(highest, c[1] * (tt >= 0 ? pull(tt, c[0]) : 1) * Math.exp(-off * off)); }
- l += V.CRACK_LIFT * (tt >= 0 ? Math.max(ramp(nearness), 0.4) : r) * 0.8 * highest;
+ const run = (tt >= 0 ? Math.max(ramp(nearness), 0.4) : r) * highest;
+ l += V.CRACK_LIFT * run * 0.8; touchedBy = V.CRACK_COSMIC * run;
  // (behind each shockwave's ring, and behind the landing's)
  const wave = V.WAVE * settled(tt) * Math.min(1, nearness * 5) * (0.5 + 0.5 * ramp(nearness)), a = Math.atan2(z, x);
  const lifts = tt >= V.LAND ? [[7, shockLift(tt, d)]] : waveAt.map(([at, n]) => { const off = (d - front(tt - at) + V.WAVE_BEHIND) / 1.1; return [n, tt < at || Math.abs(off) > 3 ? 0 : wave * Math.exp(-off * off)]; });
@@ -352,7 +381,9 @@ function lift(x, z, d, tt, nearness) {
   const end = V.WAVE_LIFTS * (0.72 + 0.18 * (0.6 * Math.sin(a * 2 - n * 1.9) + 0.4 * Math.sin(a * 5 + n * 3.3)) + 0.1 * (2 * hash(x * 17 + n * 5, z * 23 - n) - 1)); if (d >= end) continue;
   l += up * Math.exp(-d / V.WAVE_FALLOFF) * Math.sqrt(1 - d / end) * (1 + V.WAVE_BEND * bend) * (1 + V.WAVE_ROUGH * (2 * hash(x * 41 - n, z * 7 + n * 3) - 1));
  }
- if (d < V.CENTER_RADIUS) l += V.CENTER_RISE * r * (1 - d / V.CENTER_RADIUS);
+ let mid = d < V.CENTER_RADIUS ? V.CENTER_RISE * (1 - d / V.CENTER_RADIUS) ** V.CENTER_STEEP : 0;
+ if (d <= V.RADIUS + 0.05) for (const c of clustersAt(tt)) { const off = ((x - c.x) ** 2 + (z - c.z) ** 2) / (c.size * c.size); if (off < 1) mid = Math.max(mid, c.high * (1 - off) * (0.55 + 0.45 * hash(x * 13 + c.which, z * 29 - c.which))); }
+ if (mid > 0) { const p = hash(x * 3 + 1, z * 5 + 2) * 6.283, q = hash(x * 7 - 1, z * 11 + 4), own = 0.6 + 0.2 * Math.sin(tt * (0.08 + 0.15 * q) + p) + 0.2 * Math.sin(tt * (0.17 + 0.2 * (1 - q)) + p * 2); l += mid * r * (0.4 + own * 0.6); }
  return l;
 }
 
@@ -462,7 +493,7 @@ function draw() {
   const d = Math.hypot(x, z); if (d > V.WAVE_REACH || tt >= FLY) continue;
   const l = lift(x, z, d, tt, nearness); if (l < 0.012) continue; up.set(x + ',' + z, l);
   const b = Math.min(1, Math.sqrt(l / 0.6));
-  g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
+  g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1)); speckle(g, X(x), Y(z), s, x, z);
  }
  // Cracks
  cracksFor(tt);
@@ -470,7 +501,7 @@ function draw() {
  if (tt < FLY) for (const key of new Set(cracks.flatMap(c => [...c.map.keys()]))) {
   const [x, z] = key.split(',').map(Number); if (Math.hypot(x, z) <= V.WAVE_REACH) continue;
   const l = lift(x, z, 1e9, tt, nearness); if (l < 0.02) continue; up.set(key, l);
-  const b = Math.min(1, Math.sqrt(l / 0.6)); g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
+  const b = Math.min(1, Math.sqrt(l / 0.6)); g.fillStyle = `rgb(${42 + 193 * b},${39 + 187 * b},${22 + 128 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1)); speckle(g, X(x), Y(z), s, x, z);
  }
  g.lineWidth = 1; for (const [pts, str] of cracks.flatMap(c => c.lines)) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // The starfield, all of it one shape (as the shader draws it): the Core or landing shockwave, the pulses, the Bloom
@@ -557,7 +588,7 @@ function draw() {
  q.fillStyle = '#2a2716'; q.fillRect(sx - Math.min(reach, 60) * (sw / 2 / reach), gy, Math.min(reach, 60) * (sw / reach), sh - gy);
  const hs = sw / 2 / reach;
  for (let x = -R; x <= R; x++) { const l = tt >= FLY ? 0 : lift(x, 0, Math.abs(x), tt, nearness); q.fillStyle = '#787446'; q.fillRect(sx + x * hs + 0.5, gy - (1 + l) * sk, hs - 1, sk); }
- const hgt = tt >= FLY ? 1 : height(tt, V.RESTING_FLOAT * ramp(nearness));
+ const hgt = tt >= FLY ? 1 : height(tt, (V.RESTING_FLOAT + bob(tt) * upright(tt)) * ramp(nearness));
  q.fillStyle = '#e04cff'; q.fillRect(sx + (tt >= FLY ? dx * hs : 0) + hs * 0.1, gy - sk - (hgt + 0.3) * sk, hs * 0.8, 0.15 * sk + 3);
  const arc = (r, col, lw, dash) => { if (r <= 0) return; q.strokeStyle = col; q.lineWidth = lw; q.setLineDash(dash || []); q.beginPath(); q.ellipse(sx, gy, r * hs, r * hs, 0, Math.PI, 2 * Math.PI); q.stroke(); q.setLineDash([]); };
  if (tt >= 0 && tt < V.LAND) { arc(vR, '#9ad', 2, [6, 5]); [0, 1, 2, 3].forEach(k => arc(layer(tt, k), `rgb(${cols[k]})`, 2)); }

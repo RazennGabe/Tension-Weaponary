@@ -12,6 +12,7 @@
     "ItemRendererMixin",
     "ParticleEngineMixin",
     "ParticleEngineCosmicMixin",
+    "QuakingShadeMixin",
     "RecoveryCompassMixin",
     "RenderTypeInvoker",
     "RenderRegionMixin",

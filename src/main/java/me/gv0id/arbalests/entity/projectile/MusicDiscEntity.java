@@ -3125,6 +3125,35 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private static final float RESTING_FLOAT = 1.6F;
+    /// How far up and down it bobs as it floats (blocks), and how long about one bob takes (ticks).
+    private static final float BOB = 0.26F;
+    private static final float BOB_TIME = 75.0F;
+
+    /// How far off its floating height it is just now, bobbing: never quite the same twice.
+    public float bob(float age) {
+        float at = age * Mth.TWO_PI / BOB_TIME + this.getId() % 100;
+        return BOB * ramp(this.ownerNearness()) * (0.75F * Mth.sin(at + 0.7F * Mth.sin(at * 0.27F)) + 0.25F * Mth.sin(at * 0.43F + 2.0F));
+    }
+
+    /// How fast a waiting one turns (radians a tick) with its owner far and right by it, and how long about one of its
+    /// cycles takes (ticks): nearly still, then whirling round, then slowing down again.
+    private static final float TURN_FAR = 0.02F;
+    private static final float TURN_NEAR = 0.12F;
+    private static final float TURN_CYCLE = 110.0F;
+    private float turned;
+    private float turnedAt = -1.0F;
+
+    /// How far round a waiting one has turned (radians): added up as it goes, so it never jumps.
+    public float turned(float age) {
+        float ticks = this.turnedAt < 0.0F ? 0.0F : Math.max(0.0F, Math.min(5.0F, age - this.turnedAt));
+        this.turnedAt = age;
+        float at = age * Mth.TWO_PI / TURN_CYCLE + this.getId() % 100;
+        // (each cycle longer or shorter than the last, and stronger or weaker)
+        float cycle = 0.5F + 0.5F * Mth.sin(at + 1.4F * Mth.sin(at * 0.31F));
+        float fast = 0.2F + (1.9F + 0.7F * Mth.sin(at * 0.23F + 1.0F)) * cycle * cycle + 0.15F * Mth.sin(at * 2.3F + 2.0F * Mth.sin(at * 0.37F));
+        this.turned = (this.turned + ticks * Math.max(0.05F, fast) * Mth.lerp(this.ownerNearness(), TURN_FAR, TURN_NEAR)) % Mth.TWO_PI;
+        return this.turned;
+    }
 
     private static final float CLAIM_AIM_RADIUS = 0.6F;
 

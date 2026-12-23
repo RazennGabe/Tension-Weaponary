@@ -32,17 +32,38 @@ public final class LiftedBlock {
         com.mojang.blaze3d.vertex.VertexConsumer out = buffers.getBuffer(ItemBlockRenderTypes.getMovingBlockRenderType(state));
         BlockAndTintGetter raised = new Raised(level, pos);
         //? if >=1.21.5 {
-        /*blocks.getModelRenderer().tesselateBlock(raised, blocks.getBlockModel(state).collectParts(RandomSource.create(state.getSeed(pos))), state, pos, poseStack, out, false, OverlayTexture.NO_OVERLAY);
+        /*blocks.getModelRenderer().tesselateBlock(raised, blocks.getBlockModel(state).collectParts(RandomSource.create(state.getSeed(pos))), state, pos, poseStack, out, true, OverlayTexture.NO_OVERLAY);
         *///?} else {
-        blocks.getModelRenderer().tesselateBlock(raised, blocks.getBlockModel(state), state, pos, poseStack, out, false, RandomSource.create(), state.getSeed(pos), OverlayTexture.NO_OVERLAY);
+        blocks.getModelRenderer().tesselateBlock(raised, blocks.getBlockModel(state), state, pos, poseStack, out, true, RandomSource.create(), state.getSeed(pos), OverlayTexture.NO_OVERLAY);
         //?}
     }
 
-    /// The level as a block lifted out of the ground sees it: beside and below it, what is a block further up (its top is
-    /// lit as it was in the ground, its sides by the air they come up into, not as if still buried).
-    private record Raised(BlockAndTintGetter level, BlockPos pos) implements BlockAndTintGetter {
+    /// The level as a block lifted out of the ground sees it. A side of it that is open to the air anyway is lit by just
+    /// what is there, as in the terrain; one that was buried comes up into the air, and sees beside and below it what is a
+    /// block further up (not as if still buried).
+    private static final class Raised implements BlockAndTintGetter {
+        private final BlockAndTintGetter level;
+        private final BlockPos pos;
+        /// The side being drawn, and whether it was buried.
+        private Direction side;
+        private boolean buried;
+
+        private Raised(BlockAndTintGetter level, BlockPos pos) {
+            this.level = level;
+            this.pos = pos.immutable();
+        }
+
         private BlockPos seen(BlockPos at) {
-            return at.getY() <= this.pos.getY() && !at.equals(this.pos) ? at.above() : at;
+            return this.buried && at.getY() <= this.pos.getY() && !at.equals(this.pos) ? at.above() : at;
+        }
+
+        /// Which side of the block is up against there (null: none).
+        private Direction beside(BlockPos at) {
+            if (at.distManhattan(this.pos) != 1) return null;
+            for (Direction way : Direction.values()) {
+                if (at.getX() - this.pos.getX() == way.getStepX() && at.getY() - this.pos.getY() == way.getStepY() && at.getZ() - this.pos.getZ() == way.getStepZ()) return way;
+            }
+            return null;
         }
 
         @Override
@@ -72,6 +93,17 @@ public final class LiftedBlock {
 
         @Override
         public BlockState getBlockState(BlockPos at) {
+            // (each side starts with a look at what is against it, to tell whether it shows: they all do)
+            Direction way = this.beside(at);
+            if (way != null && way != this.side) {
+                this.side = way;
+                this.buried = this.level.getBlockState(at).isSolidRender(
+                        //? if <1.21.2 {
+                        /*this.level, at
+                        *///?}
+                );
+                return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+            }
             return this.level.getBlockState(this.seen(at));
         }
 

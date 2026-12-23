@@ -63,9 +63,21 @@ public final class QuakingGround {
     private record Cracked(BlockPos pos, BlockState state, float along, float strength, float speed, float phase) {
     }
 
-    /// A block as drawn now: where it is, how far up, and whether it shows the end's starfield.
-    public record Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic) {
+    /// A block as drawn now: where it is, how far up, and whether it shows the end's starfield; if not, how much of it
+    /// does all the same (a crack's wave under it: see StarfieldPass).
+    public record Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic, float touched) {
+        public Drawn(BlockPos pos, BlockState state, float lift, boolean cosmic) {
+            this(pos, state, lift, cosmic, 0.0F);
+        }
+
+        /// Its own randomness (0 to 1).
+        public float odds() {
+            return picked(this.pos, 71);
+        }
     }
+
+    /// How much of a block shows the starfield where a crack's wave is at its strongest (a quarter of its pixels at this).
+    private static final float CRACK_COSMIC = 0.35F;
 
     /// The share of the time a block shows the starfield at most (right by the disc, its owner right by it), and how
     /// slowly blocks take turns at it.
@@ -86,9 +98,44 @@ public final class QuakingGround {
         return COSMIC_FRONT * Math.max(0.0F, 1.0F - front / WAVE_REACH);
     }
 
-    /// How far round the disc the ground rises under it (blocks), and how high in the middle with its owner right by.
-    private static final float CENTER_RADIUS = 2.6F;
-    private static final float CENTER_RISE = 0.7F;
+    /// The blocks right under the disc rise in a cluster, the strongest: how far round it (blocks), how high in the middle
+    /// with its owner right by, and how steeply it falls off outward.
+    private static final float CENTER_RADIUS = 2.9F;
+    private static final float CENTER_RISE = 0.95F;
+    private static final float CENTER_STEEP = 1.5F;
+    /// Smaller ones round it come up and sink again, each in its own time and then somewhere else: how many, how high at
+    /// most (weaker further out), how long one lasts (ticks), how far out they are and how big (blocks, from, to).
+    private static final int CLUSTERS = 7;
+    private static final float CLUSTER_RISE = 0.5F;
+    private static final float CLUSTER_TIME = 70.0F;
+    private static final float CLUSTER_FROM = 4.2F;
+    private static final float CLUSTER_TO = 9.5F;
+    private static final float CLUSTER_SMALL = 1.3F;
+    private static final float CLUSTER_BIG = 2.3F;
+
+    /// One of them now: where (from the disc), how big, how high, and which it is (for how uneven it is).
+    private record Cluster(float x, float z, float size, float high, int which) {
+    }
+
+    private static List<Cluster> clusters(int seed, float time) {
+        List<Cluster> clusters = new ArrayList<>(CLUSTERS);
+        for (int k = 0; k < CLUSTERS; k++) {
+            float turn = time / CLUSTER_TIME * (0.75F + 0.5F * Mth.frac(k * 0.7549F + 0.2F)) + Mth.frac(k * 0.618034F);
+            int which = (int) Math.floor(turn) * 64 + k + seed % 1000 * 7919;
+            float swell = Mth.sin((turn - (float) Math.floor(turn)) * Mth.PI);
+            // (each keeps to its own side of the disc, so they never pile up)
+            float angle = (k + 0.15F + 0.7F * chance(which, 1)) * Mth.TWO_PI / CLUSTERS;
+            float out = Mth.lerp(chance(which, 2), CLUSTER_FROM, CLUSTER_TO);
+            float high = CLUSTER_RISE * (1.0F - 0.5F * out / RADIUS) * (0.6F + 0.4F * chance(which, 3)) * swell * swell;
+            clusters.add(new Cluster(Mth.cos(angle) * out, Mth.sin(angle) * out, Mth.lerp(chance(which, 4), CLUSTER_SMALL, CLUSTER_BIG), high, which));
+        }
+        return clusters;
+    }
+
+    private static float chance(int which, int what) {
+        double x = Math.sin(which * 12.9898 + what * 37.719) * 43758.5453;
+        return (float) (x - Math.floor(x));
+    }
     /// The push away from the disc on this client's player (speed added a tick, right by the disc; within how far):
     /// enough that they can't run in, only walk slowly. Each shockwave knocks them back a little on top (outward, up).
     private static final double PUSH = 0.09;
@@ -399,6 +446,7 @@ public final class QuakingGround {
             }
             fronts[k] = run - crackWave * CRACK_REPEAT;
         }
+        List<Cluster> clusters = ramp > 0.0F ? clusters(disc.getId(), time) : List.of();
         for (Block block : quake.blocks) {
             boolean cosmic = block.distance() < cosmicRadius;
             // Its own flicker: two quicker waves of its own (so no two blocks move quite alike)
@@ -429,9 +477,16 @@ public final class QuakingGround {
                 lift += wave * left(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
             }
             if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
-            // The middle of the ground rises up under the disc as its owner closes in
-            if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * ramp * (1.0F - block.distance() / CENTER_RADIUS);
-            drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
+            // The clusters, the strongest under the disc, coming up as its owner closes in, every block moving on its own
+            float up = 0.0F;
+            if (block.distance() < CENTER_RADIUS) up = CENTER_RISE * (float) Math.pow(1.0F - block.distance() / CENTER_RADIUS, CENTER_STEEP);
+            for (Cluster cluster : clusters) {
+                float x = block.pos().getX() - disc.blockPosition().getX() - cluster.x(), z = block.pos().getZ() - disc.blockPosition().getZ() - cluster.z();
+                float off = (x * x + z * z) / (cluster.size() * cluster.size());
+                if (off < 1.0F) up = Math.max(up, cluster.high() * (1.0F - off) * (0.55F + 0.45F * picked(block.pos(), cluster.which())));
+            }
+            lift += up * ramp * (0.4F + own * 0.6F);
+            drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic, CRACK_COSMIC * crackRamp * highest));
         }
         // The cracks on past them (after them: the starfield goes by their order)
         // (a block two of them lift at once is drawn once, the higher)
@@ -445,8 +500,8 @@ public final class QuakingGround {
                 if (off > 2.5F) break;
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                 float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
-                float lift = CRACK_LIFT * crackRamp * on * block.strength() * own * (float) Math.exp(-off * off);
-                if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
+                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = CRACK_LIFT * much * own;
+                if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false, CRACK_COSMIC * much), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
         // The shockwaves on past them too
