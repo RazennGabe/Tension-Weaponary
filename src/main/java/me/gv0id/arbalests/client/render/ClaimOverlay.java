@@ -6,14 +6,11 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
-/// The green of a Cosmic Disc's third sphere as it is claimed (see CosmicClaim): over the screen wherever the view
-/// passes through the sphere, but for the ground inside the second circle. Worked out over the screen in small cells:
+/// The layers closing in on a Cosmic Disc as it is claimed (see CosmicClaim): each over the screen wherever the view
+/// passes through it, but for the ground inside the second circle. Worked out over the screen in small cells:
 /// each cell's ray through the sphere and onto the ground (flat, at the disc's height).
 public final class ClaimOverlay {
-    /// Its colour and how strong it is (0-255), and how many cells across the screen it is worked out in: a dark
-    /// green, so it darkens what it covers as much as it tints it.
-    private static final int GREEN = 0x0C3A16;
-    private static final int ALPHA = 0x70;
+    /// How many cells across the screen it is worked out in (the layers' colours are CosmicClaim's).
     private static final int CELLS = 160;
 
     private ClaimOverlay() {
@@ -52,8 +49,8 @@ public final class ClaimOverlay {
         for (MusicDiscEntity disc : QuakingGround.CLAIMING.values()) {
             if (disc.level() != minecraft.level) continue;
             float t = disc.claimTime(partialTick);
-            if (t < CosmicClaim.LAND || t >= CosmicClaim.CLOSED) continue;
-            float third = CosmicClaim.third(t), second = CosmicClaim.second(t);
+            if (t >= CosmicClaim.LAND) continue;
+            float second = CosmicClaim.second(t);
             Vec3 at = disc.getPosition(partialTick);
             double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
             // (none of it seen from inside the second circle)
@@ -61,31 +58,35 @@ public final class ClaimOverlay {
             // The ground: a flat plane at the disc's height
             double k = at.y - eye.y;
             int cell = Math.max(1, width / CELLS);
-            int colour = (ALPHA << 24) | GREEN;
-            for (int y = 0; y < height; y += cell) {
-                double v = 1.0 - 2.0 * (y + cell * 0.5) / height;
-                int runFrom = -1;
-                for (int x = 0; x <= width; x += cell) {
-                    boolean green = false;
-                    if (x < width) {
-                        double u = 2.0 * (x + cell * 0.5) / width - 1.0;
-                        // The ray (u right, v up): left points left, so right is -left
-                        double dx = look.x() - u * tanX * left.x() + v * tanY * up.x();
-                        double dy = look.y() - u * tanX * left.y() + v * tanY * up.y();
-                        double dz = look.z() - u * tanX * left.z() + v * tanY * up.z();
-                        // Green where the view passes through the third sphere outside the second (both round the
-                        // disc), up to where it meets the ground
-                        double end = dy * k > 0.0 ? k / dy : Double.MAX_VALUE;
-                        double[] in3 = through(ox, oy, oz, dx, dy, dz, third, end);
-                        if (in3 != null) {
-                            double[] in2 = through(ox, oy, oz, dx, dy, dz, second, end);
-                            green = in2 == null || in2[0] > in3[0] + 1.0E-3 || in2[1] < in3[1] - 1.0E-3;
+            for (int layer = 0; layer < CosmicClaim.LAYER_MAX.length; layer++) {
+                float radius = CosmicClaim.layer(t, layer);
+                int alpha = (int) (CosmicClaim.LAYER_ALPHA * CosmicClaim.layerShows(t, layer));
+                if (alpha <= 0) continue;
+                int colour = (alpha << 24) | CosmicClaim.LAYER_COLOUR[layer];
+                for (int y = 0; y < height; y += cell) {
+                    double v = 1.0 - 2.0 * (y + cell * 0.5) / height;
+                    int runFrom = -1;
+                    for (int x = 0; x <= width; x += cell) {
+                        boolean shown = false;
+                        if (x < width) {
+                            double u = 2.0 * (x + cell * 0.5) / width - 1.0;
+                            // The ray (u right, v up): left points left, so right is -left
+                            double dx = look.x() - u * tanX * left.x() + v * tanY * up.x();
+                            double dy = look.y() - u * tanX * left.y() + v * tanY * up.y();
+                            double dz = look.z() - u * tanX * left.z() + v * tanY * up.z();
+                            // Where the view passes through the layer outside the second circle, up to the ground
+                            double end = dy * k > 0.0 ? k / dy : Double.MAX_VALUE;
+                            double[] in = through(ox, oy, oz, dx, dy, dz, radius, end);
+                            if (in != null) {
+                                double[] in2 = through(ox, oy, oz, dx, dy, dz, second, end);
+                                shown = in2 == null || in2[0] > in[0] + 1.0E-3 || in2[1] < in[1] - 1.0E-3;
+                            }
                         }
-                    }
-                    if (green && runFrom < 0) runFrom = x;
-                    if (!green && runFrom >= 0) {
-                        graphics.fill(runFrom, y, Math.min(x, width), Math.min(y + cell, height), colour);
-                        runFrom = -1;
+                        if (shown && runFrom < 0) runFrom = x;
+                        if (!shown && runFrom >= 0) {
+                            graphics.fill(runFrom, y, Math.min(x, width), Math.min(y + cell, height), colour);
+                            runFrom = -1;
+                        }
                     }
                 }
             }
