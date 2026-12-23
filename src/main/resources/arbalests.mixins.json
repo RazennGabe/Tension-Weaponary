@@ -4,6 +4,7 @@
   "compatibilityLevel": "${java}",
   "mixins": [
     "ChunkGeneratorMixin",
+    "CommandsMixin",
     "CosmicCompassMixin",
     "EndermanMixin",
     "EntityMixin",
