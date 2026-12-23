@@ -115,6 +115,9 @@ const P = [
   ['WAVE','Pulse lift (blocks)',0,1.5,0.05,0.35,'QuakingGround'],
   ['WAVE_SPEED','Pulse speed (blocks/tick)',0.05,2,0.05,0.45,'QuakingGround'],
   ['COSMIC_FRONT','Pulse ring reaches either side (at the disc, thinner further out)',0.2,4,0.1,1.4,'QuakingGround'],
+  ['WAVE_BEND','Unevenness: how far the lifted front bends (blocks)',0,5,0.1,1.3,'QuakingGround'],
+  ['WAVE_JITTER','Unevenness: each block early or late by (blocks)',0,4,0.1,0.8,'QuakingGround'],
+  ['WAVE_ROUGH','Unevenness: each block higher or lower by (share)',0,1,0.05,0.7,'QuakingGround'],
   ['WAVE_SHARE','Share of blocks a pulse lifts',0,1,0.05,0.4,'QuakingGround'],
   ['RESTING_FLOAT','Disc float height',0,4,0.1,1.6,'MusicDiscEntity']]],
  ['Pedestal and cracks', [
@@ -240,9 +243,10 @@ function lift(x, z, d, tt, nearness) {
  l += V.CRACK_LIFT * (tt >= 0 ? Math.max(ramp(nearness), 0.4) : r) * 0.8 * highest;
  for (const [at, n] of waveAt) {
   const since = tt - at; if (since < 0) continue;
-  const off = (d - since * V.WAVE_SPEED) / 1.1; if (Math.abs(off) > 3) continue;
+  const a = Math.atan2(z, x), bend = 0.5 * Math.sin(a * 3 + n * 2.4) + 0.3 * Math.sin(a * 5 - n * 1.7) + 0.2 * Math.sin(a * 9 + n * 4.1), own = 2 * hash(x * 13 + n * 7, z * 29 + n) - 1;
+  const off = (d - since * V.WAVE_SPEED + (V.WAVE_BEND * bend + V.WAVE_JITTER * own) * Math.min(1, d / 2)) / 1.1; if (Math.abs(off) > 3) continue;
   if (hash(x * 31 + n, z * 17 - n) > V.WAVE_SHARE) continue;
-  l += V.WAVE * r * centre * Math.exp(-off * off);
+  l += V.WAVE * r * centre * (1 + V.WAVE_ROUGH * (2 * hash(x * 41 - n, z * 7 + n * 3) - 1)) * Math.exp(-off * off);
  }
  if (d < V.CENTER_RADIUS) l += V.CENTER_RISE * r * (1 - d / V.CENTER_RADIUS);
  return l;

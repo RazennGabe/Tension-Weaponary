@@ -35,6 +35,11 @@ public final class QuakingGround {
     /// wide it is (blocks) and the share of blocks it lifts.
     private static final float WAVE = 0.35F;
     private static final float WAVE_SPEED = 0.45F;
+    /// How uneven the blocks a shockwave lifts are: how far its front bends ahead and behind (blocks), how far each block is
+    /// early or late besides (blocks), and how much higher or lower than the rest (a share).
+    private static final float WAVE_BEND = 1.3F;
+    private static final float WAVE_JITTER = 0.8F;
+    private static final float WAVE_ROUGH = 0.7F;
     private static final float WAVE_WIDTH = 1.1F;
     private static final float WAVE_SHARE = 0.4F;
     /// Ticks the copies are still drawn after the blocks go back into the terrain (until its mesh is rebuilt).
@@ -284,6 +289,15 @@ public final class QuakingGround {
         return discs;
     }
 
+    /// How far off the round front of this shockwave a block goes by (blocks): the front bent, by which way out it is, and
+    /// each block a bit of its own. Hardly any right by the disc.
+    private static float uneven(BlockPos middle, Block block, int wave) {
+        float angle = (float) Math.atan2(block.pos().getZ() - middle.getZ(), block.pos().getX() - middle.getX());
+        float bend = 0.5F * Mth.sin(angle * 3.0F + wave * 2.4F) + 0.3F * Mth.sin(angle * 5.0F - wave * 1.7F) + 0.2F * Mth.sin(angle * 9.0F + wave * 4.1F);
+        float own = 2.0F * picked(block.pos().above(91), wave) - 1.0F;
+        return (WAVE_BEND * bend + WAVE_JITTER * own) * Math.min(1.0F, block.distance() / 2.0F);
+    }
+
     /// The blocks to draw for a disc now (empty if none).
     public static List<Drawn> drawn(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());
@@ -340,11 +354,15 @@ public final class QuakingGround {
             for (int k = 0; k < quake.waveAt.length && !(pulled && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND); k++) {
                 float since = time - quake.waveAt[k];
                 if (quake.waveAt[k] == Long.MIN_VALUE || since < 0.0F) continue;
-                float off = (block.distance() - since * WAVE_SPEED) / WAVE_WIDTH;
+                float behind = block.distance() - since * WAVE_SPEED;
+                if (Math.abs(behind) < frontHalf(since * WAVE_SPEED)) cosmic = true;
+                // (its blocks come up unevenly: the front of them runs ahead here and lags there, each early or late and
+                // higher or lower of its own, differently every wave)
+                float off = (behind + uneven(disc.blockPosition(), block, quake.waveNumber[k])) / WAVE_WIDTH;
                 if (off < -3.0F || off > 3.0F) continue;
-                if (Math.abs(off * WAVE_WIDTH) < frontHalf(since * WAVE_SPEED)) cosmic = true;
                 if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
-                lift += wave * centre * (float) Math.exp(-off * off);
+                float high = 1.0F + WAVE_ROUGH * (2.0F * picked(block.pos().above(37), quake.waveNumber[k]) - 1.0F);
+                lift += wave * centre * high * (float) Math.exp(-off * off);
             }
             // The middle of the ground rises up under the disc as its owner closes in
             if (block.distance() < CENTER_RADIUS) lift += CENTER_RISE * ramp * (1.0F - block.distance() / CENTER_RADIUS);
