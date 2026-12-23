@@ -22,13 +22,13 @@ import net.minecraft.nbt.CompoundTag;
 public class CosmicSphereEntity extends Entity {
     /// How fast the first sphere grows and how far (blocks a tick, blocks); when the second sets off after it (ticks)
     /// and how fast it grows.
-    public static final float SPEED = 1.2F;
-    public static final float MAX_RADIUS = 48.0F;
+    public static final float SPEED = 1.9F;
+    public static final float MAX_RADIUS = 96.0F;
     public static final int CLEAR_AFTER = 25;
-    public static final float CLEAR_SPEED = 0.9F;
+    public static final float CLEAR_SPEED = 1.5F;
     /// When the outer edge starts fading away, the inner, how long each takes, and when it is gone (ticks).
-    public static final int OUTER_FADES = 40;
-    public static final int INNER_FADES = 70;
+    public static final int OUTER_FADES = 50;
+    public static final int INNER_FADES = 80;
     public static final int FADING = 20;
     public static final int GONE = INNER_FADES + FADING;
     /// The blocks taken in so far (open to the air: the others can't be seen), nearest first; those before cleared
