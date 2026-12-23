@@ -34,7 +34,10 @@ public final class CosmicClaim {
     public static final int LAYERS = 3;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0x2A7A42};
     /// How long each takes to fade in (ticks).
-    public static final float LAYER_FADE = 12.0F;
+    public static final float LAYER_FADE = 16.0F;
+    /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
+    /// fading in round the Veil.
+    public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
     public static final int EXPAND = LAND + 2;
     public static final int FADE = EXPAND + 60;
@@ -78,19 +81,10 @@ public final class CosmicClaim {
         return 2.0F * SIZE * closing((t - shellCloses(k)) / CLOSING);
     }
 
-    /// When the Veil, closing in, passes someone this far from the disc (ticks; blocks across): they see no shell before.
-    private static float veilPasses(double distance) {
-        double end = Math.exp(-CLOSE_K);
-        double size = Math.min(1.0, distance / SIZE);
-        return shellCloses(0) + CLOSING * (float) (-Math.log(size * (1.0 - end) + end) / CLOSE_K);
-    }
-
-    /// How much of a shell shows (0 to 1) to someone this far from the disc: each fades in by itself as it starts
-    /// closing in, or, if the Veil only passes them later, from then on, one after the other.
-    public static float layerShows(float t, int k, double distance) {
-        if (layer(t, k) <= 0.0F) return 0.0F;
-        float from = Math.max(shellCloses(k), veilPasses(distance) + k * LAYER_FADE);
-        return Math.max(0.0F, Math.min(1.0F, (t - from) / LAYER_FADE));
+    /// How much of a shell shows (0 to 1): each fades in by itself waiting at 2X, all there as it starts closing in (the
+    /// first as the Veil does).
+    public static float layerShows(float t, int k) {
+        return layer(t, k) <= 0.0F ? 0.0F : Math.max(0.0F, Math.min(1.0F, 1.0F + (t - shellCloses(k)) / LAYER_FADE));
     }
 
     /// The Core's radius, from what it was as the disc waited: spreading out to X just ahead of the Veil (which

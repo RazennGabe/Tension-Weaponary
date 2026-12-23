@@ -156,22 +156,21 @@ public final class ClaimOverlay {
             float second = CosmicClaim.second(t);
             Vec3 at = disc.getPosition(partialTick);
             double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
-            // (none of it seen from inside the second circle)
-            if (ox * ox + oz * oz < second * (double) second) continue;
             // Where the disc is on the screen, and how far ahead of the view (none of it with the disc behind)
             double rx = -ox, ry = -oy, rz = -oz;
             double ahead = rx * look.x() + ry * look.y() + rz * look.z();
             if (ahead < NEAREST) continue;
             double across = -(rx * left.x() + ry * left.y() + rz * left.z()), high = rx * up.x() + ry * up.y() + rz * up.z();
             double cx = width / 2.0 * (1.0 + across / ahead / tanX), cy = height / 2.0 * (1.0 - high / ahead / tanY);
-            // (blocks there to GUI pixels)
-            double scale = height / 2.0 / tanY / ahead;
-            double hole = second * scale, away = Math.sqrt(ox * ox + oz * oz);
+            // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world, so X takes up as
+            // much of it wherever they are seen from; only from far off are they as small as they would look)
+            double scale = Math.min(CosmicClaim.SCREEN * Math.sqrt(width * (double) width + height * (double) height) / 2.0 / CosmicClaim.SIZE, height / 2.0 / tanY / ahead);
+            double hole = second * scale;
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
-            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole, away));
+            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole));
             *///?} else {
-            shells(graphics, width, height, cx, cy, t, scale, hole, away);
+            shells(graphics, width, height, cx, cy, t, scale, hole);
             //?}
             //? if >=1.21.2 && <1.21.6 {
             graphics.flush();
@@ -180,12 +179,12 @@ public final class ClaimOverlay {
     }
 
     //? if >=26.1 {
-    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, double hole, double away) {
+    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
     *///?} else {
-    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, double hole, double away) {
+    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
     //?}
         for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
-            float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer, away);
+            float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer);
             if (shows <= 0.0F) continue;
             // (each only outside the ones within it: they never add up)
             double r = CosmicClaim.layer(t, layer) * scale;

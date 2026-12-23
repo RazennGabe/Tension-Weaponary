@@ -20,6 +20,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:14px;padding:10p
 canvas{display:block;width:100%;background:#07050c;border:1px solid var(--line);border-radius:10px;touch-action:none}
 #top{aspect-ratio:1/1;max-height:72vh}
 #side{aspect-ratio:3/1}
+#eye{aspect-ratio:16/9}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px}
 .bar input[type=range]{flex:1 1 220px}
 button,select{font:inherit;color:var(--ink);background:#251c37;border:1px solid var(--line);border-radius:8px;padding:9px 14px;min-height:44px;cursor:pointer}
@@ -60,13 +61,14 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <label style="display:flex;gap:8px;margin:0">Zoom <input id="zoom" type="range" min="8" max="240" step="1" value="90" aria-label="Map reach in blocks"></label>
 <div class="tl" id="tl" aria-hidden="true"></div>
 </div>
+<canvas id="eye" aria-label="Your screen, looking at the disc"></canvas>
 <canvas id="side" aria-label="Side cut through the disc"></canvas>
 <div class="legend">
 <span style="--c:#7b2bff">Core (starfield)</span><span style="--c:#9ad">Veil edge</span>
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">In game the shells are drawn flat on the screen, as circles round the disc, the size the shell looks from where you are; hidden while you are inside the Veil. Each fades in by itself, one after the other, once the Veil has passed you. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Each shell fades in by itself, all there by the time it starts closing. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -96,7 +98,8 @@ const P = [
   ['CLOSING','Closing time (Veil and each shell)',5,150,1,60,'CosmicClaim'],
   ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,90,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['LAYER_FADE','Shell fade-in time (each)',1,60,1,12,'CosmicClaim'],
+  ['LAYER_FADE','Shell fade-in time (each, before it closes)',1,60,1,16,'CosmicClaim'],
+  ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
   ['COSMIC_REACH','Core while waiting (max)',0,12,0.1,5.5,'QuakingGround'],
   ['COSMIC_BREATH','Core breathing',0,2,0.05,0.5,'QuakingGround']]],
@@ -157,8 +160,7 @@ const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.CLOSE_K)) / V.CLOSE_K * V.CLOSING;
 const shellCloses = k => V.LAND - V.CLOSING - (2 - k) * halved();
 const veil = t => t < 0 ? 0 : t < shellCloses(0) ? V.SIZE * rising(Math.min(1, t / V.SECOND_GROW)) : V.SIZE * closing((t - shellCloses(0)) / V.CLOSING);
-const veilPasses = d => { const e = Math.exp(-V.CLOSE_K); return shellCloses(0) - V.CLOSING * Math.log(Math.min(1, d / V.SIZE) * (1 - e) + e) / V.CLOSE_K; };
-const layerShows = (t, k, d) => layer(t, k) <= 0 ? 0 : Math.max(0, Math.min(1, (t - Math.max(shellCloses(k), veilPasses(d) + k * V.LAYER_FADE)) / V.LAYER_FADE));
+const layerShows = (t, k) => layer(t, k) <= 0 ? 0 : Math.max(0, Math.min(1, 1 + (t - shellCloses(k)) / V.LAYER_FADE));
 const layer = (t, k) => t < shellCloses(k) ? 2 * V.SIZE : 2 * V.SIZE * closing((t - shellCloses(k)) / V.CLOSING);
 const coreR = (t, waiting) => {
  if (t < 0) return waiting;
@@ -275,28 +277,16 @@ function draw() {
  g.lineWidth = 1; for (const [pts, str] of cracks.lines) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // Core: starfield from the Veil out to its edge
  if (cR > vR && cR > 0) {
-  g.save(); g.beginPath(); g.arc(cx, cy, cR * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
+  g.save(); g.beginPath(); g.arc(cx, cy, cR * s, 0, 7); g.closePath(); g.arc(cx, cy, vR * s, 0, 2 * Math.PI); g.clip('evenodd');
   g.fillStyle = 'rgba(40,10,70,0.92)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, cR * s, 11 + Math.floor(tt / 4)); g.restore();
  }
  // Pulse rings (their starfield shells too)
  for (const [at] of waveAt) { const r = (tt - at) * V.WAVE_SPEED; if (r <= 0 || r > R + 1) continue; g.strokeStyle = 'rgba(180,120,255,0.7)'; g.lineWidth = Math.max(1, 0.6 * 2 * s); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.stroke(); }
  // Veil edge
  if (tt >= 0 && tt < V.LAND && vR > 0) { g.setLineDash([6, 5]); g.strokeStyle = '#9ad'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, vR * s, 0, 7); g.stroke(); g.setLineDash([]); }
- // Shells, as "you" see them
  const yd = Math.hypot(you.x, you.z);
  const cols = [[79, 191, 99], [107, 63, 156], [42, 122, 66]];
- if (tt >= 0 && tt < V.LAND && yd >= vR) {
-  let hole = vR; // (each only outside the ones within it: they never add up)
-  for (let k = 0; k < 3; k++) {
-   const r = layer(tt, k); if (r <= 0) continue;
-   const shows = layerShows(tt, k, yd), a = V.LAYER_STRENGTH * shows;
-   g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, hole * s, 0, 7, true); g.clip('evenodd');
-   if (shows > 0) hole = Math.max(hole, r);
-   // (a colour filter: what is under it multiplied by its colour)
-   g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${cols[k].map(c => Math.round(255 - a * (255 - c)))})`; g.fillRect(0, 0, w, h); g.restore();
-  }
- }
- // Outlines of every shell (thin, so their place shows even unseen)
+ // Outlines of every shell (their colour is on the screen: see below)
  if (tt >= 0 && tt < V.LAND) for (let k = 0; k < 3; k++) { const r = layer(tt, k); g.strokeStyle = `rgba(${cols[k]},0.6)`; g.lineWidth = 1; g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.stroke(); }
  // Bloom
  if (tt >= EXPAND) {
@@ -305,7 +295,7 @@ function draw() {
    const out = Math.min(V.MAX_RADIUS, b * V.SPEED), inn = (b - V.CLEAR_AFTER) * V.CLEAR_SPEED;
    const fade = since => since <= 0 ? 1 : Math.max(0, 1 - since / V.FADING);
    const of = fade(b - V.OUTER_FADES), inf = fade(b - V.INNER_FADES);
-   g.save(); g.beginPath(); g.arc(cx, cy, out * s, 0, 7); if (inn > 0) g.arc(cx, cy, Math.min(inn, out) * s, 0, 7, true); g.clip('evenodd');
+   g.save(); g.beginPath(); g.arc(cx, cy, out * s, 0, 7); if (inn > 0) { g.closePath(); g.arc(cx, cy, Math.min(inn, out) * s, 0, 2 * Math.PI); } g.clip('evenodd');
    g.fillStyle = 'rgba(40,10,70,0.92)'; g.fillRect(0, 0, w, h); stars(g, cx, cy, out * s, 5 + Math.floor(tt / 4)); g.restore();
    if (of > 0) { g.strokeStyle = `rgba(255,255,255,${of})`; g.lineWidth = Math.max(2, V.EDGE * s); g.beginPath(); g.arc(cx, cy, Math.max(0, out - V.EDGE / 2) * s, 0, 7); g.stroke();
     g.strokeStyle = `rgba(0,0,0,${V.DARK / 255 * of})`; g.lineWidth = Math.max(4, 3 * s); g.beginPath(); g.arc(cx, cy, (out + V.DARK_PAST) * s, 0, 7); g.stroke(); }
@@ -318,6 +308,23 @@ function draw() {
  g.fillStyle = '#e04cff'; g.beginPath(); g.arc(X(dx + 0.5) - s / 2 + s / 2, Y(dz + 0.5) - s / 2 + s / 2, Math.max(4, s * 0.45), 0, 7); g.fill();
  g.fillStyle = '#fff'; g.beginPath(); g.arc(X(you.x), Y(you.z), 7, 0, 7); g.fill(); g.fillStyle = '#07050c'; g.font = '600 11px Outfit'; g.fillText('you', X(you.x) - 9, Y(you.z) + 4);
  g.fillStyle = '#a397b8'; g.font = '12px Outfit'; g.fillText(`map reaches ${reach} blocks · you are ${yd.toFixed(1)} blocks out`, 10, h - 10);
+
+ // Your screen, looking at the disc: the Veil and the shells as circles on it
+ const [e, ew, eh] = size($('eye')), ex = ew / 2, ey = eh / 2, view = eh / 2 / Math.tan(35 * Math.PI / 180) / Math.max(1, yd);
+ e.fillStyle = '#4a4260'; e.fillRect(0, 0, ew, eh); e.fillStyle = '#d9d69a'; e.fillRect(0, ey, ew, eh);
+ e.fillStyle = '#8f8c5e'; for (let n = 1; n < 40; n++) { const y = ey + eh / 2 / Math.tan(35 * Math.PI / 180) * 1.6 / n; if (y < eh) e.fillRect(0, y, ew, 1); }
+ e.fillStyle = '#e04cff'; e.fillRect(ex - 0.4 * view, ey - 0.08 * view, 0.8 * view, Math.max(3, 0.16 * view));
+ if (tt >= 0 && tt < V.LAND) {
+  const px = Math.min(V.SCREEN * Math.hypot(ew, eh) / 2 / V.SIZE, view);
+  let hole = vR; // (each only outside the ones within it: they never add up)
+  for (let k = 0; k < 3; k++) {
+   const r = layer(tt, k), shows = V.LAYER_STRENGTH * layerShows(tt, k); if (shows <= 0 || r <= hole) continue;
+   e.save(); e.beginPath(); e.arc(ex, ey, r * px, 0, 7); e.closePath(); e.arc(ex, ey, hole * px, 0, 2 * Math.PI); e.clip('evenodd');
+   e.globalCompositeOperation = 'multiply'; e.fillStyle = `rgb(${cols[k].map(c => Math.round(255 - shows * (255 - c)))})`; e.fillRect(0, 0, ew, eh); e.restore();
+   hole = r;
+  }
+ }
+ e.fillStyle = '#fff'; e.font = '12px Outfit'; e.fillText('your screen', 10, 16);
 
  // Side cut: distance out (right) against height
  const [q, sw, sh] = size(side), sx = sw / 2, gy = sh * 0.7, sk = Math.min(sw / 2 / reach, sh / 6);
