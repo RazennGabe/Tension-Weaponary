@@ -147,9 +147,19 @@ public final class QuakingGround {
     private static final float MIDDLE = 1.5F;
     private static final float MIDDLE_SHARE = 0.04F;
 
+    /// The same for the cracks as a claimed disc comes down: some of them run right up to it.
+    private static final float MIDDLE_SHARE_PULLED = 0.45F;
+
     /// Whether this wave (a number of its own) lifts a block this far out at all.
     private static boolean reaches(BlockPos pos, float distance, int wave) {
-        return distance > MIDDLE || picked(pos.above(71), wave) < MIDDLE_SHARE;
+        return reaches(pos, distance, wave, 0.0F) > 0.0F;
+    }
+
+    /// How much a crack's wave does (0 to 1; pulled: how far they have turned round, 0 to 1).
+    private static float reaches(BlockPos pos, float distance, int wave, float pulled) {
+        if (distance > MIDDLE) return 1.0F;
+        float picked = picked(pos.above(71), wave);
+        return picked < MIDDLE_SHARE ? 1.0F : picked < MIDDLE_SHARE_PULLED ? pulled : 0.0F;
     }
 
     /// How high this block is popped up (blocks), so far from the disc's own.
@@ -680,8 +690,10 @@ public final class QuakingGround {
                 if (crack == null) continue;
                 float strength = pulled ? crack[1] * me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, crack[0]) : crack[1];
                 for (Wave run : waves.get(k)) {
-                    if (run.big() <= 1.0F && crack[0] > big || !reaches(block.pos(), block.distance(), run.id())) continue;
-                    highest = Math.max(highest, risen(block.pos(), run, CRACK_LIFT * crackRamp * own * strength * run.here(crack[0], width, tail), pullIn));
+                    if (run.big() <= 1.0F && crack[0] > big) continue;
+                    float reaches = reaches(block.pos(), block.distance(), run.id(), pullIn);
+                    if (reaches <= 0.0F) continue;
+                    highest = Math.max(highest, risen(block.pos(), run, CRACK_LIFT * crackRamp * own * strength * reaches * run.here(crack[0], width, tail), pullIn));
                 }
             }
             lift += highest;
