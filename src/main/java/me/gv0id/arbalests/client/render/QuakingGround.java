@@ -66,7 +66,7 @@ public final class QuakingGround {
     private static final float CENTER_RISE = 0.7F;
     /// The push away from the disc on this client's player (speed added a tick, right by the disc; within how far):
     /// enough that they can't run in, only walk slowly. Each shockwave knocks them back a little on top (outward, up).
-    private static final double PUSH = 0.07;
+    private static final double PUSH = 0.09;
     private static final double PUSH_RANGE = 16.0;
     private static final double PUSH_IN_AIR = 0.25;
     private static final double WAVE_KNOCK = 0.35;
@@ -139,7 +139,9 @@ public final class QuakingGround {
         double dx = player.getX() - disc.getX(), dz = player.getZ() - disc.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
         if (distance > PUSH_RANGE || distance < 1.0E-3) return;
+        // Ramping up steeply toward the middle, faint out at the sides
         double close = 1.0 - distance / PUSH_RANGE;
+        close *= close;
         dx /= distance;
         dz /= distance;
         double force = PUSH * close * (player.onGround() ? 1.0 : PUSH_IN_AIR);
