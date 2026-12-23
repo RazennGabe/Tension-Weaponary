@@ -232,11 +232,13 @@ public final class ClaimOverlay {
             double across = -(rx * left.x() + ry * left.y() + rz * left.z()), high = rx * up.x() + ry * up.y() + rz * up.z();
             double cx = width / 2.0 * (1.0 + across / ahead / tanX), cy = height / 2.0 * (1.0 - high / ahead / tanY);
             double half = Math.sqrt(width * (double) width + height * (double) height) / 2.0;
-            Seen seen = new Seen(CosmicClaim.seen(distance),
-                    Math.hypot(Math.max(Math.abs(cx), Math.abs(width - cx)), Math.max(Math.abs(cy), Math.abs(height - cy))));
-            // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world. From wherever they are seen
-            // each sets off past its furthest corner, its colour behind it: none of it comes on where it is)
-            double scale = Math.max(2.0 * CosmicClaim.SCREEN * half, seen.corner() + 1.0) / (2.0 * CosmicClaim.SIZE);
+            // (to past the furthest corner from the disc; and how big the sphere all of it is in looks)
+            double corner = Math.hypot(Math.max(Math.abs(cx), Math.abs(width - cx)), Math.max(Math.abs(cy), Math.abs(height - cy))) + 1.0;
+            double sphere = height / 2.0 / tanY * CosmicClaim.sphere(distance);
+            Seen seen = new Seen(CosmicClaim.seen(distance), Math.min(corner, sphere));
+            // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world. Each sets off
+            // past its furthest corner, or from the sphere's edge, its colour behind it: none of it comes on where it is)
+            double scale = Math.min(sphere, Math.max(2.0 * CosmicClaim.SCREEN * half, corner)) / (2.0 * CosmicClaim.SIZE);
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
             graphics.drawManaged(() -> screen(graphics, width, height, cx, cy, t, scale, seen));
@@ -256,8 +258,8 @@ public final class ClaimOverlay {
     /// A claim this client was told of this near a disc being claimed is that one's (blocks).
     private static final double SAME = 8.0;
 
-    /// How strong it all is from here (0 to 1), and how far from the disc the furthest corner is (GUI pixels).
-    private record Seen(double shows, double corner) {
+    /// How strong it all is from here (0 to 1), and how far out from the disc it goes (GUI pixels).
+    private record Seen(double shows, double edge) {
     }
 
     /// The shells as it comes down, or the one ring as it goes off.
@@ -270,7 +272,7 @@ public final class ClaimOverlay {
             shells(graphics, width, height, cx, cy, t, scale, seen);
             return;
         }
-        double reach = seen.corner() + 1.0;
+        double reach = seen.edge();
         ring(graphics, width, height, cx, cy, reach * CosmicClaim.flash(t, false), reach * CosmicClaim.flash(t, true), 0xFFFFFF, true, seen);
     }
 
@@ -282,12 +284,11 @@ public final class ClaimOverlay {
         // From the innermost circle still closing out: each one's colour within it, up to the one inside it
         int k = -1;
         while (k < CosmicClaim.LAYERS && CosmicClaim.layer(t, k) <= 0.0F) k++;
-        // (to past the furthest corner)
-        double all = Math.abs(cx) + Math.abs(cy) + width + height, hole = 0.0;
+        double hole = 0.0;
         for (; k < CosmicClaim.LAYERS; k++) {
-            // (one that hasn't set off is past the corners still, and so are those after it)
+            // (one that hasn't set off is at the edge still, and so are those after it)
             boolean waits = t <= CosmicClaim.shellCloses(k);
-            double r = waits ? all : Math.min(all, CosmicClaim.layer(t, k) * scale);
+            double r = waits ? seen.edge() : Math.min(seen.edge(), CosmicClaim.layer(t, k) * scale);
             // (nothing within the Veil)
             if (k >= 0) ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS, seen);
             if (waits) return;

@@ -45,15 +45,23 @@ public final class CosmicClaim {
     public static final float SHELL_NEXT = 1.0F;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1); each circle sets off from twice that, or from
-    /// the furthest corner from the disc where that is further.
+    /// the furthest corner from the disc where that is further; but from the sphere's edge (SEEN_SPHERE) where that is nearer.
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
-    /// From further off than SEEN_FULL (blocks) all of it is fainter, evenly over the screen, down to nothing at SEEN_LAST.
+    /// All of it is within one sphere round the disc, this big (blocks): the whole screen from in it or right by it, smaller
+    /// the further off, as anything is. And from further off than SEEN_FULL (blocks) all of it is fainter, evenly, down to
+    /// nothing at SEEN_LAST.
+    public static final double SEEN_SPHERE = 1230.0;
     public static final float SEEN_FULL = 1500.0F;
     public static final float SEEN_LAST = 6000.0F;
     /// The colours turned round get fainter red, green and blue each at its own pace (more: sooner): all at once, they would
     /// all be the same flat grey half way.
     public static final double[] SEEN_TURNS = {5.0, 2.2, 0.9};
+
+    /// How big that sphere looks from this far off (its radius on the screen, against how far off the screen is).
+    public static double sphere(double distance) {
+        return distance <= SEEN_SPHERE ? Double.POSITIVE_INFINITY : SEEN_SPHERE / Math.sqrt(distance * distance - SEEN_SPHERE * SEEN_SPHERE);
+    }
 
     /// How strong it is from this far off (1 to 0).
     public static double seen(double distance) {
