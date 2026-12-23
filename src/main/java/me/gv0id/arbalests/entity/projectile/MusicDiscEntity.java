@@ -3088,7 +3088,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private static final float CLAIM_AIM_RADIUS = 0.6F;
 
     /// How far out the cracks in the ground round it run (blocks; as QuakingGround.CRACK_REACH, client only).
-    private static final double CRACKS_REACH = 48.0;
+    private static final double CRACKS_REACH = 80.0;
 
     /// A waiting Cosmic Disc draws the quaking ground round it: it is drawn while any of that is in view.
     public net.minecraft.world.phys.AABB cullingBox() {

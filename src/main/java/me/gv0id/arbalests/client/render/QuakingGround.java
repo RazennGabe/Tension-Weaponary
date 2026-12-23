@@ -350,12 +350,15 @@ public final class QuakingGround {
         // (a block two of them lift at once is drawn once, the higher)
         Map<BlockPos, Drawn> lifted = new HashMap<>();
         for (int k = 0; k < CRACKS; k++) {
-            for (Cracked block : quake.cracks[k].cracked()) {
+            // (in order along the crack: only those the wave is at are looked at)
+            List<Cracked> along = quake.cracks[k].cracked();
+            for (int i = firstPast(along, fronts[k] - 2.5F * CRACK_WIDTH); i < along.size(); i++) {
+                Cracked block = along.get(i);
                 float off = (block.along() - fronts[k]) / CRACK_WIDTH;
-                if (off < -2.5F || off > 2.5F) continue;
+                if (off > 2.5F) break;
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                 float lift = CRACK_LIFT * ramp * on * block.strength() * own * (float) Math.exp(-off * off);
-                if (lift > 0.01F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
+                if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
         drawn.addAll(lifted.values());
@@ -375,7 +378,19 @@ public final class QuakingGround {
             if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.isCollisionShapeFullBlock(level, pos)) continue;
             cracked.add(new Cracked(pos, state, crack.getValue()[0], crack.getValue()[1], 0.08F + random.nextFloat() * 0.15F, random.nextFloat() * Mth.TWO_PI));
         }
+        cracked.sort(java.util.Comparator.comparingDouble(Cracked::along));
         return cracked;
+    }
+
+    /// The first of them at least this far along (they are in order).
+    private static int firstPast(List<Cracked> cracked, float along) {
+        int from = 0, to = cracked.size();
+        while (from < to) {
+            int middle = (from + to) >>> 1;
+            if (cracked.get(middle).along() < along) from = middle + 1;
+            else to = middle;
+        }
+        return from;
     }
 
     /// A number from 0 to 1 of its own for a block in a shockwave (the blocks under the share are lifted by it).
@@ -509,9 +524,11 @@ public final class QuakingGround {
             long key = columnKey(Mth.floor(x), Mth.floor(z));
             float[] there = cracks.get(key);
             if (there == null || there[0] > along) cracks.put(key, new float[] {along, Math.max(here, there == null ? 0.0F : there[1])});
-            if (depth < 2 && random.nextFloat() < CRACK_BRANCHES) {
+            // (branching most close to the disc, into short ones; further out seldom, into ones that run on far)
+            float close = (float) Math.exp(-along / CRACK_NEAR);
+            if (depth < 2 && random.nextFloat() < Mth.lerp(close, CRACK_BRANCHES, CRACK_BRANCHES_NEAR)) {
                 float turn = (0.5F + random.nextFloat() * 0.5F) * (random.nextBoolean() ? 1.0F : -1.0F);
-                crack(cracks, random, x, z, heading + turn, along, strength * CRACK_BRANCH_STRENGTH, (length - walked) * 0.7F, depth + 1);
+                crack(cracks, random, x, z, heading + turn, along, strength * CRACK_BRANCH_STRENGTH, (length - walked) * Mth.lerp(close, 0.95F, 0.25F), depth + 1);
             }
         }
     }
@@ -521,19 +538,22 @@ public final class QuakingGround {
     }
 
     /// How far out the cracks run (blocks along them; the quaking blocks only reach RADIUS).
-    public static final float CRACK_REACH = 48.0F;
+    public static final float CRACK_REACH = 80.0F;
     /// The cracks: how many run out, how much they wander (radians a step), the chance a step branches, how much weaker
     /// a branch is, and how far out a crack is down to a third (blocks). Their wave: how high (blocks, at most), how
     /// fast it runs out (blocks a tick), how wide it is (blocks), and how far it runs before that crack's next sets off (blocks).
-    private static final int CRACKS = 12;
+    private static final int CRACKS = 18;
     private static final float CRACK_WANDER = 0.35F;
-    private static final float CRACK_BRANCHES = 0.05F;
+    private static final float CRACK_BRANCHES = 0.012F;
+    /// The same right by the disc, and how far out it is most of the way down to the other (blocks).
+    private static final float CRACK_BRANCHES_NEAR = 0.25F;
+    private static final float CRACK_NEAR = 7.0F;
     private static final float CRACK_BRANCH_STRENGTH = 0.7F;
-    private static final float CRACK_FADE = 24.0F;
+    private static final float CRACK_FADE = 40.0F;
     private static final float CRACK_LIFT = 0.45F;
     private static final float CRACK_SPEED = 0.6F;
     private static final float CRACK_WIDTH = 1.2F;
-    private static final float CRACK_REPEAT = 52.0F;
+    private static final float CRACK_REPEAT = 84.0F;
 
     private static void unhide(Level level, Quake quake) {
         for (Block block : quake.blocks) HIDDEN.remove(block.pos().asLong());

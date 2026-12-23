@@ -30,6 +30,9 @@ public final class StarfieldPass {
         java.util.List<me.gv0id.arbalests.entity.projectile.MusicDiscEntity> discs = QuakingGround.discs(minecraft.level);
         java.util.List<QuakingGround.Drawn> lifted = new java.util.ArrayList<>();
         for (me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc : discs) lifted.addAll(QuakingGround.drawn(disc, partialTick));
+        // (not those behind the camera)
+        org.joml.Vector3f look = camera.getLookVector();
+        lifted.removeIf(block -> (block.pos().getX() + 0.5 - eye.x) * look.x + (block.pos().getY() + 0.5 - eye.y) * look.y + (block.pos().getZ() + 0.5 - eye.z) * look.z < -2.0);
         quake(minecraft, eye, lifted);
         // All of it in one go, as one shape: where stretches of it meet they are one, edged only round the outside
         java.util.List<Band> bands = new java.util.ArrayList<>();
