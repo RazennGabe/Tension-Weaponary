@@ -81,8 +81,14 @@ public final class CosmicClaim {
         return 2.0F * SIZE * closing((t - shellCloses(k)) / CLOSING);
     }
 
-    /// How much of a shell shows (0 to 1): each fades in by itself waiting at 2X, all there as it starts closing in (the
-    /// first as the Veil does).
+    /// The Veil on the screen (blocks, as the shells): closing in from 2X like one more shell within them, the first
+    /// setting off as it gets down to X.
+    public static float screenVeil(float t) {
+        return layer(t, -1);
+    }
+
+    /// How much of a shell shows (0 to 1): each fades in by itself waiting at 2X, all there as it starts closing in (as
+    /// the one inside it, the Veil for the first, gets down to X).
     public static float layerShows(float t, int k) {
         return layer(t, k) <= 0.0F ? 0.0F : Math.max(0.0F, Math.min(1.0F, 1.0F + (t - shellCloses(k)) / LAYER_FADE));
     }

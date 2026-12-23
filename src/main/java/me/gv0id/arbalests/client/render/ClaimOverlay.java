@@ -153,7 +153,6 @@ public final class ClaimOverlay {
             if (disc.level() != minecraft.level) continue;
             float t = disc.claimTime(partialTick);
             if (t >= CosmicClaim.LAND) continue;
-            float second = CosmicClaim.second(t);
             Vec3 at = disc.getPosition(partialTick);
             double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
             // Where the disc is on the screen, and how far ahead of the view (none of it with the disc behind)
@@ -165,7 +164,7 @@ public final class ClaimOverlay {
             // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world, so X takes up as
             // much of it wherever they are seen from; only from far off are they as small as they would look)
             double scale = Math.min(CosmicClaim.SCREEN * Math.sqrt(width * (double) width + height * (double) height) / 2.0 / CosmicClaim.SIZE, height / 2.0 / tanY / ahead);
-            double hole = second * scale;
+            double hole = CosmicClaim.screenVeil(t) * scale;
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
             graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole));

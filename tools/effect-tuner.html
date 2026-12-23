@@ -68,7 +68,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Each shell fades in by itself, all there by the time it starts closing. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. The Veil closes in from 2X; as it reaches X, green is fully faded in and sets off from 2X, and so on for each shell. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -316,7 +316,8 @@ function draw() {
  e.fillStyle = '#e04cff'; e.fillRect(ex - 0.4 * view, ey - 0.08 * view, 0.8 * view, Math.max(3, 0.16 * view));
  if (tt >= 0 && tt < V.LAND) {
   const px = Math.min(V.SCREEN * Math.hypot(ew, eh) / 2 / V.SIZE, view);
-  let hole = vR; // (each only outside the ones within it: they never add up)
+  let hole = layer(tt, -1); // (the Veil on the screen: from 2X, one more shell within them)
+  // (each only outside the ones within it: they never add up)
   for (let k = 0; k < 3; k++) {
    const r = layer(tt, k), shows = V.LAYER_STRENGTH * layerShows(tt, k); if (shows <= 0 || r <= hole) continue;
    e.save(); e.beginPath(); e.arc(ex, ey, r * px, 0, 7); e.closePath(); e.arc(ex, ey, hole * px, 0, 2 * Math.PI); e.clip('evenodd');
