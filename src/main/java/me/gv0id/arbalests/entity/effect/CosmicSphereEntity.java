@@ -28,15 +28,22 @@ public class CosmicSphereEntity extends Entity {
     public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, MAX_RADIUS / SPEED);
     /// The last of it, both edges and the dark sphere fading as they meet (ticks), and when it is gone.
     public static final int FADING = 5;
-    /// The far shockwave, a ring of starfield setting off with it and always ahead of it: when (ticks), how far it runs (blocks) and how long it
-    /// takes (ticks), how steeply it speeds up; and how far either side its ring reaches (blocks, and a share of how far
-    /// out it is), thinning away over the last of it.
+    /// The far shockwave, a ring of starfield setting off with it and always ahead of it: when (ticks) and how far it runs
+    /// (blocks); how fast it sets off (blocks a tick), how much quicker it gets every tick (share) and the fastest it goes
+    /// (a little more than the big one ever does); and how far either side its ring reaches (blocks, and a share of how far
+    /// out it is), the widest it gets in all, thinning away over the last quarter of its way.
     public static final int FAR_AFTER = 0;
     public static final float FAR_SIZE = 4000.0F;
-    public static final float FAR_TIME = 140.0F;
-    public static final float FAR_K = 4.0F;
+    public static final float FAR_FIRST = 2.1F;
+    public static final float FAR_QUICKENS = 0.0286F;
+    public static final float FAR_FASTEST = 10.0F;
     public static final float FAR_HALF = 2.0F;
     public static final float FAR_THICKENS = 0.05F;
+    public static final float FAR_WIDEST = 24.0F;
+    /// When it is at its fastest (ticks after it sets off), how far out it is then, and when it is gone.
+    private static final float FAR_STEADY = (float) Math.log(FAR_FASTEST / FAR_FIRST) / FAR_QUICKENS;
+    private static final float FAR_STEADY_AT = (FAR_FASTEST - FAR_FIRST) / FAR_QUICKENS;
+    public static final float FAR_TIME = FAR_STEADY + (FAR_SIZE - FAR_STEADY_AT) / FAR_FASTEST;
     /// Seen from far off, its wall stays a while at its full size, flickering (ticks; how much of its size), then fades
     /// (ticks).
     public static final float LINGERS = 26.0F;
@@ -59,13 +66,15 @@ public class CosmicSphereEntity extends Entity {
 
     /// How far out the middle of the far shockwave's ring is (blocks; below 0 when there is none), and how far either side.
     public float farRadius(float partialTick) {
-        float s = (this.tickCount + partialTick - FAR_AFTER) / FAR_TIME;
-        return s <= 0.0F || s >= 1.0F ? -1.0F : FAR_SIZE * (float) (Math.expm1(FAR_K * s) / Math.expm1(FAR_K));
+        float age = this.tickCount + partialTick - FAR_AFTER;
+        if (age <= 0.0F || age >= FAR_TIME) return -1.0F;
+        return age < FAR_STEADY ? FAR_FIRST / FAR_QUICKENS * (float) Math.expm1(FAR_QUICKENS * age) : FAR_STEADY_AT + (age - FAR_STEADY) * FAR_FASTEST;
     }
 
     public float farHalf(float partialTick) {
-        float s = (this.tickCount + partialTick - FAR_AFTER) / FAR_TIME;
-        return (FAR_HALF + FAR_THICKENS * this.farRadius(partialTick)) * Math.min(1.0F, Math.min(s * 20.0F, (1.0F - s) * 4.0F));
+        float radius = this.farRadius(partialTick);
+        return Math.min(FAR_WIDEST / 2.0F, FAR_HALF + FAR_THICKENS * radius)
+                * Math.min(1.0F, Math.min((this.tickCount + partialTick - FAR_AFTER) / 7.0F, (1.0F - radius / FAR_SIZE) * 4.0F));
     }
     /// The whole blocks taken in so far (those at the surface: the others can't be seen), nearest first; those before
     /// cleared are put back. Where each is, how far out its middle is, and its sides open to the air (a bit for each
