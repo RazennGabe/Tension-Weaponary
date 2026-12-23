@@ -1256,6 +1256,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             Vec3 to = this.trackPoint.subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
             if (to.length() < POINT_REACHED) {
                 this.stopTracking();
+                this.compassBlast(this.position().add(0.0, RENDER_HEIGHT, 0.0));
                 return;
             }
             aim = to.normalize();
@@ -1503,6 +1504,37 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
         this.markMoved();
     }
+
+    /// Where its owner's compass sent it: a small cosmic blast, hurting a little and knocking things back (not its
+    /// owner, nor any block).
+    private void compassBlast(Vec3 at) {
+        if (!(this.level() instanceof ServerLevel server)) return;
+        Entity owner = this.getOwner();
+        me.gv0id.arbalests.util.CosmicPortal.boom(server, at);
+        net.minecraft.world.damagesource.DamageSource source = this.damageSources().explosion(this, owner);
+        for (LivingEntity living : server.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(at, at).inflate(BLAST_RADIUS))) {
+            if (living == owner || !living.isAlive()) continue;
+            Vec3 centre = living.getBoundingBox().getCenter();
+            double distance = centre.distanceTo(at);
+            if (distance > BLAST_RADIUS) continue;
+            float f = (float) (1.0 - distance / BLAST_RADIUS);
+            Compat.hurt(living, server, source, BLAST_DAMAGE * f);
+            Vec3 away = centre.subtract(at);
+            away = away.lengthSqr() < 1.0E-6 ? Vec3.ZERO : away.normalize();
+            living.push(away.x * BLAST_KNOCKBACK * f, BLAST_LIFT * f, away.z * BLAST_KNOCKBACK * f);
+            //? if >=26.3 {
+            /*living.needsSync = true;
+            *///?} else {
+            living.hurtMarked = true;
+            //?}
+        }
+    }
+
+    /// The compass blast: how far it reaches (blocks), how much it hurts and knocks back at most (in the middle).
+    private static final double BLAST_RADIUS = 3.5;
+    private static final float BLAST_DAMAGE = 4.0F;
+    private static final double BLAST_KNOCKBACK = 0.9;
+    private static final double BLAST_LIFT = 0.35;
 
     /// Brought before its owner by their Cosmic Compass: it hangs still at that spot for HOVER_TICKS (to be hit away),
     /// then comes home.
@@ -2785,7 +2817,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         // Curving (the tech) chains on to the next; any rainbow disc hits harder
         boolean special = this.isTracking();
         boolean rainbow = special || this.theme == THEME_RAINBOW;
+        // (sent at it by its owner's compass: it blows up a little on getting there)
+        boolean arrived = this.sentOut && entity == this.trackTarget;
         this.endTracking(false);
+        if (arrived) this.compassBlast(entity.getBoundingBox().getCenter());
         if (this.returning()) {
             this.returnHit(entity);
             return;
