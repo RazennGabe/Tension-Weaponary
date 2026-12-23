@@ -283,10 +283,12 @@ function draw() {
  const yd = Math.hypot(you.x, you.z);
  const cols = [[79, 191, 99], [107, 63, 156], [42, 122, 66]];
  if (tt >= 0 && tt < V.LAND && yd >= vR) {
+  let hole = vR; // (each only outside the ones within it: they never add up)
   for (let k = 0; k < 3; k++) {
    const r = layer(tt, k); if (r <= 0) continue;
    const shows = Math.max(0, Math.min(1, (2 * V.SIZE - r) / V.SIZE)), a = V.LAYER_STRENGTH * shows;
-   g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
+   g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, hole * s, 0, 7, true); g.clip('evenodd');
+   if (shows > 0) hole = Math.max(hole, r);
    // (a colour filter: what is under it multiplied by its colour)
    g.globalCompositeOperation = 'multiply'; g.fillStyle = `rgb(${cols[k].map(c => Math.round(255 - a * (255 - c)))})`; g.fillRect(0, 0, w, h); g.restore();
   }

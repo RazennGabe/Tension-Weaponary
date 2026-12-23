@@ -186,7 +186,11 @@ public final class ClaimOverlay {
     //?}
         for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
             float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer);
-            if (shows > 0.0F) circle(graphics, width, height, cx, cy, CosmicClaim.layer(t, layer) * scale, hole, filter(CosmicClaim.LAYER_COLOUR[layer], shows));
+            if (shows <= 0.0F) continue;
+            // (each only outside the ones within it: they never add up)
+            double r = CosmicClaim.layer(t, layer) * scale;
+            circle(graphics, width, height, cx, cy, r, hole, filter(CosmicClaim.LAYER_COLOUR[layer], shows));
+            hole = Math.max(hole, r);
         }
     }
 }
