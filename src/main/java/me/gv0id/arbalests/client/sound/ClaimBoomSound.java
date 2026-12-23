@@ -21,6 +21,14 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
         this.attenuation = SoundInstance.Attenuation.NONE;
     }
 
+    /// A waiting disc's shockwave getting to whoever hears it (see QuakingGround): the same flash, softer with distance, to
+    /// this far off (blocks).
+    public static void wave(net.minecraft.world.phys.Vec3 at, float range) {
+        ClaimBoomSound sound = new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, range / 16.0F, 0.9F + (float) Math.random() * 0.3F, at.x, at.y, at.z);
+        sound.attenuation = SoundInstance.Attenuation.LINEAR;
+        Minecraft.getInstance().getSoundManager().play(sound);
+    }
+
     public static void play(double x, double y, double z) {
         var sounds = Minecraft.getInstance().getSoundManager();
         sounds.play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 1.0F, 1.0F, x, y, z));

@@ -94,6 +94,21 @@ public final class QuakingGround {
     private static final float CENTER_RADIUS = 2.9F;
     private static final float CENTER_RISE = 0.95F;
     private static final float CENTER_STEEP = 1.5F;
+    /// Not round: it reaches this much further out some ways, and as much less others (share of its size), those ways
+    /// shifting slowly; and its blocks (not the one under the disc) rise by up to this much less each (share).
+    private static final float CENTER_UNEVEN = 0.6F;
+    private static final float CENTER_ROUGH = 0.55F;
+
+    /// How high the middle cluster is this many blocks from the disc's own (0 to 1).
+    private static float center(int dx, int dz, int seed, float time) {
+        if (dx == 0 && dz == 0) return 1.0F;
+        float way = (float) Mth.atan2(dz, dx);
+        float lobes = 0.5F * Mth.sin(2.0F * way + seed * 1.7F + time * 0.011F) + 0.3F * Mth.sin(3.0F * way + seed * 2.9F - time * 0.017F)
+                + 0.2F * Mth.sin(5.0F * way + seed * 4.3F + time * 0.007F);
+        float reach = CENTER_RADIUS * (1.0F + CENTER_UNEVEN * lobes), distance = Mth.sqrt(dx * dx + dz * dz);
+        if (distance >= reach) return 0.0F;
+        return (float) Math.pow(1.0F - distance / reach, CENTER_STEEP) * (1.0F - CENTER_ROUGH * picked(new BlockPos(dx, 0, dz), seed));
+    }
     /// Smaller ones round it come up and sink again, each in its own time and then somewhere else: how many, how high at
     /// most (weaker further out), how long one lasts (ticks), how far out they are and how big (blocks, from, to).
     private static final int CLUSTERS = 7;
@@ -179,6 +194,47 @@ public final class QuakingGround {
 
     private static final Map<Integer, Integer> HEARD_WAVES = new HashMap<>();
 
+    /// By disc: when each of its shockwaves that hasn't got to this client's player yet went off (the disc's ticks).
+    private static final Map<Integer, List<Integer>> UNHEARD = new HashMap<>();
+
+    /// The sound of each shockwave, as its ring gets to the player.
+    private static void hear(MusicDiscEntity disc, float claim) {
+        List<Integer> unheard = UNHEARD.get(disc.getId());
+        if (unheard == null) return;
+        net.minecraft.world.entity.Entity viewer = Minecraft.getInstance().getCameraEntity();
+        if (viewer == null) return;
+        double distance = viewer.position().distanceTo(disc.position());
+        unheard.removeIf(at -> {
+            float age = disc.tickCount - at;
+            if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND && claim - age >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND - 2) {
+                // Touching down: whichever of its rings gets there first (none, too far off: nothing to hear)
+                boolean running = false;
+                for (int k = 0; k < me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_SIZES.length; k++) {
+                    if (me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(k, claim) >= distance) {
+                        heard(disc);
+                        return true;
+                    }
+                    if (claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND + me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_WAITS[k]
+                            + me.gv0id.arbalests.entity.projectile.CosmicClaim.SHOCK_FADES[k]) running = true;
+                }
+                return !running;
+            }
+            // (past where its ring runs out, on at the speed it had)
+            float runs = WAVE_REACH / WAVE_SPEED;
+            float front = age < runs ? front(age) : WAVE_REACH + (age - runs) * (WAVE_REACH - front(runs - 1.0F));
+            if (front < distance) return false;
+            heard(disc);
+            return true;
+        });
+        if (unheard.isEmpty()) UNHEARD.remove(disc.getId());
+    }
+
+    private static void heard(MusicDiscEntity disc) {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        boolean own = player != null && player.getUUID().equals(me.gv0id.arbalests.entity.projectile.CosmicDiscs.owner(disc.getStack()));
+        me.gv0id.arbalests.client.sound.ClaimBoomSound.wave(disc.position(), (float) (own ? MusicDiscEntity.COSMIC_DISC_OWNER_SOUND_RANGE : MusicDiscEntity.COSMIC_DISC_SOUND_RANGE));
+    }
+
     private QuakingGround() {
     }
 
@@ -192,6 +248,8 @@ public final class QuakingGround {
         int waves = disc.restingWaveCount();
         boolean waved = waiting && heard != null && waves != heard;
         if (waiting) HEARD_WAVES.put(disc.getId(), waves);
+        if (waved) UNHEARD.computeIfAbsent(disc.getId(), id -> new ArrayList<>()).add(disc.tickCount);
+        hear(disc, claim);
         if (waiting) shake(disc, waved);
         if (waiting && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FADE) sparks(disc);
         // (no push once its owner has clicked it)
@@ -305,6 +363,7 @@ public final class QuakingGround {
     /// The disc is gone from this client.
     public static void forget(MusicDiscEntity disc) {
         HEARD_WAVES.remove(disc.getId());
+        UNHEARD.remove(disc.getId());
         Quake quake = QUAKES.remove(disc.getId());
         if (quake != null && quake.lingering < 0) unhide(disc.level(), quake);
     }
@@ -507,7 +566,9 @@ public final class QuakingGround {
             if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
             // The clusters, the strongest under the disc, coming up as its owner closes in, every block moving on its own
             float up = 0.0F;
-            if (block.distance() < CENTER_RADIUS) up = CENTER_RISE * (float) Math.pow(1.0F - block.distance() / CENTER_RADIUS, CENTER_STEEP);
+            if (block.distance() < CENTER_RADIUS * (1.0F + CENTER_UNEVEN)) {
+                up = CENTER_RISE * center(block.pos().getX() - disc.blockPosition().getX(), block.pos().getZ() - disc.blockPosition().getZ(), disc.getId() % 1000, time);
+            }
             for (Cluster cluster : clusters) {
                 float x = block.pos().getX() - disc.blockPosition().getX() - cluster.x(), z = block.pos().getZ() - disc.blockPosition().getZ() - cluster.z();
                 float off = (x * x + z * z) / (cluster.size() * cluster.size());

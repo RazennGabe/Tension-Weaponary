@@ -1423,10 +1423,9 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.restingWaveIn = Math.round(Mth.lerp(ramp(near), RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
         // Flat on the ground under it (at the disc's height it seemed to lift off as it spread)
         Vec3 at = this.position().add(0.0, 0.04, 0.0);
-        // (the screen shake with it is the client's, see QuakingGround)
+        // (the screen shake with it is the client's, and its sound, as it gets to them: see QuakingGround)
         this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + ramp(near) * 0.9F), 0xFFFFFF);
         this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
-        this.endFlashSound(0.3F + near * 0.5F);
     }
 
     private int restingWaveIn;
@@ -1468,8 +1467,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     /// How far a true Cosmic Disc's cosmic sound is heard (blocks), and by its owner.
-    private static final float COSMIC_DISC_SOUND_RANGE = 64.0F;
-    private static final float COSMIC_DISC_OWNER_SOUND_RANGE = 128.0F;
+    public static final float COSMIC_DISC_SOUND_RANGE = 64.0F;
+    public static final float COSMIC_DISC_OWNER_SOUND_RANGE = 128.0F;
     private static final int COSMIC_BOOM_EVERY = 8;
     private static final float COSMIC_BOOM_SIZE = 0.9F;
     private static final float COSMIC_BOOM_VOLUME = 0.6F;
@@ -3195,7 +3194,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // Touching down: a shockwave (the little bounce is the client's)
             this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), this.position().add(0.0, 0.04, 0.0), RESTING_WAVE_SIZE * 2.5F, 0xFFFFFF);
             this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
-            this.endFlashSound(1.0F);
         }
         if (this.claimGets(CosmicClaim.EXPAND, t)) {
             // All of it closed in on it: a band of starfield sweeps out over the ground
@@ -3257,7 +3255,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         Vec3 at = this.position().add(0.0, 0.04, 0.0);
         this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * 3.5F, 0xFFFFFF);
         this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
-        this.endFlashSound(1.4F);
         Vec3 away = player.position().subtract(this.position()).multiply(1.0, 0.0, 1.0);
         away = away.lengthSqr() < 1.0E-4 ? new Vec3(1.0, 0.0, 0.0) : away.normalize();
         player.push(away.x * REJECT_KNOCKBACK, REJECT_LIFT, away.z * REJECT_KNOCKBACK);
