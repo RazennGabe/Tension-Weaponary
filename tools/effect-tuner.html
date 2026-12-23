@@ -66,7 +66,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The shells are drawn as the "you" dot sees them: hidden from inside a shell, and from anywhere inside the Veil. From outside they fade in as they shrink from 2X to X. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">In game the shells are drawn flat on the screen, as circles round the disc, the size the shell looks from where you are; hidden while you are inside the Veil. From outside they fade in as they shrink from 2X to X. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -276,7 +276,7 @@ function draw() {
  const cols = [[31, 138, 67], [90, 26, 122], [14, 90, 34]];
  if (tt >= 0 && tt < V.LAND && yd >= vR) {
   for (let k = 0; k < 3; k++) {
-   const r = layer(tt, k); if (r <= 0 || yd < r) continue;
+   const r = layer(tt, k); if (r <= 0) continue;
    const shows = Math.max(0, Math.min(1, (2 * V.SIZE - r) / V.SIZE)), a = V.LAYER_ALPHA / 255 * shows;
    g.save(); g.beginPath(); g.arc(cx, cy, r * s, 0, 7); g.arc(cx, cy, vR * s, 0, 7, true); g.clip('evenodd');
    g.fillStyle = `rgba(${cols[k]},${a})`; g.fillRect(0, 0, w, h); g.restore();
