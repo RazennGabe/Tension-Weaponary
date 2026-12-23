@@ -255,6 +255,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         }
         musicDiscEntityState.quake = me.gv0id.arbalests.client.render.QuakingGround.drawn(musicDiscEntity, f);
         musicDiscEntityState.starfield = me.gv0id.arbalests.client.render.QuakingGround.starfield(musicDiscEntity, f);
+        musicDiscEntityState.open = me.gv0id.arbalests.client.render.QuakingGround.open(musicDiscEntity);
         musicDiscEntityState.at = musicDiscEntity.getPosition(f);
         if (!musicDiscEntityState.quake.isEmpty()) {
             int[] light = new int[musicDiscEntityState.quake.size()];
@@ -331,45 +332,53 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
     private static final int STARFIELD_CUTS = 12;
     private static final float STARFIELD_OVER = 0.003F;
 
-    /// The starfield over the quaking blocks: over their tops and sides, only the parts inside it.
+    /// The starfield over the ground round the disc: a sphere of it (see QuakingGround.Starfield), over every side of
+    /// the blocks in it that can be seen (the quaking ones where they are lifted to), cut finely where its edge
+    /// crosses them so only what is inside it shows.
     private static void starfieldOver(MusicDiscEntityState state, org.joml.Matrix4f pose, VertexConsumer out) {
         me.gv0id.arbalests.client.render.QuakingGround.Starfield field = state.starfield;
-        for (me.gv0id.arbalests.client.render.QuakingGround.Drawn block : state.quake) {
-            // The block's corners, from the disc (its middle across, its bottom and top up)
-            float x0 = (float) (block.pos().getX() - state.at.x), z0 = (float) (block.pos().getZ() - state.at.z);
-            float y0 = (float) (block.pos().getY() + block.lift() - state.at.y);
-            double near = Math.hypot(Math.max(0.0, Math.max(x0, -x0 - 1.0)), Math.max(0.0, Math.max(z0, -z0 - 1.0)));
-            double far = Math.max(Math.hypot(x0, z0), Math.max(Math.hypot(x0 + 1.0, z0), Math.max(Math.hypot(x0, z0 + 1.0), Math.hypot(x0 + 1.0, z0 + 1.0))));
-            int covers = field.covers(near, far);
+        for (me.gv0id.arbalests.client.render.QuakingGround.Open block : state.open) {
+            float lift = block.quaking() >= 0 && block.quaking() < state.quake.size() ? state.quake.get(block.quaking()).lift() : 0.0F;
+            float x0 = (float) (block.pos().getX() - state.at.x), y0 = (float) (block.pos().getY() + lift - state.at.y), z0 = (float) (block.pos().getZ() - state.at.z);
+            // Nearest and furthest the block gets from the sphere's middle
+            double nx = Math.max(0.0, Math.max(x0, -x0 - 1.0)), ny = Math.max(0.0, Math.max(y0, -y0 - 1.0)), nz = Math.max(0.0, Math.max(z0, -z0 - 1.0));
+            double fx = Math.max(Math.abs(x0), Math.abs(x0 + 1.0)), fy = Math.max(Math.abs(y0), Math.abs(y0 + 1.0)), fz = Math.max(Math.abs(z0), Math.abs(z0 + 1.0));
+            int covers = field.covers(Math.sqrt(nx * nx + ny * ny + nz * nz), Math.sqrt(fx * fx + fy * fy + fz * fz));
             if (covers < 0) continue;
             int cuts = covers > 0 ? 1 : STARFIELD_CUTS;
-            float e = STARFIELD_OVER, step = 1.0F / cuts;
-            float top = y0 + 1.0F + e, bottom = y0 - e;
-            for (int i = 0; i < cuts; i++) {
-                float ax = x0 + i * step, bx = ax + step;
-                for (int j = 0; j < cuts; j++) {
-                    float az = z0 + j * step, bz = az + step;
-                    if (covers == 0 && !field.inside(Math.hypot(ax + step / 2, az + step / 2))) continue;
-                    quad(out, pose, ax - (i == 0 ? e : 0), top, az - (j == 0 ? e : 0), bx + (i == cuts - 1 ? e : 0), top, bz + (j == cuts - 1 ? e : 0), true);
-                }
-                // The sides along x (at z0 and z0 + 1) and along z (at x0 and x0 + 1), each cut the same way
-                float zn = z0 - e, zf = z0 + 1.0F + e;
-                if (covers > 0 || field.inside(Math.hypot(ax + step / 2, z0))) quad(out, pose, ax, bottom, zn, bx, top, zn, false);
-                if (covers > 0 || field.inside(Math.hypot(ax + step / 2, z0 + 1.0F))) quad(out, pose, ax, bottom, zf, bx, top, zf, false);
-                float az = z0 + i * step, bz = az + step;
-                float xn = x0 - e, xf = x0 + 1.0F + e;
-                if (covers > 0 || field.inside(Math.hypot(x0, az + step / 2))) quad(out, pose, xn, bottom, az, xn, top, bz, false);
-                if (covers > 0 || field.inside(Math.hypot(x0 + 1.0F, az + step / 2))) quad(out, pose, xf, bottom, az, xf, top, bz, false);
-            }
+            float e = STARFIELD_OVER, x1 = x0 + 1.0F, y1 = y0 + 1.0F, z1 = z0 + 1.0F;
+            int f = block.faces();
+            // (down, up, north, south, west, east: a corner, then its two edges)
+            if ((f & 1) != 0) side(out, pose, field, cuts, x0, y0 - e, z0, 1, 0, 0, 0, 0, 1);
+            if ((f & 2) != 0) side(out, pose, field, cuts, x0, y1 + e, z0, 1, 0, 0, 0, 0, 1);
+            if ((f & 4) != 0) side(out, pose, field, cuts, x0, y0, z0 - e, 1, 0, 0, 0, 1, 0);
+            if ((f & 8) != 0) side(out, pose, field, cuts, x0, y0, z1 + e, 1, 0, 0, 0, 1, 0);
+            if ((f & 16) != 0) side(out, pose, field, cuts, x0 - e, y0, z0, 0, 0, 1, 0, 1, 0);
+            if ((f & 32) != 0) side(out, pose, field, cuts, x1 + e, y0, z0, 0, 0, 1, 0, 1, 0);
         }
     }
 
-    /// A flat quad from (ax, ay, az) to (bx, by, bz), both faces: level (a top) or upright (a side).
-    private static void quad(VertexConsumer out, org.joml.Matrix4f pose, float ax, float ay, float az, float bx, float by, float bz, boolean level) {
-        float[][] p = level
-                ? new float[][] {{ax, ay, az}, {ax, ay, bz}, {bx, ay, bz}, {bx, ay, az}}
-                : new float[][] {{ax, ay, az}, {ax, by, az}, {bx, by, bz}, {bx, ay, bz}};
-        for (int k = 0; k < 4; k++) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
-        for (int k = 3; k >= 0; k--) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+    /// One side of a block (from corner o along edges u and v, a block each), cut into cuts x cuts pieces: those whose
+    /// middle is inside the starfield, both faces.
+    private static void side(VertexConsumer out, org.joml.Matrix4f pose, me.gv0id.arbalests.client.render.QuakingGround.Starfield field, int cuts,
+                             float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz) {
+        float step = 1.0F / cuts;
+        for (int i = 0; i < cuts; i++) {
+            for (int j = 0; j < cuts; j++) {
+                float a = i * step, b = j * step;
+                if (cuts > 1) {
+                    float mx = ox + ux * (a + step / 2) + vx * (b + step / 2), my = oy + uy * (a + step / 2) + vy * (b + step / 2), mz = oz + uz * (a + step / 2) + vz * (b + step / 2);
+                    if (!field.inside(Math.sqrt(mx * mx + my * my + mz * mz))) continue;
+                }
+                float px = ox + ux * a + vx * b, py = oy + uy * a + vy * b, pz = oz + uz * a + vz * b;
+                float[][] p = {
+                        {px, py, pz},
+                        {px + ux * step, py + uy * step, pz + uz * step},
+                        {px + (ux + vx) * step, py + (uy + vy) * step, pz + (uz + vz) * step},
+                        {px + vx * step, py + vy * step, pz + vz * step}};
+                for (int k = 0; k < 4; k++) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+                for (int k = 3; k >= 0; k--) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+            }
+        }
     }
 }

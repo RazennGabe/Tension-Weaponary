@@ -30,6 +30,7 @@ public class MusicDiscEntityState extends EntityRenderState {
     public float floatUp;
     /// Where the quaking ground shows the starfield.
     public me.gv0id.arbalests.client.render.QuakingGround.Starfield starfield;
+    public java.util.List<me.gv0id.arbalests.client.render.QuakingGround.Open> open = java.util.List.of();
     /// Drawn as the cosmic disc through the cosmic shader.
     public boolean cosmicShader;
     /// A Cosmic Disc: a plain green shadow in place of the halo.

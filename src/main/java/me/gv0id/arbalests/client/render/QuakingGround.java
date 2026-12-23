@@ -83,8 +83,14 @@ public final class QuakingGround {
     private static final double WAVE_KNOCK = 0.35;
     private static final double WAVE_KNOCK_UP = 0.12;
 
+    /// A block in reach of the starfield, its sides open to the air (or to quaking blocks, which leave the terrain): a
+    /// bit for each Direction by its 3D data value; quaking, the index of its quaking copy (-1 if it isn't one).
+    public record Open(BlockPos pos, int faces, int quaking) {
+    }
+
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
+        final List<Open> open = new ArrayList<>();
         int lingering = -1;
         /// The last few shockwaves: when each went off and which it was (to pick the blocks it lifts).
         final long[] waveAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
@@ -313,9 +319,46 @@ public final class QuakingGround {
             }
         }
         for (Block block : quake.blocks) HIDDEN.add(block.pos().asLong());
+        findOpen(level, disc, quake);
         dirty(level, quake);
         return quake;
     }
+
+    /// Every whole block the starfield's sphere can reach whose sides can be seen (the quaking blocks too): the
+    /// starfield is drawn over them, as much of them as is inside it.
+    private static void findOpen(Level level, MusicDiscEntity disc, Quake quake) {
+        Map<Long, Integer> quaking = new HashMap<>();
+        for (int k = 0; k < quake.blocks.size(); k++) quaking.put(quake.blocks.get(k).pos().asLong(), k);
+        BlockPos at = disc.blockPosition();
+        int reach = (int) Math.ceil(STARFIELD_REACH);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dy = -reach; dy <= reach; dy++) {
+                for (int dz = -reach; dz <= reach; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > STARFIELD_REACH * STARFIELD_REACH) continue;
+                    pos.set(at.getX() + dx, at.getY() + dy, at.getZ() + dz);
+                    BlockState state = level.getBlockState(pos);
+                    if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.isCollisionShapeFullBlock(level, pos)) continue;
+                    int faces = 0;
+                    for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                        BlockPos next = pos.relative(side);
+                        if (level.getBlockState(next).isAir() || quaking.containsKey(next.asLong())) faces |= 1 << side.get3DDataValue();
+                    }
+                    Integer index = quaking.get(pos.asLong());
+                    if (faces != 0) quake.open.add(new Open(pos.immutable(), faces, index == null ? -1 : index));
+                }
+            }
+        }
+    }
+
+    /// The blocks the starfield is drawn over for a disc now (with drawn(), whose lifts the quaking ones take).
+    public static List<Open> open(MusicDiscEntity disc) {
+        Quake quake = QUAKES.get(disc.getId());
+        return quake == null || quake.lingering >= 0 ? List.of() : quake.open;
+    }
+
+    /// How far round the disc the starfield's sphere can reach (blocks).
+    private static final float STARFIELD_REACH = 8.0F;
 
     private static void unhide(Level level, Quake quake) {
         for (Block block : quake.blocks) HIDDEN.remove(block.pos().asLong());
