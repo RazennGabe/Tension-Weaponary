@@ -18,6 +18,7 @@ import net.minecraft.world.level.Level;
 /// /arbalests pedestal: makes the player a new True Cosmic Disc waiting on its pedestal out on one of the End's big
 /// islands, as one made by blowing up an end crystal would, gives them its Cosmic Compass, and tells them where it is
 /// (click to go there). For trying the pedestal and the claim out.
+/// /arbalests cutscene [x y z]: plays all of a claim there (or where it is run), for show: nothing is made or given.
 public final class PedestalCommand {
     /// How far out in the End the pedestal goes (blocks from the middle: among the outer islands).
     private static final double NEAREST = 1200.0;
@@ -33,7 +34,21 @@ public final class PedestalCommand {
                 *///?} else {
                 .requires(source -> source.hasPermission(2))
                 //?}
-                .then(Commands.literal("pedestal").executes(context -> pedestal(context.getSource().getPlayerOrException()))));
+                .then(Commands.literal("pedestal").executes(context -> pedestal(context.getSource().getPlayerOrException())))
+                .then(Commands.literal("cutscene").executes(context -> cutscene(context.getSource(), context.getSource().getPosition()))
+                        .then(Commands.argument("pos", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                                .executes(context -> cutscene(context.getSource(), net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(context, "pos"))))));
+    }
+
+    private static int cutscene(CommandSourceStack source, net.minecraft.world.phys.Vec3 pos) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerLevel level = source.getLevel();
+        if (!Level.isInSpawnableBounds(BlockPos.containing(pos))) {
+            source.sendFailure(Component.literal("That is outside the world."));
+            return 0;
+        }
+        me.gv0id.arbalests.entity.projectile.MusicDiscEntity.show(level, pos, source.getPlayerOrException());
+        source.sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT, "Playing the claim at %.1f %.1f %.1f", pos.x, pos.y, pos.z)), false);
+        return 1;
     }
 
     private static int pedestal(ServerPlayer player) {
