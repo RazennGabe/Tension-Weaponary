@@ -192,9 +192,12 @@ public final class CosmicClaim {
     /// a time (blocks), quicker and quicker.
     public static final float PULL = 130.0F;
     /// How much stronger they are then, and how near the disc they start to die down (blocks), to this much right at it.
-    public static final float PULL_STRENGTH = 1.7F;
-    public static final float PULL_WEAK = 9.0F;
-    public static final float PULL_CENTRE = 0.05F;
+    public static final float PULL_STRENGTH = 3.2F;
+    public static final float PULL_WEAK = 3.0F;
+    public static final float PULL_CENTRE = 0.1F;
+    /// How far behind such a wave its crack stays up (blocks), and how long after the click all this takes to come on (ticks).
+    public static final float PULL_TAIL = 5.0F;
+    public static final float PULL_IN = 6.0F;
 
     public static float pulled(float t) {
         float s = Math.max(0.0F, Math.min(1.0F, t / LAND));
@@ -206,7 +209,7 @@ public final class CosmicClaim {
     public static float pull(float t, float along) {
         if (t >= LAND) return 0.0F;
         float s = Math.min(1.0F, along / PULL_WEAK);
-        return PULL_STRENGTH * (PULL_CENTRE + (1.0F - PULL_CENTRE) * s * s * (3.0F - 2.0F * s)) * Math.min(1.0F, (LAND - t) / 4.0F);
+        return (1.0F + Math.min(1.0F, t / PULL_IN) * (PULL_STRENGTH - 1.0F)) * (PULL_CENTRE + (1.0F - PULL_CENTRE) * s * s * (3.0F - 2.0F * s)) * Math.min(1.0F, (LAND - t) / 4.0F);
     }
 
     /// How high the disc is, from how high it floated as it waited: floating slowly down, then a little bounce.

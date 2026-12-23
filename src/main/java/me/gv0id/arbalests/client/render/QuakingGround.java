@@ -568,10 +568,13 @@ public final class QuakingGround {
         // All of it coming on along the same steep curve as its owner closes in
         float ramp = MusicDiscEntity.ramp(quake.nearness);
         float claim = disc.claimTime(partialTick);
-        // The cracks' waves run out from the disc; once claimed they turn round and run back in to it, wider (they are quicker)
+        // The cracks' waves run out from the disc; once claimed they turn round and run back in to it, higher, wider (they
+        // are quicker), and the crack staying up a while behind them
         boolean pulled = claim >= 0.0F;
-        float crackRamp = pulled ? Math.max(ramp, 0.4F) : ramp;
-        float width = pulled ? CRACK_WIDTH * 1.6F : CRACK_WIDTH;
+        float pullIn = pulled ? Math.min(1.0F, claim / me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_IN) : 0.0F;
+        float crackRamp = Mth.lerp(pullIn, ramp, 1.0F);
+        float width = CRACK_WIDTH * Mth.lerp(pullIn, 1.0F, 1.6F);
+        float tail = Mth.lerp(pullIn, width, me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_TAIL);
         // (claimed: the ground settles back as it floats down)
         if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
         // (the shockwaves' lift comes on much sooner than the rest: it goes with their rings, seen from further off)
@@ -588,7 +591,8 @@ public final class QuakingGround {
                 Map<Long, float[]> columns = columns(disc.blockPosition(), k, RandomSource.create(disc.getId() * 7919L + crackWave * 104729L + k * 1299709L));
                 quake.cracks[k] = new Crack(crackWave, columns, cracked(disc.level(), disc.blockPosition(), columns));
             }
-            fronts[k] = run - crackWave * CRACK_REPEAT;
+            // (claimed: on past the middle, until what it leaves behind has settled too)
+            fronts[k] = run - crackWave * CRACK_REPEAT - 2.5F * tail * pullIn;
         }
         float[][] pops = pops(disc.getId() % 1000, time);
         for (Block block : quake.blocks) {
@@ -603,11 +607,12 @@ public final class QuakingGround {
             for (int k = 0; k < CRACKS; k++) {
                 float[] crack = quake.cracks[k].columns().get(column);
                 if (crack == null) continue;
-                float off = (crack[0] - fronts[k]) / width;
+                float off = crack[0] - fronts[k];
+                off /= off > 0.0F ? tail : width;
                 float strength = pulled ? crack[1] * me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, crack[0]) : crack[1];
                 highest = Math.max(highest, strength * (float) Math.exp(-off * off));
             }
-            lift += CRACK_LIFT * crackRamp * own * highest;
+            lift += Math.min(CRACK_HIGHEST, CRACK_LIFT * crackRamp * own * highest);
             // The shockwaves running out through the ground (dying down at once as it is claimed)
             for (int k = 0; k < quake.waveAt.length && settled(claim) > 0.0F; k++) {
                 float since = time - quake.waveAt[k];
@@ -634,11 +639,12 @@ public final class QuakingGround {
             List<Cracked> along = quake.cracks[k].cracked();
             for (int i = firstPast(along, fronts[k] - 2.5F * width); i < along.size(); i++) {
                 Cracked block = along.get(i);
-                float off = (block.along() - fronts[k]) / width;
+                float off = block.along() - fronts[k];
+                off /= off > 0.0F ? tail : width;
                 if (off > 2.5F) break;
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                 float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
-                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = CRACK_LIFT * much * own;
+                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = Math.min(CRACK_HIGHEST, CRACK_LIFT * much * own);
                 if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
@@ -944,6 +950,8 @@ public final class QuakingGround {
     private static final float CRACK_BRANCH_STRENGTH = 0.7F;
     private static final float CRACK_FADE = 40.0F;
     private static final float CRACK_LIFT = 0.45F;
+    /// The highest a crack ever lifts a block (blocks): short of a whole one, or there would be a gap under it.
+    private static final float CRACK_HIGHEST = 0.95F;
     private static final float CRACK_SPEED = 0.6F;
     private static final float CRACK_WIDTH = 1.2F;
     private static final float CRACK_REPEAT = 84.0F;
