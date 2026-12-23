@@ -49,6 +49,9 @@ public class CosmicSphereEntity extends Entity {
     /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
     /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
     /// out to BURSTS times its full size, fading as it does (LINGER_FADES ticks).
+    /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
+    public static final float RIPPLES = 0.03F;
+    public static final float RIPPLE_TIME = 6.0F;
     public static final float HOLDS = 30.0F;
     public static final float LINGERS = 80.0F;
     public static final float FLUTTERS = 0.07F;
@@ -158,14 +161,16 @@ public class CosmicSphereEntity extends Entity {
 
     public float flicker(float partialTick) {
         float since = this.tickCount + partialTick - MEET - HOLDS;
-        if (since <= 0.0F) return 1.0F;
+        float age = this.tickCount + partialTick;
+        float ripple = RIPPLES * smooth(age / 12.0F) * this.flutter(age / RIPPLE_TIME, 6);
+        if (since <= 0.0F) return 1.0F + ripple;
         float left = 1.0F - COLLAPSES;
         if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES);
         float on = since / LINGERS;
         // (ramping up from nothing, still again just as it bursts)
         float still = smooth((LINGERS - since) / 5.0F);
         return 1.0F - COLLAPSES * (float) Math.pow(on, 1.6)
-                + still * (FLUTTERS * (float) Math.pow(on, 0.8) * this.flutter(since / FLUTTER_TIME) + LURCHES * (float) Math.pow(on, 0.8) * this.lurch(since / LURCH_EVERY));
+                + still * (ripple + FLUTTERS * (float) Math.pow(on, 0.8) * this.flutter(since / FLUTTER_TIME, 0) + LURCHES * (float) Math.pow(on, 0.8) * this.lurch(since / LURCH_EVERY));
     }
 
     private static float smooth(float s) {
@@ -182,10 +187,10 @@ public class CosmicSphereEntity extends Entity {
     }
 
     /// Small and all the time, smoothly in and out by turns, no two as far (-1 to 1).
-    private float flutter(float at) {
+    private float flutter(float at, int what) {
         int k = (int) at;
         float side = k % 2 == 0 ? -1.0F : 1.0F;
-        float from = side * (0.25F + 0.75F * this.chance(k, 0)), to = -side * (0.25F + 0.75F * this.chance(k + 1, 0));
+        float from = side * (0.25F + 0.75F * this.chance(k, what)), to = -side * (0.25F + 0.75F * this.chance(k + 1, what));
         return from + (to - from) * smooth(at - k);
     }
 

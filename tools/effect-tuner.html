@@ -183,6 +183,8 @@ const P = [
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
   ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
+  ['RIPPLES','From far off: soft ripples from the start, by at most (share of its size)',0,0.2,0.005,0.03,'CosmicSphereEntity'],
+  ['RIPPLE_TIME','From far off: a soft ripple every (ticks)',1,30,0.5,6,'CosmicSphereEntity'],
   ['HOLDS','From far off: keeps its full size for (ticks)',0,200,1,30,'CosmicSphereEntity'],
   ['LINGERS','From far off: then flickers, building up, for (ticks)',1,300,1,80,'CosmicSphereEntity'],
   ['FLUTTERS','From far off: small flickers, by at most (share of its size)',0,0.3,0.005,0.07,'CosmicSphereEntity'],
@@ -236,14 +238,15 @@ const farOut = age => { const most = Math.max(V.FAR_FIRST, V.FAR_FASTEST), stead
 const easing = s => { s = Math.max(0, Math.min(1, s)); return s * s * (3 - 2 * s); };
 let unrest = Math.floor(Math.random() * 1000);
 const chance = (k, what) => { const x = Math.sin(k * 12.9898 + what * 37.719 + unrest * 78.233) * 43758.5453; return x - Math.floor(x); };
-const flutter = at => { const k = Math.floor(at), side = k % 2 ? 1 : -1, from = side * (0.25 + 0.75 * chance(k, 0)), to = -side * (0.25 + 0.75 * chance(k + 1, 0)); return from + (to - from) * easing(at - k); };
+const flutter = (at, what) => { const k = Math.floor(at), side = k % 2 ? 1 : -1, from = side * (0.25 + 0.75 * chance(k, what)), to = -side * (0.25 + 0.75 * chance(k + 1, what)); return from + (to - from) * easing(at - k); };
 const lurch = at => { const k = Math.floor(at); if (chance(k, 1) > 0.6 && chance(k - 1, 1) <= 0.6) return 0;
  const lasts = 0.35 + 0.35 * chance(k, 2), s = (at - k - (1 - lasts) * chance(k, 3)) / lasts; if (s <= 0 || s >= 1) return 0;
  return (chance(k, 4) < 0.7 ? -1 : 0.7) * (0.7 + 0.3 * chance(k, 5)) * Math.sin(Math.PI * s) ** 2; };
 // (the end of the preview: long enough to see all of the Bloom from far off)
 const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.LINGER_FADES + 10 : 0));
-const collapse = p => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS; if (p >= V.LINGERS) return left + (V.BURSTS - left) * opening((p - V.LINGERS) / V.LINGER_FADES);
- return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
+const collapse = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * flutter(age / V.RIPPLE_TIME, 6);
+ if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * opening((p - V.LINGERS) / V.LINGER_FADES);
+ return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (ripple + V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME, 0) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.SHOCK_TIME, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
@@ -486,7 +489,7 @@ function draw() {
  }
  // (the Bloom's wall: the starfield from outside, black from within; made more of from far off, here with 12 chunks seen)
  const since = tt - EXPAND, off = V.TUNER_AWAY || yd;
- const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), late = past - V.HOLDS, flicker = farOff && late > 0 ? collapse(late) : 1;
+ const farOff = off > V.MAX_RADIUS + 192, past = since - meetAt(), late = past - V.HOLDS, flicker = farOff && since > 0 ? collapse(late, since) : 1;
  if (since > 0 && (past < 0 || farOff && late < V.LINGERS + V.LINGER_FADES)) {
   const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * flicker * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
