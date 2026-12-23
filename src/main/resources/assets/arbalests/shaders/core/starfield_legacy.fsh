@@ -111,7 +111,7 @@ vec3 along(ivec2 pixel, float depth, vec3 here, ivec2 step) {
     return ahead ? world(pixel + step, next) - here : here - world(pixel - step, before);
 }
 
-// The middle of the pixel of a block's texture this is in: everything then comes out one colour over all of it.
+// The middle of the pixel of a block's texture this is in: all of it is then in the starfield, or on its edge, or not.
 // (and which ways along the side of the block its pixels go: 1, or 0 for the way the side faces)
 vec3 snapped(ivec2 pixel, vec3 here, vec3 across, vec3 up, out vec3 ways) {
     vec3 facing = abs(cross(across, up));
@@ -260,7 +260,8 @@ void main() {
     }
     if (white < 1.0 && pokes(pixel, raw, place, sides)) white = 1.0;
 
-    vec4 projected = vec4(seen, 0.0, 1.0);
+    // (the stars by the screen's own pixels, not the blocks': they are far off behind the blocks, not painted on them)
+    vec4 projected = vec4(screen, 0.0, 1.0);
     vec3 color = textureProj(Sampler1, projected).rgb * COLORS[0];
     for (int i = 0; i < PORTAL_LAYERS; i++) {
         color += textureProj(Sampler2, projected * end_portal_layer(float(i + 1))).rgb * COLORS[i];
