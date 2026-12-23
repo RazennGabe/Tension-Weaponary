@@ -234,37 +234,33 @@ public final class CosmicClaim {
         return (1.0F + Math.min(1.0F, t / PULL_IN) * (PULL_STRENGTH - 1.0F)) * (PULL_CENTRE + (1.0F - PULL_CENTRE) * s * s * (3.0F - 2.0F * s)) * Math.min(1.0F, (LAND - t) / 4.0F);
     }
 
-    /// Shockwaves the other way round as it comes down: rings of starfield running in to it, one sooner after the other each
-    /// time, the last there just as it touches down. When each gets there and how long it takes (ticks), from how far out
-    /// (blocks); how far either side its ring reaches, setting off and getting there (blocks).
-    public static final float[] INWARD_THERE = {17.0F, 28.0F, 37.0F, 43.5F, 48.0F};
-    public static final float[] INWARD_TIMES = {15.0F, 16.0F, 15.0F, 13.0F, 11.0F};
-    public static final float[] INWARD_FROM = {38.0F, 46.0F, 54.0F, 60.0F, 66.0F};
+    /// Shockwaves the other way round as it comes down: rings of starfield running in to it, one with each circle on the
+    /// screen (the Veil, then the shells): setting off as it does, the same share of the way in all along, there as it closes,
+    /// the last just as the disc touches down. From how far out (blocks); how far either side its ring reaches, setting off
+    /// and getting there (blocks).
+    public static final int INWARDS = LAYERS + 1;
+    public static final float INWARD_FROM = 50.0F;
     public static final float INWARD_THIN = 0.5F;
     public static final float INWARD_THICK = 1.9F;
     /// How high the blocks come up just behind each (blocks), and how near the disc that starts to die down (blocks).
     public static final float INWARD_LIFT = 0.6F;
     public static final float INWARD_CALM = 4.0F;
 
-    private static float inwardAlong(int k, float t) {
-        return 1.0F - (INWARD_THERE[k] - t) / INWARD_TIMES[k];
-    }
-
-    /// How far out the middle of ring k is (blocks), quicker and quicker. Below 0 when it isn't there.
+    /// How far out the middle of ring k is (blocks). Below 0 when it isn't there.
     public static float inward(int k, float t) {
-        float s = inwardAlong(k, t);
-        return t < 0.0F || s <= 0.0F || s >= 1.0F ? -1.0F : INWARD_FROM[k] * (1.0F - s * (float) Math.sqrt(s));
+        float s = shellClosed(t, k - 1);
+        return t < 0.0F || s <= 0.0F || s >= 1.0F ? -1.0F : INWARD_FROM * closing(s, SHELL_K);
     }
 
     public static float inwardHalf(int k, float t) {
-        float s = inwardAlong(k, t);
+        float s = shellClosed(t, k - 1);
         return (INWARD_THIN + (INWARD_THICK - INWARD_THIN) * s) * Math.min(1.0F, s / 0.15F) * Math.min(1.0F, inward(k, t) / 3.0F);
     }
 
     /// How far they lift a block this far out (blocks).
     public static float inwardLift(float t, float distance) {
         float most = 0.0F;
-        for (int k = 0; k < INWARD_THERE.length; k++) {
+        for (int k = 0; k < INWARDS; k++) {
             float at = inward(k, t);
             if (at < 0.0F) continue;
             float off = distance - at - 1.5F;

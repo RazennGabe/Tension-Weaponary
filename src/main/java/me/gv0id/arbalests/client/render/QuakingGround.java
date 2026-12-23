@@ -471,7 +471,7 @@ public final class QuakingGround {
                 return new Starfield(0.0F, java.util.Arrays.copyOf(shocks, n), java.util.Arrays.copyOf(halves, n), 0.0F);
             }
             Starfield field = waves(quake, time, radius, clear, settled(claim));
-            int out = settled(claim) > 0.0F ? field.fronts().length : 0, n = out, count = me.gv0id.arbalests.entity.projectile.CosmicClaim.INWARD_THERE.length;
+            int out = settled(claim) > 0.0F ? field.fronts().length : 0, n = out, count = me.gv0id.arbalests.entity.projectile.CosmicClaim.INWARDS;
             float[] rings = java.util.Arrays.copyOf(field.fronts(), out + count), halves = java.util.Arrays.copyOf(field.halves(), out + count);
             for (int k = 0; k < count; k++) {
                 float ring = me.gv0id.arbalests.entity.projectile.CosmicClaim.inward(k, claim);
