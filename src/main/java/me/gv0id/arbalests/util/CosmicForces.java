@@ -28,15 +28,19 @@ public final class CosmicForces {
     private static final double RISE = 0.06;
     /// How far up, and back from the middle, the starfield's border throws things as it touches them (blocks).
     private static final double FLINGS = 6.0;
-    private static final double THROWS = 4.0;
-    /// Then they hover: drawn up by just more than their weight (this much; blocks a tick, each tick), and slowed as if in something
-    /// thick (share of their speed, a tick), so none get far. How long all of that lasts, how long until about a third of it
-    /// is left after that, a third of that again after as long, and so on (ticks), and when it is as good as gone.
-    private static final double DRAWN_UP = 0.012;
-    private static final double THICK = 0.22;
+    private static final double THROWS = 8.0;
+    /// Then they hover: drawn up by just more than their weight (this much; blocks a tick, each tick). How long all of that
+    /// lasts, how long until about a third of it is left after that, a third of that again after as long, and so on
+    /// (ticks), and when it is as good as gone.
+    private static final double DRAWN_UP = 0.003;
     private static final float HOVERS = 20.0F;
     private static final double FADES = 8.0;
     private static final float WORN_OFF = HOVERS + 32.0F;
+    /// Slowed at first, as if in something thick, by what they are thrown with and how they were moving before: how much
+    /// (share of their speed, a tick), and how long until about a third of that is left, and so on (ticks): long gone
+    /// before the hover is.
+    private static final double THICK = 0.4;
+    private static final double THINS = 6.0;
     /// How far behind the border things may still be touched by it: as far as they get in a tick, about (blocks).
     private static final double TOUCHES = 8.0;
     /// When a claim has nothing more to do to how things move (ticks): the last it touched have been let go.
@@ -109,17 +113,26 @@ public final class CosmicForces {
         if (entity.getGravity() <= 0.0) return;
         double dx = entity.getX() - centre.x, dz = entity.getZ() - centre.z, out = Math.sqrt(dx * dx + dz * dz);
         boolean slips = !(entity instanceof net.minecraft.world.entity.LivingEntity living) || living.isFallFlying();
-        double back = out < 1.0E-3 ? 0.0 : THROWS / carried(slips ? KEEPS_UP : KEEPS_AIR, entity.onGround() ? KEEPS_GROUND : 1.0) / out;
+        double back = out < 1.0E-3 ? 0.0 : THROWS / carried(slips ? KEEPS_UP : KEEPS_AIR, entity.onGround()) / out;
         Vec3 v = entity.getDeltaMovement();
         // (as far up however it was moving)
-        entity.setDeltaMovement(v.x + dx * back, FLINGS / carried(KEEPS_UP, 1.0), v.z + dz * back);
+        entity.setDeltaMovement(v.x + dx * back, FLINGS / carried(KEEPS_UP, false), v.z + dz * back);
     }
 
-    /// How far something hovering gets in all for each block a tick it is thrown at, keeping this share of its speed a tick
-    /// besides, and at most that much of it the first.
-    private static double carried(double keeps, double first) {
-        double left = 1.0 - THICK;
-        return left * (1.0 + Math.min(keeps, first) * left / (1.0 - keeps * left));
+    /// The share of its speed something keeps, this long after the border touched it (ticks).
+    private static double thins(float since) {
+        return 1.0 - THICK * Math.exp(-since / THINS);
+    }
+
+    /// How far something gets while it hovers for each block a tick it is thrown at, keeping this share of its speed a tick
+    /// besides (less of it the first, off the ground).
+    private static double carried(double keeps, boolean ground) {
+        double far = 0.0, speed = 1.0;
+        for (int tick = 0; tick <= HOVERS; tick++) {
+            far += speed *= thins(tick);
+            speed *= tick == 0 && ground ? Math.min(keeps, KEEPS_GROUND) : keeps;
+        }
+        return far;
     }
 
     /// Has something hover for a tick, this long after that border touched it (ticks).
@@ -128,11 +141,10 @@ public final class CosmicForces {
         double weight = entity.getGravity();
         if (weight <= 0.0) return;
         double hovers = since <= HOVERS ? 1.0 : Math.exp(-(since - HOVERS) / FADES);
+        // (the living got their weight as they last moved, most else gets it before it next does: that much isn't slowed)
+        double thins = thins(since), lifts = weight * hovers * (entity instanceof net.minecraft.world.entity.LivingEntity ? thins : 1.0);
         Vec3 v = entity.getDeltaMovement();
-        double thins = 1.0 - THICK * hovers, lifts = weight * hovers;
-        // (most things but the living get their weight after this, before they move: all of it is made up for, not slowed)
-        if (!(entity instanceof net.minecraft.world.entity.LivingEntity)) lifts /= thins;
-        entity.setDeltaMovement(v.add(0.0, lifts + DRAWN_UP * hovers, 0.0).scale(thins));
+        entity.setDeltaMovement(v.x * thins, v.y * thins + lifts + DRAWN_UP * hovers, v.z * thins);
     }
 
     /// Takes this share of something's weight off it, and has it rise toward this speed (blocks a tick) as much.
