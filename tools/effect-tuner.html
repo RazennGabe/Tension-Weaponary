@@ -113,15 +113,16 @@ const P = [
   ['CENTER_FALLOFF','Movement falloff (blocks)',0.5,12,0.1,2.5,'QuakingGround'],
   ['CENTER_RADIUS','Centre rise radius',0,8,0.1,2.6,'QuakingGround'],
   ['CENTER_RISE','Centre rise height',0,2,0.05,0.7,'QuakingGround'],
+  ['CRACK_REACH','How far cracks run',5,100,1,48,'QuakingGround'],
   ['CRACKS','Cracks',0,12,1,5,'QuakingGround'],
-  ['CRACK_WANDER','Wander',0,2,0.05,0.5,'QuakingGround'],
-  ['CRACK_BRANCHES','Branch chance per step',0,0.5,0.01,0.08,'QuakingGround'],
+  ['CRACK_WANDER','Wander',0,2,0.05,0.35,'QuakingGround'],
+  ['CRACK_BRANCHES','Branch chance per step',0,0.5,0.01,0.05,'QuakingGround'],
   ['CRACK_BRANCH_STRENGTH','Branch strength',0,1,0.05,0.7,'QuakingGround'],
-  ['CRACK_FADE','Fade distance',1,20,0.5,6,'QuakingGround'],
+  ['CRACK_FADE','Fade distance',1,60,0.5,24,'QuakingGround'],
   ['CRACK_LIFT','Crack wave lift',0,2,0.05,0.45,'QuakingGround'],
-  ['CRACK_SPEED','Crack wave speed',0.05,2,0.05,0.3,'QuakingGround'],
+  ['CRACK_SPEED','Crack wave speed',0.05,2,0.05,0.6,'QuakingGround'],
   ['CRACK_WIDTH','Crack wave width',0.2,5,0.1,1.2,'QuakingGround'],
-  ['CRACK_REPEAT','Crack wave run (new cracks after)',2,60,1,20,'QuakingGround'],
+  ['CRACK_REPEAT','Crack wave run (new cracks after)',2,120,1,52,'QuakingGround'],
   ['SEED','Crack pattern (seed)',1,99,1,7,'tuner only']]],
  ['Bloom (expansion)', [
   ['SPEED','Outer edge speed',0.1,5,0.1,4,'CosmicSphereEntity'],
@@ -184,7 +185,7 @@ function makeCracks(w) {
   lines.push([pts, str]);
  };
  const start = rnd() * Math.PI * 2;
- for (let k = 0; k < V.CRACKS; k++) crack(0.5, 0.5, start + k * Math.PI * 2 / V.CRACKS + (rnd() - 0.5) * 0.6, 0, 1, V.RADIUS + 1, 0);
+ for (let k = 0; k < V.CRACKS; k++) crack(0.5, 0.5, start + k * Math.PI * 2 / V.CRACKS + (rnd() - 0.5) * 0.6, 0, 1, V.CRACK_REACH, 0);
  const hash = (x, z) => { let h = (x * 73856093) ^ (z * 19349663); h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; };
  return {map, lines, hash};
 }
@@ -262,6 +263,12 @@ function draw() {
  }
  // Cracks
  cracksFor(tt);
+ // (past the pedestal: only the blocks the wave is lifting)
+ if (tt < FLY) for (const key of cracks.map.keys()) {
+  const [x, z] = key.split(',').map(Number); if (x * x + z * z <= R * R + 1) continue;
+  const l = lift(x, z, 1e9, tt, nearness) * (tt >= 0 ? Math.max(0, 1 - tt / 10) : 1); if (l < 0.01) continue;
+  const b = Math.min(1, l / 0.3); g.fillStyle = `rgb(${120 + 115 * b},${116 + 110 * b},${70 + 80 * b})`; g.fillRect(X(x) + 0.5, Y(z) + 0.5, Math.max(1, s - 1), Math.max(1, s - 1));
+ }
  g.lineWidth = 1; for (const [pts, str] of cracks.lines) { g.strokeStyle = `rgba(20,10,30,${0.25 + 0.5 * str})`; g.beginPath(); pts.forEach(([x, z], i) => i ? g.lineTo(X(x), Y(z)) : g.moveTo(X(x), Y(z))); g.stroke(); }
  // Core: starfield from the Veil out to its edge
  if (cR > vR && cR > 0) {
