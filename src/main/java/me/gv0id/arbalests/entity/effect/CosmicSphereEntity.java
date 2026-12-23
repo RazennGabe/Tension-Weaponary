@@ -35,6 +35,10 @@ public class CosmicSphereEntity extends Entity {
     /// are put back.
     public final List<BlockPos> blocks = new ArrayList<>();
     public final List<BlockState> states = new ArrayList<>();
+    /// Each one's sides open to the air (a bit for each Direction, by its 3D data value), and FULL if it is a whole
+    /// block (drawn as a plain cube where its model can't be drawn through the starfield).
+    public final List<Integer> faces = new ArrayList<>();
+    public static final int FULL = 1 << 6;
     public int cleared;
     private float scanned = -1.0F;
     private static int nextId = -2_000_000;
@@ -120,7 +124,13 @@ public class CosmicSphereEntity extends Entity {
         found.sort(java.util.Comparator.comparingDouble(this::distance));
         for (BlockPos p : found) {
             this.blocks.add(p);
-            this.states.add(this.level().getBlockState(p));
+            BlockState state = this.level().getBlockState(p);
+            this.states.add(state);
+            int open = state.isCollisionShapeFullBlock(this.level(), p) ? FULL : 0;
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                if (this.level().getBlockState(p.relative(side)).isAir()) open |= 1 << side.get3DDataValue();
+            }
+            this.faces.add(open);
         }
     }
 

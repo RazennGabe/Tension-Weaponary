@@ -71,6 +71,17 @@ public final class ClientCompat {
         //?}
     }
 
+    /// Flat colour, blended in (position and colour): for darkening.
+    public static RenderType darkQuads() {
+        //? if >=1.21.11 {
+        /*return net.minecraft.client.renderer.rendertype.RenderTypes.debugQuads();
+        *///?} else if >=1.21.6 {
+        /*return RenderType.debugQuads();
+        *///?} else {
+        return RenderType.gui();
+        //?}
+    }
+
     /// Vanilla's end portal: the moving starfield (position-only vertices).
     public static RenderType endPortal() {
         //? if >=1.21.11 {

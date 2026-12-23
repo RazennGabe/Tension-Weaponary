@@ -18,11 +18,14 @@ public final class ClaimOverlay {
     private ClaimOverlay() {
     }
 
-    //? if <26.1 {
+    //? if >=26.1 {
+    /*public static void render(net.minecraft.client.gui.GuiGraphicsExtractor graphics, float partialTick) {
+    *///?} else {
     public static void render(net.minecraft.client.gui.GuiGraphics graphics, float partialTick) {
+    //?}
         if (QuakingGround.CLAIMING.isEmpty()) return;
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.level == null || minecraft.options.hideGui) return;
+        if (minecraft.level == null) return;
         Camera camera = minecraft.gameRenderer.getMainCamera();
         //? if >=1.21.11 {
         /*Vec3 eye = camera.position();
@@ -77,5 +80,4 @@ public final class ClaimOverlay {
             }
         }
     }
-    //?}
 }
