@@ -257,7 +257,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// No song: a cosmic disc, or one whose halo has broken.
     public boolean songMuted() {
-        return this.isCosmic() || this.isUnstable() || this.isSpent();
+        return this.isCosmic() || this.isUnstable() || this.isSpent() || this.isBound();
     }
 
     /// Set for a disc shot from the crossbow: it breaks after MAX_CROSSBOW_REDIRECTS redirects.
@@ -2286,6 +2286,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     public ItemStack getRecord() {
+        if (this.isBound()) return ItemStack.EMPTY;
         ChargedProjectiles records = this.getStack().get(DataComponents.CHARGED_PROJECTILES);
         if (records == null) return ItemStack.EMPTY;
         java.util.List<ItemStack> items = me.gv0id.arbalests.util.Compat.items(records);

@@ -74,10 +74,17 @@ public final class CosmicDiscs {
     /// The disc made Cosmic, for good, bound to its maker.
     public static ItemStack make(ItemStack stack, Player maker) {
         ItemStack cosmic = stack.copyWithCount(1);
+        // (the music disc it carried is gone: a Cosmic Disc has only the End's sounds)
+        cosmic.set(DataComponents.CHARGED_PROJECTILES, net.minecraft.world.item.component.ChargedProjectiles.EMPTY);
         cosmic.set(ModDataComponentTypes.COSMIC_OWNER, new CosmicOwner(maker.getUUID(), maker.getName().getString(), UUID.randomUUID()));
         cosmic.set(DataComponents.ITEM_NAME, Component.translatable("item.arbalests.cosmic_disc"));
         cosmic.set(DataComponents.RARITY, Rarity.EPIC);
         return cosmic;
+    }
+
+    /// A Cosmic or Revengeful Disc.
+    public static boolean isBound(ItemStack stack) {
+        return is(stack) || isRevengeful(stack);
     }
 
     public static @Nullable UUID discId(ItemStack stack) {

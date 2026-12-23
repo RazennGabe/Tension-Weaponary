@@ -61,6 +61,8 @@ public class CopperDiscItem extends Item {
 
     @Override
     public boolean overrideStackedOnOther(ItemStack stack, Slot slot, ClickAction clickType, Player player){
+        // (a Cosmic or Revengeful Disc takes no music disc)
+        if (me.gv0id.arbalests.entity.projectile.CosmicDiscs.isBound(stack)) return super.overrideStackedOnOther(stack, slot, clickType, player);
         ChargedProjectiles chargedProjectilesComponent = stack.get(DataComponents.CHARGED_PROJECTILES);
         ItemStack slotStack = slot.getItem();
         if (chargedProjectilesComponent == null || chargedProjectilesComponent.isEmpty()) {
@@ -88,7 +90,7 @@ public class CopperDiscItem extends Item {
 
     @Override
     public boolean overrideOtherStackedOnMe(ItemStack stack, ItemStack otherStack, Slot slot, ClickAction clickType, Player player, SlotAccess cursorStackReference){
-        if ((clickType == ClickAction.PRIMARY) || otherStack.isEmpty()) return false;
+        if ((clickType == ClickAction.PRIMARY) || otherStack.isEmpty() || me.gv0id.arbalests.entity.projectile.CosmicDiscs.isBound(stack)) return false;
 
         if (DISCS.test(otherStack)) {
             int siz = me.gv0id.arbalests.util.Compat.items(Objects.requireNonNull(stack.get(DataComponents.CHARGED_PROJECTILES))).size();
@@ -196,7 +198,7 @@ public class CopperDiscItem extends Item {
         ItemStack itemStack = context.getItemInHand();
         Block block = world.getBlockState(blockPos).getBlock();
 
-        if (!(block instanceof JukeboxBlock) || !(world.getBlockEntity(blockPos) instanceof JukeboxBlockEntity jukeboxBlockEntity)) {
+        if (!(block instanceof JukeboxBlock) || !(world.getBlockEntity(blockPos) instanceof JukeboxBlockEntity jukeboxBlockEntity) || me.gv0id.arbalests.entity.projectile.CosmicDiscs.isBound(itemStack)) {
             return InteractionResult.PASS;
         }
         ChargedProjectiles chargedProjectilesComponent = itemStack.get(DataComponents.CHARGED_PROJECTILES);
