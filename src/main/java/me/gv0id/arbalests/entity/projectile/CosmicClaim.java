@@ -14,7 +14,7 @@ package me.gv0id.arbalests.entity.projectile;
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
 public final class CosmicClaim {
-    public static final int LAND = 40;
+    public static final int LAND = 48;
     public static final int BOUNCE = 12;
     public static final float BOUNCE_HEIGHT = 0.3F;
     /// X: how far the Core and the Veil spread on the click (blocks); the shells start at twice it.
@@ -27,7 +27,7 @@ public final class CosmicClaim {
     public static final int VEIL_BEFORE = 4;
     public static final double CLOSE_K = 2.0;
     /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, one
-    /// that turns the colours round, really dark green). Each closes in from 2X as the one inside it is halfway, the last meeting the disc as it lands. The next
+    /// that turns the colours round, really dark green). Each closes in from 2X once the one inside it has, the last meeting the disc as it lands. The next
     /// one's colour fades in all round the outermost, as that goes from 2X down to X.
     /// The shells' colour (RGB: what is seen through
     /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
@@ -36,11 +36,12 @@ public final class CosmicClaim {
     public static final int INVERTS = 2;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0xFFFFFF, 0x2A7A42};
     /// How long the Veil and the first shell take to close in (ticks), how much of what the one before it took each one
-    /// after does, how far into one's closing the next sets off (0 to 1: two of them closing at once), and how steeply
+    /// after does, how far into one's closing the next sets off (1: once it has closed, so only two colours are ever
+    /// seen; less: some of them closing at once), and how steeply
     /// they do (fast, then slow).
-    public static final float SHELL_TIME = 13.0F;
+    public static final float SHELL_TIME = 9.5F;
     public static final double SHELL_QUICKENS = 0.85;
-    public static final float SHELL_NEXT = 0.5F;
+    public static final float SHELL_NEXT = 1.0F;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
     /// fading in round the Veil.

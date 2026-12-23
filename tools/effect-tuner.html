@@ -68,7 +68,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#fff">Reverse colours</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Two circles close at once: each sets off as the one before is halfway, and the next colour fades in all round the outer one. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Each circle sets off once the one before has closed, the next colour fading in all round it: two colours at most. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -85,7 +85,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 // Every value, as in the mod (CosmicClaim, QuakingGround, CosmicSphereEntity, MusicDiscEntity)
 const P = [
  ['Timeline (ticks, 20 = 1 s)', [
-  ['LAND','Landing (touchdown)',20,300,1,40,'CosmicClaim'],
+  ['LAND','Landing (touchdown)',20,300,1,48,'CosmicClaim'],
   ['BOUNCE','Bounce length',0,40,1,12,'CosmicClaim'],
   ['BOUNCE_HEIGHT','Bounce height (blocks)',0,1.5,0.05,0.3,'CosmicClaim'],
   ['SHOCK_TIME','Delay before the Bloom (starfield shockwave runs)',1,60,1,12,'CosmicClaim'],
@@ -99,9 +99,9 @@ const P = [
   ['CORE_AHEAD','Core ahead of the Veil by',0,30,0.5,8,'CosmicClaim'],
   ['VEIL_BEFORE','Veil reaches the centre this long before landing (ground)',0,30,1,4,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['SHELL_TIME','Closing time of the Veil and green',1,40,0.5,13,'CosmicClaim'],
+  ['SHELL_TIME','Closing time of the Veil and green',1,40,0.5,9.5,'CosmicClaim'],
   ['SHELL_QUICKENS','Each circle after takes this much of the last one\'s time',0.3,1,0.01,0.85,'CosmicClaim'],
-  ['SHELL_NEXT','Next circle sets off this far into the last (0-1)',0.1,1,0.05,0.5,'CosmicClaim'],
+  ['SHELL_NEXT','Next circle sets off this far into the last (1: two colours at most)',0.1,1,0.05,1,'CosmicClaim'],
   ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,2.1,'CosmicClaim'],
   ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
@@ -145,7 +145,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10], SHELL_NEXT: [4, 5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
