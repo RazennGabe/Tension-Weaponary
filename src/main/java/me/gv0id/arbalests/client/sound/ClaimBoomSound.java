@@ -33,10 +33,14 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
     /// Just as it goes off, long before its shockwave gets there: a flash from its way, the same from any distance, for
     /// whoever is far off to look round at it.
     public static void far(double x, double y, double z) {
+        flash(x, y, z, 1.0F);
+    }
+
+    private static void flash(double x, double y, double z, float loud) {
         var sounds = Minecraft.getInstance().getSoundManager();
         // (two of them, a high and a low)
-        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_FAR_FLASH, 1.0F, 1.2F, x, y, z));
-        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_FAR_FLASH, 1.0F, 0.95F, x, y, z));
+        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_FAR_FLASH, loud, 1.2F, x, y, z));
+        sounds.play(new ClaimBoomSound(ModSounds.COSMIC_BLAST_FAR_FLASH, loud, 0.95F, x, y, z));
     }
 
     /// The whole boom, as its shockwave gets to someone this far off (blocks): near by a sound of its own, going
@@ -98,7 +102,8 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
     private static void roll(double x, double y, double z, float loud) {
         if (loud < 0.01F) return;
         var sounds = Minecraft.getInstance().getSoundManager();
-        sounds.play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, loud, 1.0F, x, y, z));
+        // (the flash heard as it went off again, as loud: there is no near one to hear from here)
+        flash(x, y, z, loud);
         sounds.play(new ClaimBoomSound(ModSounds.COSMIC_WAVE_HIT, 0.8F * loud, 0.6F, x, y, z));
         sounds.play(new ClaimBoomSound(ModSounds.COSMIC_WAVE_BLAST, loud, 0.5F, x, y, z));
         // (one roll of it into the next, each softer; at half speed each goes on for about fifteen seconds)
