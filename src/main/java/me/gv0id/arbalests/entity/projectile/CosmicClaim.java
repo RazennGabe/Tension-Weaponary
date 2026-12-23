@@ -27,16 +27,20 @@ public final class CosmicClaim {
     /// How long the Core takes (ticks): setting off with the Veil, slower, so a ring of starfield is left between them.
     public static final int CORE_CLOSING = 80;
     public static final double CLOSE_K = 2.0;
-    /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, really
-    /// dark green). Each closes in from 2X once the one inside it has closed, the last meeting the disc as it lands. Only
+    /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, one
+    /// that turns the colours round, really dark green). Each closes in from 2X once the one inside it has closed, the last meeting the disc as it lands. Only
     /// two are ever seen, the one closing and the next all round it, which fades in as that one goes from 2X down to X.
     /// The shells' colour (RGB: what is seen through
     /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
-    public static final int LAYERS = 3;
-    public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0x2A7A42};
+    public static final int LAYERS = 4;
+    /// The one that turns the colours round (no colour of its own).
+    public static final int INVERTS = 2;
+    public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0xFFFFFF, 0x2A7A42};
     /// How long each circle takes to close in, of what the one before it took: quicker and quicker, all of them one after
     /// the other in LAND. And how steeply each does (fast, then slow).
     public static final double SHELL_QUICKENS = 0.7;
+    /// The one that turns the colours round is far quicker than any (of what the first takes).
+    public static final double INVERT_TIME = 0.12;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
     /// fading in round the Veil.
@@ -71,7 +75,20 @@ public final class CosmicClaim {
 
     /// When shell k starts closing in (-1: the Veil on the screen; over the ground it sets off with the first): the last is closed as the disc lands.
     public static float shellCloses(int k) {
-        return (float) (LAND * (1.0 - Math.pow(SHELL_QUICKENS, k + 1)) / (1.0 - Math.pow(SHELL_QUICKENS, LAYERS + 1)));
+        return CLOSES[k + 1];
+    }
+
+    private static final float[] CLOSES = closes();
+
+    private static float[] closes() {
+        double[] at = new double[LAYERS + 2];
+        for (int k = -1; k < LAYERS; k++) {
+            // (the ones after the quick one go on from the ones before it)
+            at[k + 2] = at[k + 1] + (k == INVERTS ? INVERT_TIME : Math.pow(SHELL_QUICKENS, k < INVERTS ? k + 1 : k));
+        }
+        float[] closes = new float[LAYERS + 2];
+        for (int k = 0; k < closes.length; k++) closes[k] = (float) (LAND * at[k] / at[LAYERS + 1]);
+        return closes;
     }
 
     /// How much of its closing a shell has done (0 to 1).

@@ -79,15 +79,81 @@ public final class ClaimOverlay {
                     .createCompositeState(false));
     //?}
 
+    // The one that turns the colours round: white inverts what is on the screen, black leaves it, grey in between
+    //? if >=26.4 {
+    /*private static final com.mojang.blaze3d.pipeline.RenderPipeline INVERT_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_invert"))
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.GLOBALS)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withVertexShader("core/gui")
+            .withFragmentShader("core/gui")
+            .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(new com.mojang.renderpearl.api.pipeline.BlendFunction(
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_SRC_COLOR,
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE)))
+            .withVertexBinding(0, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.QUADS)
+            .build();
+    private static final net.minecraft.client.gui.GuiPipeline INVERT = net.minecraft.client.gui.GuiPipeline.of(() -> INVERT_PIPELINE);
+    *///?} else if >=26.3 {
+    /*private static final com.mojang.renderpearl.api.pipeline.RenderPipeline INVERT = com.mojang.renderpearl.api.pipeline.RenderPipeline.builder(me.gv0id.arbalests.mixin.client.GuiSnippetAccessor.arbalests$guiSnippet())
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_invert"))
+            .withColorTargetState(new com.mojang.renderpearl.api.pipeline.ColorTargetState(new com.mojang.renderpearl.api.pipeline.BlendFunction(
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_DST_COLOR, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE_MINUS_SRC_COLOR,
+                    com.mojang.renderpearl.api.pipeline.BlendFactor.ZERO, com.mojang.renderpearl.api.pipeline.BlendFactor.ONE)))
+            .build();
+    *///?} else if >=26.2 {
+    /*private static final com.mojang.blaze3d.pipeline.RenderPipeline INVERT = com.mojang.blaze3d.pipeline.RenderPipeline.builder(me.gv0id.arbalests.mixin.client.GuiSnippetAccessor.arbalests$guiSnippet())
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_invert"))
+            .withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.BlendFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.BlendFactor.ONE_MINUS_SRC_COLOR,
+                    com.mojang.blaze3d.platform.BlendFactor.ZERO, com.mojang.blaze3d.platform.BlendFactor.ONE)))
+            .build();
+    *///?} else if >=1.21.5 {
+    /*private static final com.mojang.blaze3d.pipeline.RenderPipeline INVERT_PIPELINE = com.mojang.blaze3d.pipeline.RenderPipeline.builder(me.gv0id.arbalests.mixin.client.GuiSnippetAccessor.arbalests$guiSnippet())
+            .withLocation(me.gv0id.arbalests.Arbalests.identifierOf("pipeline/claim_invert"))
+            //? if >=26.1 {
+            /^.withColorTargetState(new com.mojang.blaze3d.pipeline.ColorTargetState(new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.SourceFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ONE_MINUS_SRC_COLOR,
+                    com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE)))
+            ^///?} else {
+            .withBlend(new com.mojang.blaze3d.pipeline.BlendFunction(
+                    com.mojang.blaze3d.platform.SourceFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.DestFactor.ONE_MINUS_SRC_COLOR,
+                    com.mojang.blaze3d.platform.SourceFactor.ZERO, com.mojang.blaze3d.platform.DestFactor.ONE))
+            //?}
+            .build();
+    //? if >=1.21.6 {
+    private static final com.mojang.blaze3d.pipeline.RenderPipeline INVERT = INVERT_PIPELINE;
+    //?} else {
+    /^private static final net.minecraft.client.renderer.RenderType INVERT = net.minecraft.client.renderer.RenderType.create("arbalests_claim_invert", 1536, INVERT_PIPELINE,
+            net.minecraft.client.renderer.RenderType.CompositeState.builder().createCompositeState(false));
+    ^///?}
+    *///?} else {
+    private static final net.minecraft.client.renderer.RenderType INVERT = net.minecraft.client.renderer.RenderType.create("arbalests_claim_invert",
+            com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR, com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, 1536,
+            net.minecraft.client.renderer.RenderType.CompositeState.builder()
+                    .setShaderState(net.minecraft.client.renderer.RenderStateShard.RENDERTYPE_GUI_SHADER)
+                    .setTransparencyState(new net.minecraft.client.renderer.RenderStateShard.TransparencyStateShard("arbalests_invert", () -> {
+                        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+                        com.mojang.blaze3d.systems.RenderSystem.blendFuncSeparate(
+                                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ONE_MINUS_DST_COLOR, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE_MINUS_SRC_COLOR,
+                                com.mojang.blaze3d.platform.GlStateManager.SourceFactor.ZERO, com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
+                    }, () -> {
+                        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+                        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+                    }))
+                    .createCompositeState(false));
+    //?}
+
     private ClaimOverlay() {
     }
 
     /// A circle of radius r round (cx, cy), but for the circle of radius hole in its middle, row by row
     /// (rows the same as the last drawn with it).
     //? if >=26.1 {
-    /*private static void circle(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour) {
+    /*private static void circle(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, boolean invert) {
     *///?} else {
-    private static void circle(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour) {
+    private static void circle(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, boolean invert) {
     //?}
         if (r <= hole) return;
         int top = Math.max(0, (int) Math.floor(cy - r)), bottom = Math.min(height, (int) Math.ceil(cy + r));
@@ -105,10 +171,10 @@ public final class ClaimOverlay {
             }
             if (y < bottom && from == a && holeFrom == b && holeTo == c && to == d) continue;
             if (b == c) {
-                if (a < d) graphics.fill(FILTER, a, start, d, y, colour);
+                if (a < d) graphics.fill(invert ? INVERT : FILTER, a, start, d, y, colour);
             } else {
-                if (a < b) graphics.fill(FILTER, a, start, b, y, colour);
-                if (c < d) graphics.fill(FILTER, c, start, d, y, colour);
+                if (a < b) graphics.fill(invert ? INVERT : FILTER, a, start, b, y, colour);
+                if (c < d) graphics.fill(invert ? INVERT : FILTER, c, start, d, y, colour);
             }
             start = y;
             a = from;
@@ -181,7 +247,12 @@ public final class ClaimOverlay {
         int within = CosmicClaim.filter(inner), round = CosmicClaim.mix(within, CosmicClaim.filter(inner + 1), CosmicClaim.layerShows(t, inner + 1));
         // (to past the furthest corner)
         double all = Math.abs(cx) + Math.abs(cy) + width + height;
-        if (within != 0xFFFFFF) circle(graphics, width, height, cx, cy, Math.min(r, all), 0.0, 0xFF000000 | within);
-        if (round != 0xFFFFFF) circle(graphics, width, height, cx, cy, all, r, 0xFF000000 | round);
+        if (within != 0xFFFFFF) circle(graphics, width, height, cx, cy, Math.min(r, all), 0.0, 0xFF000000 | within, false);
+        if (round != 0xFFFFFF) circle(graphics, width, height, cx, cy, all, r, 0xFF000000 | round, false);
+        // The colours turned round, the same way
+        boolean turned = inner == CosmicClaim.INVERTS;
+        float turning = inner + 1 == CosmicClaim.INVERTS ? CosmicClaim.layerShows(t, inner + 1) : turned ? 1.0F - CosmicClaim.layerShows(t, inner + 1) : 0.0F;
+        if (turned) circle(graphics, width, height, cx, cy, Math.min(r, all), 0.0, 0xFFFFFFFF, true);
+        if (turning > 0.0F) circle(graphics, width, height, cx, cy, all, r, 0xFF000000 | CosmicClaim.mix(0, 0xFFFFFF, turning), true);
     }
 }
