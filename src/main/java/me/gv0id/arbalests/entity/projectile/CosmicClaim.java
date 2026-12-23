@@ -204,6 +204,28 @@ public final class CosmicClaim {
         return PULL * s * (float) Math.sqrt(s);
     }
 
+    /// Each crack's waves come at times of their own, until the last: by PULL_TOGETHER every crack has caught up, or been held
+    /// back, and one big wave runs in along all of them at once, in the middle at PULL_THERE, a bit before the disc touches down
+    /// (ticks). How many times as high as the ones before it that is.
+    public static final float PULL_TOGETHER = 34.0F;
+    public static final float PULL_THERE = 43.0F;
+    public static final float PULL_BIG = 1.4F;
+
+    /// How far a crack has come by a time (blocks), to be so far on (of every REPEAT blocks) from where it was on the click
+    /// when it gets there: a bit further than the rest or a bit less far, always inward.
+    public static float pulled(float t, float from, float repeat) {
+        float more = from - pulled(PULL_THERE) + 20.0F;
+        more = more - repeat * (float) Math.floor(more / repeat) - 20.0F;
+        float s = Math.min(1.0F, pulled(t) / pulled(PULL_TOGETHER));
+        return pulled(t) + more * s * (2.0F - s);
+    }
+
+    /// How much higher the waves are now, coming together (1: no more than they were).
+    public static float pullBig(float t) {
+        float s = Math.max(0.0F, Math.min(1.0F, (t - PULL_TOGETHER + 6.0F) / 6.0F));
+        return 1.0F + (PULL_BIG - 1.0F) * s * s * (3.0F - 2.0F * s);
+    }
+
     /// How strong such a wave is this far along its crack (on top of its own strength, less the further out): stronger and
     /// stronger on its way in, then next to nothing as it gets to the middle. All gone as the disc touches down.
     public static float pull(float t, float along) {

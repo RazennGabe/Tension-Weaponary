@@ -111,7 +111,7 @@ public final class QuakingGround {
                 int block = seed * 4096 + (dx + 32) * 64 + dz + 32;
                 float turn = time / (POP_TIME * (0.7F + 0.6F * chance(block, 0))) + chance(block, 1);
                 int which = block * 31 + (int) Math.floor(turn) * 7919;
-                if (chance(which, 2) >= POP_CHANCE) continue;
+                if (chance(which, 2) >= POP_CHANCE * calm(distance)) continue;
                 float swell = Mth.sin(Mth.frac(turn) * Mth.PI);
                 float up = POP_RISE * (float) Math.pow(1.0F - distance / POP_REACH, POP_STEEP) * (0.55F + 0.45F * chance(which, 3)) * swell * swell;
                 // (it, and up to two more: each beside the one before, a little lower)
@@ -127,6 +127,17 @@ public final class QuakingGround {
             }
         }
         return high;
+    }
+
+    /// Right round the disc (the blocks beside its own) next to nothing moves, so it doesn't all heave at once: every crack
+    /// starts there. How much of what lifts a block is left there, and up to how far out and from how far on (blocks).
+    private static final float CALM = 0.25F;
+    private static final float CALM_TO = 1.5F;
+    private static final float CALM_FROM = 3.0F;
+
+    private static float calm(float distance) {
+        float s = Math.max(0.0F, Math.min(1.0F, (distance - CALM_TO) / (CALM_FROM - CALM_TO)));
+        return CALM + (1.0F - CALM) * s * s * (3.0F - 2.0F * s);
     }
 
     /// How high this block is popped up (blocks), so far from the disc's own.
@@ -593,6 +604,7 @@ public final class QuakingGround {
         float pullIn = pulled ? Math.min(1.0F, claim / me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_IN) : 0.0F;
         float crackRamp = Mth.lerp(pullIn, ramp, 1.0F);
         float width = CRACK_WIDTH * Mth.lerp(pullIn, 1.0F, 1.6F);
+        float big = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pullBig(claim) : 1.0F;
         float tail = Mth.lerp(pullIn, width, me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_TAIL);
         // (claimed: the ground settles back as it floats down)
         if (claim >= 0.0F) ramp *= me.gv0id.arbalests.entity.projectile.CosmicClaim.upright(claim);
@@ -605,7 +617,9 @@ public final class QuakingGround {
         // Each on its own time, along a new crack as its last wave has run out
         float[] fronts = new float[CRACKS];
         for (int k = 0; k < CRACKS; k++) {
-            float run = pulled ? crackRun(k, time - claim) - me.gv0id.arbalests.entity.projectile.CosmicClaim.pulled(claim) : crackRun(k, time);
+            float run = crackRun(k, pulled ? time - claim : time);
+            // (in the middle when nothing is left of it but how far on past that it goes, below)
+            if (pulled) run -= me.gv0id.arbalests.entity.projectile.CosmicClaim.pulled(claim, run - 2.5F * me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_TAIL, CRACK_REPEAT);
             long crackWave = (long) Math.floor(run / CRACK_REPEAT);
             if (quake.cracks[k] == null || quake.cracks[k].wave() != crackWave) {
                 Map<Long, float[]> columns = columns(disc.blockPosition(), k, RandomSource.create(disc.getId() * 7919L + crackWave * 104729L + k * 1299709L));
@@ -630,7 +644,7 @@ public final class QuakingGround {
                 float off = crack[0] - fronts[k];
                 off /= off > 0.0F ? tail : width;
                 float strength = pulled ? crack[1] * me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, crack[0]) : crack[1];
-                highest = Math.max(highest, risen(block.pos(), quake.cracks[k], k, CRACK_LIFT * crackRamp * own * strength * (float) Math.exp(-off * off), pullIn));
+                highest = Math.max(highest, risen(block.pos(), quake.cracks[k], k, CRACK_LIFT * crackRamp * own * strength * (float) Math.exp(-off * off), pullIn, big));
             }
             lift += highest;
             // The shockwaves running out through the ground (dying down at once as it is claimed)
@@ -649,7 +663,9 @@ public final class QuakingGround {
             if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
             // Those popping up, and the one under the disc, coming on as its owner closes in, every block moving on its own
             float up = pop(pops, block.pos().getX() - disc.blockPosition().getX(), block.pos().getZ() - disc.blockPosition().getZ());
-            lift += up * ramp * (0.4F + own * 0.6F);
+            // (the one under it as high as ever, those round it hardly)
+            float calm = calm(block.distance());
+            lift = lift * calm + up * (block.distance() < 0.5F ? 1.0F : calm) * ramp * (0.4F + own * 0.6F);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
         // The cracks on past them (after them: the starfield goes by their order)
@@ -665,7 +681,7 @@ public final class QuakingGround {
                 if (off > 2.5F) break;
                 float own = 0.8F + 0.2F * Mth.sin(time * block.speed() + block.phase());
                 float on = pulled ? me.gv0id.arbalests.entity.projectile.CosmicClaim.pull(claim, block.along()) : 1.0F;
-                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = risen(block.pos(), quake.cracks[k], k, CRACK_LIFT * much * own, pullIn);
+                float much = crackRamp * on * block.strength() * (float) Math.exp(-off * off), lift = risen(block.pos(), quake.cracks[k], k, CRACK_LIFT * much * own, pullIn, big);
                 if (lift > 0.02F) lifted.merge(block.pos(), new Drawn(block.pos(), block.state(), lift, false), (a, b) -> a.lift() >= b.lift() ? a : b);
             }
         }
@@ -989,13 +1005,14 @@ public final class QuakingGround {
     private static final float CRACK_JUMP_MOST = 1.8F;
     private static final float CRACK_JUMP_HIGHEST = 1.9F;
 
-    /// How high a block really comes up, that crack k's wave lifts this high (pulled: how far they have turned round, 0 to 1).
-    private static float risen(BlockPos pos, Crack crack, int k, float lift, float pulled) {
+    /// How high a block really comes up, that crack k's wave lifts this high (pulled: how far they have turned round, 0 to 1;
+    /// big: how many times higher they all are now).
+    private static float risen(BlockPos pos, Crack crack, int k, float lift, float pulled, float big) {
         if (pulled <= 0.0F) return Math.min(CRACK_HIGHEST, lift);
         float picked = picked(pos, (int) crack.wave() * CRACKS + k) / CRACK_JUMPS;
         boolean jumps = picked < 1.0F;
         float times = jumps ? Mth.lerp(picked, CRACK_JUMP_LEAST, CRACK_JUMP_MOST) : 1.0F;
-        return Math.min(Mth.lerp(pulled, CRACK_HIGHEST, jumps ? CRACK_JUMP_HIGHEST : CRACK_HIGHEST_PULLED), lift * Mth.lerp(pulled, 1.0F, times));
+        return Math.min(Mth.lerp(pulled, CRACK_HIGHEST, jumps ? CRACK_JUMP_HIGHEST : CRACK_HIGHEST_PULLED) * big, lift * big * Mth.lerp(pulled, 1.0F, times));
     }
     private static final float CRACK_SPEED = 0.6F;
     private static final float CRACK_WIDTH = 1.2F;
