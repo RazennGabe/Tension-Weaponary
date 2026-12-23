@@ -59,12 +59,12 @@ public class CosmicSphereEntity extends Entity {
     /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
     public static final float RIPPLES = 0.07F;
     public static final float RIPPLE_TIME = 6.0F;
-    public static final float HOLDS = 30.0F;
-    public static final float LINGERS = 80.0F;
+    public static final float HOLDS = 4.0F;
+    public static final float LINGERS = 20.0F;
     public static final float FLUTTERS = 0.2F;
     public static final float FLUTTER_TIME = 3.2F;
     public static final float LURCHES = 0.32F;
-    public static final float LURCH_EVERY = 13.0F;
+    public static final float LURCH_EVERY = 7.0F;
     public static final float COLLAPSES = 0.25F;
     public static final float BURSTS = 1.0F;
     /// Its last burst never gets past its full size, whatever its flickers: held back over the last of it (share).
@@ -72,8 +72,8 @@ public class CosmicSphereEntity extends Entity {
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
-    public static final float BURST_TIME = 14.0F;
-    public static final float COMPRESS_TIME = 30.0F;
+    public static final float BURST_TIME = 6.0F;
+    public static final float COMPRESS_TIME = 10.0F;
     /// How much quicker it falls in at the end than at first.
     private static final float COMPRESS_QUICKENS = 2.4F;
     /// When all but its far shockwave is gone.
