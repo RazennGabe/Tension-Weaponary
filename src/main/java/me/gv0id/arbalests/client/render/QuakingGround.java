@@ -145,11 +145,13 @@ public final class QuakingGround {
         return (h >>> 40) / (float) (1L << 24);
     }
 
-    /// The push away from the disc on this client's player (speed added a tick, right by the disc; within how far):
-    /// enough that they can't run in, only walk slowly. Each shockwave knocks them back a little on top (outward, up).
-    private static final double PUSH = 0.09;
-    private static final double PUSH_RANGE = 16.0;
-    private static final double PUSH_IN_AIR = 0.25;
+    /// This client's player is slowed down round the disc, more and more toward it: how much of their speed is gone right by
+    /// it (share), within how far (blocks), and in the air how much of it is gone each tick (share; so jumping is no way
+    /// round it). Only its shockwaves push them back (outward, up), and that isn't slowed for as long as KNOCKED (ticks).
+    private static final double SLOW = 0.75;
+    private static final double SLOW_RANGE = 16.0;
+    private static final double SLOW_IN_AIR = 0.2;
+    private static final int KNOCKED = 12;
     private static final double WAVE_KNOCK = 0.35;
     private static final double WAVE_KNOCK_UP = 0.12;
 
@@ -259,7 +261,7 @@ public final class QuakingGround {
         hear(disc, claim);
         if (waiting) shake(disc, waved);
         if (waiting && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FADE) sparks(disc);
-        // (no push once its owner has clicked it)
+        // (neither slowed nor pushed once its owner has clicked it)
         if (waiting && claim < 0.0F && disc.ownerNearness() > 0.0F) push(disc, waved);
 
         Quake quake = QUAKES.get(disc.getId());
@@ -351,15 +353,32 @@ public final class QuakingGround {
         if (player == null || player.isSpectator() || player.getAbilities().flying) return;
         double dx = player.getX() - disc.getX(), dz = player.getZ() - disc.getZ();
         double distance = Math.sqrt(dx * dx + dz * dz);
-        if (distance > PUSH_RANGE || distance < 1.0E-3) return;
+        if (distance > SLOW_RANGE) return;
         // Ramping up steeply toward the middle, faint out at the sides
-        double close = MusicDiscEntity.ramp((float) (1.0 - distance / PUSH_RANGE));
-        dx /= distance;
-        dz /= distance;
-        double force = PUSH * close * (player.onGround() ? 1.0 : PUSH_IN_AIR);
-        net.minecraft.world.phys.Vec3 v = player.getDeltaMovement().add(dx * force, 0.0, dz * force);
-        if (waved) v = v.add(dx * WAVE_KNOCK * close, WAVE_KNOCK_UP * close, dz * WAVE_KNOCK * close);
-        player.setDeltaMovement(v);
+        double close = MusicDiscEntity.ramp((float) (1.0 - distance / SLOW_RANGE));
+        // (by more than one disc: the most of them)
+        slowed = (float) (slowedAt == player.tickCount ? Math.max(slowed, SLOW * close) : SLOW * close);
+        slowedAt = player.tickCount;
+        net.minecraft.world.phys.Vec3 v = player.getDeltaMovement();
+        if (waved && distance > 1.0E-3) {
+            player.setDeltaMovement(v.add(dx / distance * WAVE_KNOCK * close, WAVE_KNOCK_UP * close, dz / distance * WAVE_KNOCK * close));
+            knockedAt = player.tickCount;
+        } else if (!player.onGround() && (player.tickCount < knockedAt || player.tickCount - knockedAt > KNOCKED)) {
+            double keeps = 1.0 - SLOW_IN_AIR * close;
+            player.setDeltaMovement(v.x * keeps, v.y, v.z * keeps);
+        }
+    }
+
+    /// How much slower this client's player walks round a waiting disc (share), as of which of their ticks; and when a
+    /// shockwave last knocked them back.
+    private static float slowed;
+    private static int slowedAt = Integer.MIN_VALUE / 2;
+    private static int knockedAt = Integer.MIN_VALUE / 2;
+
+    /// How much of their walking speed this player has left (1: all of it).
+    public static float speedLeft(net.minecraft.world.entity.player.Player player) {
+        if (player != Minecraft.getInstance().player || Math.abs(player.tickCount - slowedAt) > 2) return 1.0F;
+        return 1.0F - slowed;
     }
 
     /// The disc is gone from this client.
