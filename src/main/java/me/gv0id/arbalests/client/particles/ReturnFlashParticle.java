@@ -14,9 +14,8 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 
-/// The flash of a disc coming back, seen from where it is: the same size on screen however far off it is. Drawn just
-/// in front of the camera on the line to the disc (so blocks round the disc never cut into it); hidden while a block
-/// stands between, except a true Cosmic Disc's, which shows through. Lives one tick: the disc sends one every tick.
+/// The flash of a disc coming back, seen from where it is: the same size on screen however far off it is, just behind
+/// the disc. Hidden while a block stands between, except a true Cosmic Disc's, which shows through. Lives one tick: the disc sends one every tick.
 public class ReturnFlashParticle extends ArbParticle {
     private final boolean cosmic;
     private final int discId;
@@ -58,24 +57,33 @@ public class ReturnFlashParticle extends ArbParticle {
         Vec3 to = at.subtract(cam);
         double distance = to.length();
         if (distance < MIN_DISTANCE) return;
-        if (!disc.isCosmicDisc() && this.level.clip(new ClipContext(cam, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
-                net.minecraft.world.phys.shapes.CollisionContext.empty())).getType() == HitResult.Type.BLOCK) return;
-        Vec3 near = cam.add(to.scale(NEAR / distance));
-        this.xo = this.x = near.x;
-        this.yo = this.y = near.y;
-        this.zo = this.z = near.z;
+        boolean blocked = this.level.clip(new ClipContext(cam, at, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty())).getType() == HitResult.Type.BLOCK;
+        // (only a true Cosmic Disc's shows through blocks)
+        if (blocked && !disc.isCosmicDisc()) return;
+        // In sight: just behind the disc, so the disc shows in front of it. Behind a block: just in front of the
+        // camera on the line to it, so it shows through. Either way its size goes with its distance from the camera,
+        // so it is the same size on screen however far off the disc is.
+        double drawnAt = blocked ? NEAR : distance + BEHIND;
+        Vec3 point = cam.add(to.scale(drawnAt / distance));
+        this.xo = this.x = point.x;
+        this.yo = this.y = point.y;
+        this.zo = this.z = point.z;
         // (fades in over its first few blocks out)
         this.alpha = (float) Mth.clamp((distance - MIN_DISTANCE) / FADE_IN, 0.0, 1.0);
-        this.quadSize = (float) (SCREEN_SIZE * NEAR);
+        this.rCol = this.gCol = this.bCol = 1.0F;
+        this.quadSize = (float) (SCREEN_SIZE * drawnAt);
         super.render(vertexConsumer, camera, tickDelta);
     }
 
-    /// Half its width over its distance (so about 3 degrees across), how close in front of the camera it is drawn, and
-    /// the distance under which it isn't shown (then fades in over FADE_IN blocks).
-    private static final float SCREEN_SIZE = 0.03F;
+    /// Half its width over its distance from the camera (about 7 degrees across), how close in front of the camera
+    /// it is drawn behind a block, how far behind the disc in sight, and the distance under which it isn't shown
+    /// (then fades in over FADE_IN blocks).
+    private static final float SCREEN_SIZE = 0.06F;
     private static final double NEAR = 0.5;
-    private static final double MIN_DISTANCE = 4.0;
-    private static final double FADE_IN = 4.0;
+    private static final double BEHIND = 0.4;
+    private static final double MIN_DISTANCE = 2.0;
+    private static final double FADE_IN = 3.0;
 
     public static class Factory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet sprites;
