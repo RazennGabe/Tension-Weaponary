@@ -195,8 +195,9 @@ const P = [
   ['LINGER_FADES','From far off: then bursts out and fades over (ticks)',1,60,1,20,'CosmicSphereEntity'],
   ['BURST_FLUTTERS','From far off: tiny flickers as it bursts, by at most (share of its size)',0,0.3,0.005,0.05,'CosmicSphereEntity'],
   ['BURST_FLUTTER_TIME','From far off: a tiny flicker every, about, as it bursts (ticks)',0.5,15,0.1,2.8,'CosmicSphereEntity'],
-  ['FALTERS','From far off: falters as it fades, by at most (share)',0,1,0.01,0.55,'CosmicSphereEntity'],
-  ['FALTER_TIME','From far off: falters every, about (ticks)',0.5,15,0.1,2.4,'CosmicSphereEntity'],
+  ['FALTER_EARLY','From far off: starts to falter before it bursts by (ticks)',1,80,1,24,'CosmicSphereEntity'],
+  ['FALTERS','From far off: falters as it fades, by at most (share)',0,1,0.01,0.35,'CosmicSphereEntity'],
+  ['FALTER_TIME','From far off: falters every, about (ticks)',0.5,15,0.1,4.5,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.5,4,0.05,1.2,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
@@ -249,8 +250,9 @@ const lurch = at => { at += chance(0, 7); const k = Math.floor(at); if (chance(k
  return (chance(k, 4) < 0.7 ? -1 : 0.7) * (0.4 + 0.6 * chance(k, 5)) * Math.sin(Math.PI * s ** (0.65 + 0.8 * chance(k, 8))) ** 2; };
 // (the end of the preview: long enough to see all of the Bloom from far off)
 const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.LINGER_FADES + 10 : 0));
-const farShows = since => { const s = since / V.LINGER_FADES, at = since / V.FALTER_TIME; if (s <= 0) return 1; if (s >= 1) return 0;
- return Math.max(0, Math.min(1, 1 - s + V.FALTERS * easing(s / 0.2) * easing((1 - s) / 0.35) * drift(at + 0.35 * drift(at * 0.6, 50), 40))); };
+const farShows = since => { if (since <= -V.FALTER_EARLY) return 1; if (since >= V.LINGER_FADES) return 0;
+ const s = Math.max(0, since / V.LINGER_FADES), at = (since + V.FALTER_EARLY) / V.FALTER_TIME, falter = drift(at + 0.35 * drift(at * 0.6, 50), 40) - 0.5 * (1 - s);
+ return Math.max(0, Math.min(1, 1 - s + V.FALTERS * easing((since + V.FALTER_EARLY) / V.FALTER_EARLY) * easing((1 - s) / 0.5) * falter)); };
 const collapse = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * flutter(age / V.RIPPLE_TIME, 6);
  if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return left + (V.BURSTS - left) * opening((p - V.LINGERS) / V.LINGER_FADES) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9);
  return 1 - V.COLLAPSES * Math.pow(on, 1.6) + easing((V.LINGERS - p) / 5) * (ripple + V.FLUTTERS * Math.pow(on, 0.8) * flutter(p / V.FLUTTER_TIME, 0) + V.LURCHES * Math.pow(on, 0.8) * lurch(p / V.LURCH_EVERY)); };

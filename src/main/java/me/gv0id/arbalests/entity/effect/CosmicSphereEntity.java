@@ -64,9 +64,11 @@ public class CosmicSphereEntity extends Entity {
     /// The burst's own flicker, tiny and soft (how much of its size at most, and ticks each).
     public static final float BURST_FLUTTERS = 0.05F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
-    /// How it falters as it fades, dimming and catching again (how much of it at most, and ticks each).
-    public static final float FALTERS = 0.55F;
-    public static final float FALTER_TIME = 2.4F;
+    /// How it falters, dimming and catching again, from FALTER_EARLY ticks before it bursts and on as it fades (how much of
+    /// it at most, and ticks each).
+    public static final float FALTER_EARLY = 24.0F;
+    public static final float FALTERS = 0.35F;
+    public static final float FALTER_TIME = 4.5F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
@@ -163,12 +165,13 @@ public class CosmicSphereEntity extends Entity {
     /// How much of its wall still shows from far off (1 to 0), and how big it is there against its size (1: as it is).
     public float farShows(float partialTick) {
         float since = this.tickCount + partialTick - MEET - HOLDS - LINGERS;
-        float s = since / LINGER_FADES;
-        if (s <= 0.0F) return 1.0F;
-        if (s >= 1.0F) return 0.0F;
-        float at = since / FALTER_TIME;
-        float falter = this.drift(at + 0.35F * this.drift(at * 0.6F, 50), 40);
-        return Math.max(0.0F, Math.min(1.0F, 1.0F - s + FALTERS * smooth(s / 0.2F) * smooth((1.0F - s) / 0.35F) * falter));
+        if (since <= -FALTER_EARLY) return 1.0F;
+        if (since >= LINGER_FADES) return 0.0F;
+        float s = Math.max(0.0F, since / LINGER_FADES);
+        float at = (since + FALTER_EARLY) / FALTER_TIME;
+        // (mostly down from whole while it hasn't begun to fade)
+        float falter = this.drift(at + 0.35F * this.drift(at * 0.6F, 50), 40) - 0.5F * (1.0F - s);
+        return Math.max(0.0F, Math.min(1.0F, 1.0F - s + FALTERS * smooth((since + FALTER_EARLY) / FALTER_EARLY) * smooth((1.0F - s) / 0.5F) * falter));
     }
 
     public float flicker(float partialTick) {
