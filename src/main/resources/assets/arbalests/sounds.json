@@ -365,6 +365,15 @@
       "arbalests:cosmic_disc/explosion"
     ]
   },
+  "entity.cosmic_blast.far_flash": {
+    "subtitle": "subtitles.arbalests.entity.copper_disc.cosmic_boom",
+    "sounds": [
+      "arbalests:cosmic_disc/far_flash1",
+      "arbalests:cosmic_disc/far_flash2",
+      "arbalests:cosmic_disc/far_flash3",
+      "arbalests:cosmic_disc/far_flash4"
+    ]
+  },
   "entity.cosmic_disc.hum": {
     "sounds": [
       {

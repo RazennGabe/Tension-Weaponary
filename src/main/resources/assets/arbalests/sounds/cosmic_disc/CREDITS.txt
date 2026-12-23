@@ -6,3 +6,5 @@ OpenGameArt.org, CC0 1.0 (public domain dedication), https://creativecommons.org
                     https://opengameart.org/content/various-sound-effects-0
   ramp_up.ogg    <- "Spell sounds" by Augmentality (Brandon Morris), submitted by HaelDB, teleport (a part of it at half speed, faded)
                     https://opengameart.org/content/spell-sounds
+
+far_flash1..4.ogg <- ../copper_disc/end_flash4, 3, 2 and 8, made louder.
