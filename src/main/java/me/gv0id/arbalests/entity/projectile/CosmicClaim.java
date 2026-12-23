@@ -37,8 +37,9 @@ public final class CosmicClaim {
     public static final int INVERTS = 2;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0xFFFFFF, 0x2A7A42};
     /// How long every circle takes to close in (ticks), and how steeply (fast, then slow). In between, each colour stays
-    /// all over the screen, for this much of what the one before it did.
-    public static final float SHELL_TIME = 7.0F;
+    /// all over the screen, for this much of what the one before it did (if
+    /// LAND leaves any time for it: now they close one straight after the other).
+    public static final float SHELL_TIME = 8.0F;
     public static final double SHELL_STAYS = 0.85;
     public static final double SHELL_K = 2.1;
     /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen

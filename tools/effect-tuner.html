@@ -98,7 +98,7 @@ const P = [
   ['CLOSING','Veil closing time (on the ground)',5,150,1,22,'CosmicClaim'],
   ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,30,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['SHELL_TIME','Closing time of every circle (the rest colours stay)',1,12,0.5,7,'CosmicClaim'],
+  ['SHELL_TIME','Closing time of every circle (the rest colours stay)',1,12,0.5,8,'CosmicClaim'],
   ['SHELL_STAYS','Each colour stays this much of the last one\'s time',0.3,0.99,0.01,0.85,'CosmicClaim'],
   ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,2.1,'CosmicClaim'],
   ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
@@ -143,7 +143,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {CORE_CLOSING: [42, 56, 80, 90], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 8], SECOND_GROW: [12, 14, 16, 24, 30], CLOSING: [30, 40, 50, 60], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {CORE_CLOSING: [42, 56, 80, 90], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 7], SECOND_GROW: [12, 14, 16, 24, 30], CLOSING: [30, 40, 50, 60], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
