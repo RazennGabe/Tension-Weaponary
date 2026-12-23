@@ -26,6 +26,19 @@ public class CosmicBoomParticle extends ArbParticle {
     private final SpriteSet spriteProvider;
     /// Floats: keeps rising slowly (losing little of its speed a tick) where a spark from a boom stops at once.
     boolean floating;
+    /// Floating up out of the ground from here (y): it starts this deep in it (blocks), all starfield, one with the
+    /// block's own, and has its white outline only once it is this far clear of it.
+    private double ground;
+    private static final double DEEP = 0.12;
+    private static final double CLEAR = 0.15;
+    /// Its sprites: this many all starfield, then as many outlined.
+    private static final int FLOAT_SPRITES = 7;
+
+    private void floatSprite() {
+        int k = Math.min(FLOAT_SPRITES - 1, this.age * FLOAT_SPRITES / Math.max(1, this.lifetime));
+        this.setSprite(this.spriteProvider.get(this.y < this.ground + CLEAR ? k : k + FLOAT_SPRITES, FLOAT_SPRITES * 2 - 1));
+    }
+
     private static final double FLOAT_RISE_DRAG = 0.985;
     private static final double FLOAT_DRIFT_DRAG = 0.93;
 
@@ -59,6 +72,8 @@ public class CosmicBoomParticle extends ArbParticle {
         move(this.xd, this.yd, this.zd);
         if (this.age++ >= this.lifetime) {
             this.remove();
+        } else if (this.floating) {
+            this.floatSprite();
         } else {
             this.setSpriteFromAge(this.spriteProvider);
         }
@@ -130,7 +145,8 @@ public class CosmicBoomParticle extends ArbParticle {
         }
     }
 
-    /// A spark floating up off the ground round a waiting Cosmic Disc: long-lived, rising slowly and steadily.
+    /// A spark floating up out of the ground round a waiting Cosmic Disc (sent from its surface, see QuakingGround):
+    /// long-lived, rising slowly and steadily.
     public static class FloatingSparkFactory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet spriteProvider;
 
@@ -143,11 +159,15 @@ public class CosmicBoomParticle extends ArbParticle {
         *///?} else {
         public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
         //?}
-            CosmicBoomParticle spark = new CosmicBoomParticle(clientWorld, d, e, f, this.spriteProvider);
+            CosmicBoomParticle spark = new CosmicBoomParticle(clientWorld, d, e - DEEP, f, this.spriteProvider);
+            spark.ground = e;
+            // (through the block it comes out of)
+            spark.hasPhysics = false;
             spark.scale(0.05F);
             spark.floating = true;
             spark.setLifetime((int) Mth.lerp(clientWorld.getRandom().nextFloat(), 30.0F, 50.0F));
             spark.setParticleSpeed(g, h, i);
+            spark.floatSprite();
             return spark;
         }
     }

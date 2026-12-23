@@ -193,6 +193,7 @@ public final class QuakingGround {
         boolean waved = waiting && heard != null && waves != heard;
         if (waiting) HEARD_WAVES.put(disc.getId(), waves);
         if (waiting) shake(disc, waved);
+        if (waiting && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FADE) sparks(disc);
         // (no push once its owner has clicked it)
         if (waiting && claim < 0.0F && disc.ownerNearness() > 0.0F) push(disc, waved);
 
@@ -232,6 +233,42 @@ public final class QuakingGround {
             quake.lingering = LINGER;
         }
         if (quake.lingering >= 0 && quake.lingering-- == 0) QUAKES.remove(disc.getId());
+    }
+
+    /// Chance a tick that the ground gives off a spark, with the disc's owner far and right by it; how fast one rises and
+    /// drifts out from the disc (blocks a tick), and how far out they come from at most (blocks).
+    private static final float SPARK_CHANCE = 0.02F;
+    private static final float SPARK_NEAR = 0.35F;
+    private static final double SPARK_RISE = 0.035;
+    private static final double SPARK_RISE_NEAR = 0.1;
+    private static final double SPARK_DRIFT = 0.03;
+    private static final double SPARK_REACH = 11.0;
+
+    /// Now and then a spark comes up out of a block that shows the starfield, more often the nearer the disc's owner is.
+    private static void sparks(MusicDiscEntity disc) {
+        RandomSource random = disc.getRandom();
+        float near = disc.ownerNearness();
+        if (random.nextFloat() >= Mth.lerp(MusicDiscEntity.ramp(near), SPARK_CHANCE, SPARK_NEAR)) return;
+        Starfield field = starfield(disc, 0.0F);
+        if (field.none()) return;
+        // Somewhere on the top of one of them, where it shows
+        List<net.minecraft.world.phys.Vec3> from = new ArrayList<>();
+        for (Drawn block : drawn(disc, 0.0F)) {
+            net.minecraft.world.phys.Vec3 at = new net.minecraft.world.phys.Vec3(block.pos().getX() + 0.15 + 0.7 * random.nextFloat(), block.pos().getY() + 1.0 + block.lift(), block.pos().getZ() + 0.15 + 0.7 * random.nextFloat());
+            double out = at.distanceTo(disc.position());
+            if (out > SPARK_REACH) continue;
+            for (float[] band : field.bands()) {
+                if (out > band[0] + 0.1 && out < band[1] - 0.1) {
+                    from.add(at);
+                    break;
+                }
+            }
+        }
+        if (from.isEmpty()) return;
+        net.minecraft.world.phys.Vec3 at = from.get(random.nextInt(from.size()));
+        net.minecraft.world.phys.Vec3 away = at.subtract(disc.position()).multiply(1.0, 0.0, 1.0).normalize().scale(SPARK_DRIFT * (0.5 + random.nextDouble()));
+        disc.level().addParticle(me.gv0id.arbalests.particle.ModParticles.COSMIC_RESTING_SPARK, at.x, at.y, at.z,
+                away.x, Mth.lerp(near, SPARK_RISE, SPARK_RISE_NEAR) * (0.7 + random.nextDouble() * 0.6), away.z);
     }
 
     /// A little shake while this client looks at the disc, more with a shockwave; less the further it is.

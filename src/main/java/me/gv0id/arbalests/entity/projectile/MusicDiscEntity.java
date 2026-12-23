@@ -1385,27 +1385,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
     }
 
-    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks fly up and away from the ground round it now and then,
-    /// more the nearer its owner is.
-    private void restingSparks() {
-        float near = this.ownerNearness();
-        // Few far off, ramping up steeply as its owner closes in
-        float chance = RESTING_SPARK_CHANCE + ramp(near) * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
-        for (; chance > 0.0F; chance -= 1.0F) {
-            if (this.random.nextFloat() > chance) return;
-            // From the ground round it, up and away from it
-            double angle = this.random.nextDouble() * Mth.TWO_PI;
-            double reach = RESTING_SPARK_INNER + this.random.nextDouble() * (RESTING_SPARK_OUTER - RESTING_SPARK_INNER);
-            double cos = Math.cos(angle), sin = Math.sin(angle);
-            // Rising faster the nearer its owner is
-            double rise = Mth.lerp(near, RESTING_SPARK_RISE, RESTING_SPARK_RISE_NEAR);
-            this.level().addParticle(ModParticles.COSMIC_RESTING_SPARK, this.getX() + cos * reach, this.getY() + 0.05, this.getZ() + sin * reach,
-                    cos * RESTING_SPARK_DRIFT * (0.5 + this.random.nextDouble()),
-                    rise * (0.7 + this.random.nextDouble() * 0.6),
-                    sin * RESTING_SPARK_DRIFT * (0.5 + this.random.nextDouble()));
-        }
-    }
-
     /// How near the owner of this (resting) Cosmic Disc is: 0 at OWNER_NEAR blocks or further (or not here), up to 1
     /// on top of it.
     public int restingWaveCount() {
@@ -1451,16 +1430,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     }
 
     private int restingWaveIn;
-    /// Chance a tick that a resting Cosmic Disc gives off a spark, with its owner far and right by it (past 1: more
-    /// than one a tick); how fast one rises and drifts (blocks per tick).
-    private static final float RESTING_SPARK_CHANCE = 0.05F;
-    private static final float RESTING_SPARK_NEAR = 1.6F;
-    private static final double RESTING_SPARK_RISE = 0.035;
-    private static final double RESTING_SPARK_RISE_NEAR = 0.1;
-    private static final double RESTING_SPARK_DRIFT = 0.03;
-    /// The ring of ground round it the sparks come from (blocks from it).
-    private static final double RESTING_SPARK_INNER = 0.3;
-    private static final double RESTING_SPARK_OUTER = 1.2;
     /// How near its owner has to be for a resting Cosmic Disc to stir (blocks).
     private static final double OWNER_NEAR = 24.0;
     private static final int RESTING_WAVE_FAR = 80;
@@ -1858,7 +1827,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // A cosmic disc's trail (attached once; it narrows away when the disc stops being cosmic)
             if ((this.isCosmic() || this.isCosmicDisc()) && this.inGroundTime < 1 && !this.isInert()) RibbonTrailEffect.attach(ModParticles.COSMIC_DISC_TRAIL, 0xFFFFFFFF, this, 0.5F, 8);
             if (this.isCosmic() && this.inGroundTime < 1) this.cosmicSparks();
-            if (this.isInert() && this.isCosmicDisc() && this.claimTime(0.0F) < CosmicClaim.FADE) this.restingSparks();
             QUAKE_TICK.accept(this);
             if (this.isCosmic() && !this.cosmicAmbient) COSMIC_AMBIENT.accept(this);
             this.cosmicAmbient = this.isCosmic();
