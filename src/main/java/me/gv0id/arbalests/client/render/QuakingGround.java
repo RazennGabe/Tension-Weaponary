@@ -81,9 +81,12 @@ public final class QuakingGround {
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
         List<Open> open = new ArrayList<>();
-        /// Whether every chunk the starfield can reach was there when open was gathered (if not, it is gathered
-        /// again now and then: on arriving, the chunks round the disc come in one by one).
-        boolean openWhole;
+        /// open being gathered again, a few slices a tick, over and over (chunks come in, blocks are broken and placed):
+        /// what is found so far, round where, which slice is next, and the quaking blocks by where they are.
+        List<Open> gathering = new ArrayList<>();
+        BlockPos gatheringAt = BlockPos.ZERO;
+        int slice = Integer.MAX_VALUE;
+        final Map<Long, Integer> quaking = new HashMap<>();
         /// Whether every chunk its quaking blocks can be in was there when they were picked (if not, they are picked
         /// again once those chunks are in).
         boolean blocksWhole;
@@ -137,9 +140,7 @@ public final class QuakingGround {
             QUAKES.put(disc.getId(), again);
             quake = again;
         }
-        // The blocks the starfield is drawn over: again and again until every chunk it reaches is in, then now and
-        // then (for blocks broken or placed)
-        if (quake.lingering < 0 && disc.tickCount % (quake.openWhole ? 40 : 10) == 0) findOpen(disc.level(), disc, quake);
+        if (quake.lingering < 0) findOpen(disc.level(), disc, quake, SLICES);
         quake.nearness = nearness;
         quake.cosmicRadiusO = quake.cosmicRadius;
         quake.cosmicRadius += (COSMIC_REACH * MusicDiscEntity.ramp(nearness) - quake.cosmicRadius) * 0.08F;
@@ -199,11 +200,14 @@ public final class QuakingGround {
     /// shockwave's front (a ring each, at these radii, COSMIC_FRONT either side).
     /// Inside clear (the second circle, as it is claimed) none of it shows.
     public record Starfield(float radius, float[] fronts, float clear) {
-        public boolean inside(double distance) {
-            if (distance < this.clear) return false;
-            if (distance < this.radius) return true;
-            for (float front : this.fronts) if (Math.abs(distance - front) < COSMIC_FRONT) return true;
-            return false;
+        /// The distances it shows at: from, to for each stretch of them.
+        public float[][] bands() {
+            float[][] bands = new float[this.fronts.length + 1][];
+            bands[0] = new float[] {this.clear, this.radius};
+            for (int k = 0; k < this.fronts.length; k++) {
+                bands[k + 1] = new float[] {Math.max(Math.max(this.clear, this.radius), this.fronts[k] - COSMIC_FRONT), this.fronts[k] + COSMIC_FRONT};
+            }
+            return bands;
         }
 
         /// Whether all distances from near to far are inside (1), none are (-1), or some are (0).
@@ -343,40 +347,47 @@ public final class QuakingGround {
         }
         for (Block block : quake.blocks) HIDDEN.add(block.pos().asLong());
         quake.blocksWhole = chunksIn(level, at, RADIUS + 1);
-        findOpen(level, disc, quake);
+        for (int k = 0; k < quake.blocks.size(); k++) quake.quaking.put(quake.blocks.get(k).pos().asLong(), k);
+        findOpen(level, disc, quake, Integer.MAX_VALUE);
         dirty(level, quake);
         return quake;
     }
 
+    /// How many slices (a block thick) of the starfield's reach are gone through a tick.
+    private static final int SLICES = 2;
+
     /// Every whole block the starfield's sphere can reach whose sides can be seen (the quaking blocks too): the
-    /// starfield is drawn over them, as much of them as is inside it.
-    private static void findOpen(Level level, MusicDiscEntity disc, Quake quake) {
-        Map<Long, Integer> quaking = new HashMap<>();
-        for (int k = 0; k < quake.blocks.size(); k++) quaking.put(quake.blocks.get(k).pos().asLong(), k);
-        BlockPos at = disc.blockPosition();
+    /// starfield is drawn over them, as much of them as is inside it. Goes through this many more slices of it, up to
+    /// the end of it.
+    private static void findOpen(Level level, MusicDiscEntity disc, Quake quake, int slices) {
         int reach = (int) Math.ceil(STARFIELD_REACH);
-        List<Open> open = new ArrayList<>();
-        boolean whole = chunksIn(level, at, reach + 1);
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int dx = -reach; dx <= reach; dx++) {
-            for (int dy = -reach; dy <= reach; dy++) {
-                for (int dz = -reach; dz <= reach; dz++) {
+        if (quake.slice > reach) {
+            quake.slice = -reach;
+            quake.gathering = new ArrayList<>(quake.open.size());
+            quake.gatheringAt = disc.blockPosition();
+        }
+        BlockPos at = quake.gatheringAt;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(), next = new BlockPos.MutableBlockPos();
+        for (int n = 0; n < slices && quake.slice <= reach; n++) {
+            int dx = quake.slice++;
+            for (int dz = -reach; dz <= reach; dz++) {
+                for (int dy = -reach; dy <= reach; dy++) {
                     if (dx * dx + dy * dy + dz * dz > STARFIELD_REACH * STARFIELD_REACH) continue;
                     pos.set(at.getX() + dx, at.getY() + dy, at.getZ() + dz);
                     BlockState state = level.getBlockState(pos);
                     if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !state.isCollisionShapeFullBlock(level, pos)) continue;
                     int faces = 0;
                     for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
-                        BlockPos next = pos.relative(side);
-                        if (level.getBlockState(next).isAir() || quaking.containsKey(next.asLong())) faces |= 1 << side.get3DDataValue();
+                        next.setWithOffset(pos, side);
+                        if (level.getBlockState(next).isAir() || quake.quaking.containsKey(next.asLong())) faces |= 1 << side.get3DDataValue();
                     }
-                    Integer index = quaking.get(pos.asLong());
-                    if (faces != 0) open.add(new Open(pos.immutable(), faces, index == null ? -1 : index));
+                    if (faces == 0) continue;
+                    Integer index = quake.quaking.get(pos.asLong());
+                    quake.gathering.add(new Open(pos.immutable(), faces, index == null ? -1 : index));
                 }
             }
         }
-        quake.open = open;
-        quake.openWhole = whole;
+        if (quake.slice > reach) quake.open = quake.gathering;
     }
 
     /// Whether every chunk within reach (blocks, across) of at has come in.

@@ -327,79 +327,97 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
     /// All black: the cosmic shader shows the starfield over all of it.
     private static final ResourceLocation STARFIELD_MASK = Arbalests.identifierOf("textures/misc/starfield_mask.png");
-    /// How finely a block's faces are cut where the starfield's edge crosses them (pieces a side), and how far off
-    /// the block the starfield is drawn (so it shows over it).
-    private static final int STARFIELD_CUTS = 12;
+    /// The pieces a block's faces are cut into where the starfield's edge crosses them (blocks), each then cut straight
+    /// along the edge; and how far off the block the starfield is drawn (so it shows over it).
+    private static final float STARFIELD_PIECE = 1.0F / 8.0F;
     private static final float STARFIELD_OVER = 0.003F;
 
     /// The starfield over the ground round the disc: a sphere of it (see QuakingGround.Starfield), over every side of
-    /// the blocks in it that can be seen (the quaking ones where they are lifted to), cut finely where its edge
-    /// crosses them so only what is inside it shows.
+    /// the blocks in it that the camera can see (the quaking ones where they are lifted to), cut along its edge.
     private static void starfieldOver(MusicDiscEntityState state, org.joml.Matrix4f pose, VertexConsumer out) {
         me.gv0id.arbalests.client.render.QuakingGround.Starfield field = state.starfield;
+        float[][] bands = field.bands();
+        ClientCompat.Sight sight = ClientCompat.sight(state.at.x, state.at.y, state.at.z);
         for (me.gv0id.arbalests.client.render.QuakingGround.Open block : state.open) {
             float lift = block.quaking() >= 0 && block.quaking() < state.quake.size() ? state.quake.get(block.quaking()).lift() : 0.0F;
             float x0 = (float) (block.pos().getX() - state.at.x), y0 = (float) (block.pos().getY() + lift - state.at.y), z0 = (float) (block.pos().getZ() - state.at.z);
-            // Nearest and furthest the block gets from the sphere's middle
-            double nx = Math.max(0.0, Math.max(x0, -x0 - 1.0)), ny = Math.max(0.0, Math.max(y0, -y0 - 1.0)), nz = Math.max(0.0, Math.max(z0, -z0 - 1.0));
-            double fx = Math.max(Math.abs(x0), Math.abs(x0 + 1.0)), fy = Math.max(Math.abs(y0), Math.abs(y0 + 1.0)), fz = Math.max(Math.abs(z0), Math.abs(z0 + 1.0));
-            int covers = field.covers(Math.sqrt(nx * nx + ny * ny + nz * nz), Math.sqrt(fx * fx + fy * fy + fz * fz));
-            if (covers < 0) continue;
-            int cuts = covers > 0 ? 1 : STARFIELD_CUTS;
+            if (covers(field, x0, y0, z0, x0 + 1.0F, y0 + 1.0F, z0 + 1.0F) < 0 || !sight.shows(x0 + 0.5, y0 + 0.5, z0 + 0.5)) continue;
             float e = STARFIELD_OVER, x1 = x0 + 1.0F, y1 = y0 + 1.0F, z1 = z0 + 1.0F;
             int f = block.faces();
             // (down, up, north, south, west, east: a corner, then its two edges)
-            if ((f & 1) != 0) side(out, pose, field, cuts, x0, y0 - e, z0, 1, 0, 0, 0, 0, 1);
-            if ((f & 2) != 0) side(out, pose, field, cuts, x0, y1 + e, z0, 1, 0, 0, 0, 0, 1);
-            if ((f & 4) != 0) side(out, pose, field, cuts, x0, y0, z0 - e, 1, 0, 0, 0, 1, 0);
-            if ((f & 8) != 0) side(out, pose, field, cuts, x0, y0, z1 + e, 1, 0, 0, 0, 1, 0);
-            if ((f & 16) != 0) side(out, pose, field, cuts, x0 - e, y0, z0, 0, 0, 1, 0, 1, 0);
-            if ((f & 32) != 0) side(out, pose, field, cuts, x1 + e, y0, z0, 0, 0, 1, 0, 1, 0);
+            if ((f & 1) != 0 && sight.y() < y0) cell(out, pose, field, bands, x0, y0 - e, z0, 1, 0, 0, 0, 0, 1, 1.0F);
+            if ((f & 2) != 0 && sight.y() > y1) cell(out, pose, field, bands, x0, y1 + e, z0, 1, 0, 0, 0, 0, 1, 1.0F);
+            if ((f & 4) != 0 && sight.z() < z0) cell(out, pose, field, bands, x0, y0, z0 - e, 1, 0, 0, 0, 1, 0, 1.0F);
+            if ((f & 8) != 0 && sight.z() > z1) cell(out, pose, field, bands, x0, y0, z1 + e, 1, 0, 0, 0, 1, 0, 1.0F);
+            if ((f & 16) != 0 && sight.x() < x0) cell(out, pose, field, bands, x0 - e, y0, z0, 0, 0, 1, 0, 1, 0, 1.0F);
+            if ((f & 32) != 0 && sight.x() > x1) cell(out, pose, field, bands, x1 + e, y0, z0, 0, 0, 1, 0, 1, 0, 1.0F);
         }
     }
 
-    /// One side of a block (from corner o along edges u and v, a block each): the parts of it inside the starfield,
-    /// both faces. Where its edge crosses the side it is cut finer and finer round it (down to a 64th of a block, under
-    /// a texture's pixel), so the edge comes out smooth.
-    private static void side(VertexConsumer out, org.joml.Matrix4f pose, me.gv0id.arbalests.client.render.QuakingGround.Starfield field, int cuts,
-                             float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz) {
-        cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, 0.0F, 0.0F, 1.0F, cuts > 1 ? -1 : 1);
+    /// Whether the starfield covers all of a box round here (1), none of it (-1), or some (0).
+    private static int covers(me.gv0id.arbalests.client.render.QuakingGround.Starfield field, float x0, float y0, float z0, float x1, float y1, float z1) {
+        double nx = Math.max(0.0F, Math.max(x0, -x1)), ny = Math.max(0.0F, Math.max(y0, -y1)), nz = Math.max(0.0F, Math.max(z0, -z1));
+        double fx = Math.max(Math.abs(x0), Math.abs(x1)), fy = Math.max(Math.abs(y0), Math.abs(y1)), fz = Math.max(Math.abs(z0), Math.abs(z1));
+        return field.covers(Math.sqrt(nx * nx + ny * ny + nz * nz), Math.sqrt(fx * fx + fy * fy + fz * fz));
     }
 
-    private static void cell(VertexConsumer out, org.joml.Matrix4f pose, me.gv0id.arbalests.client.render.QuakingGround.Starfield field,
-                             float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz,
-                             float a, float b, float size, int covers) {
-        float px = ox + ux * a + vx * b, py = oy + uy * a + vy * b, pz = oz + uz * a + vz * b;
-        float qx = px + (ux + vx) * size, qy = py + (uy + vy) * size, qz = pz + (uz + vz) * size;
-        if (covers < 0) {
-            // Nearest and furthest the cell gets from the middle (it is a flat, axis-aligned square)
-            double nx = Math.max(0.0, Math.max(Math.min(px, qx), -Math.max(px, qx)));
-            double ny = Math.max(0.0, Math.max(Math.min(py, qy), -Math.max(py, qy)));
-            double nz = Math.max(0.0, Math.max(Math.min(pz, qz), -Math.max(pz, qz)));
-            double fx = Math.max(Math.abs(px), Math.abs(qx)), fy = Math.max(Math.abs(py), Math.abs(qy)), fz = Math.max(Math.abs(pz), Math.abs(qz));
-            covers = field.covers(Math.sqrt(nx * nx + ny * ny + nz * nz), Math.sqrt(fx * fx + fy * fy + fz * fz));
-            if (covers < 0) return;
-            if (covers == 0) {
-                if (size > SMALLEST_CUT) {
-                    float half = size / 2.0F;
-                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a, b, half, -1);
-                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a + half, b, half, -1);
-                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a, b + half, half, -1);
-                    cell(out, pose, field, ox, oy, oz, ux, uy, uz, vx, vy, vz, a + half, b + half, half, -1);
-                    return;
-                }
-                double mx = (px + qx) / 2.0, my = (py + qy) / 2.0, mz = (pz + qz) / 2.0;
-                if (!field.inside(Math.sqrt(mx * mx + my * my + mz * mz))) return;
+    /// A square of a block's side (from its corner o along u and v, size long): what of it is inside the starfield. Where
+    /// the edge crosses it, it is quartered down to STARFIELD_PIECE, and those cut along the edge.
+    private static void cell(VertexConsumer out, org.joml.Matrix4f pose, me.gv0id.arbalests.client.render.QuakingGround.Starfield field, float[][] bands,
+                             float ox, float oy, float oz, float ux, float uy, float uz, float vx, float vy, float vz, float size) {
+        float ax = ux * size, ay = uy * size, az = uz * size, bx = vx * size, by = vy * size, bz = vz * size;
+        int covers = covers(field, ox, oy, oz, ox + ax + bx, oy + ay + by, oz + az + bz);
+        if (covers < 0) return;
+        if (covers == 0 && size > STARFIELD_PIECE) {
+            float half = size / 2.0F;
+            for (int k = 0; k < 4; k++) {
+                float a = (k & 1) * half, b = (k >> 1) * half;
+                cell(out, pose, field, bands, ox + ux * a + vx * b, oy + uy * a + vy * b, oz + uz * a + vz * b, ux, uy, uz, vx, vy, vz, half);
+            }
+            return;
+        }
+        float[][] square = {{ox, oy, oz}, {ox + ax, oy + ay, oz + az}, {ox + ax + bx, oy + ay + by, oz + az + bz}, {ox + bx, oy + by, oz + bz}};
+        if (covers > 0) {
+            piece(out, pose, square);
+            return;
+        }
+        for (float[] band : bands) {
+            if (band[0] >= band[1]) continue;
+            float[][] cut = cut(square, band[1], -1.0F);
+            if (band[0] > 0.0F) cut = cut(cut, band[0], 1.0F);
+            if (cut.length >= 3) piece(out, pose, cut);
+        }
+    }
+
+    /// The part of a flat piece further from the middle than r (side 1), or nearer (side -1).
+    private static float[][] cut(float[][] p, float r, float side) {
+        java.util.List<float[]> kept = new java.util.ArrayList<>(p.length + 2);
+        for (int k = 0; k < p.length; k++) {
+            float[] a = p[k], b = p[(k + 1) % p.length];
+            float da = side * (length(a) - r), db = side * (length(b) - r);
+            if (da >= 0.0F) kept.add(a);
+            if (da >= 0.0F != db >= 0.0F) {
+                float s = da / (da - db);
+                kept.add(new float[] {a[0] + (b[0] - a[0]) * s, a[1] + (b[1] - a[1]) * s, a[2] + (b[2] - a[2]) * s});
             }
         }
-        float[][] p = {
-                {px, py, pz},
-                {px + ux * size, py + uy * size, pz + uz * size},
-                {qx, qy, qz},
-                {px + vx * size, py + vy * size, pz + vz * size}};
-        for (int k = 0; k < 4; k++) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
-        for (int k = 3; k >= 0; k--) out.addVertex(pose, p[k][0], p[k][1], p[k][2]).setUv(0.5F, 0.5F);
+        return kept.toArray(new float[0][]);
     }
 
-    private static final float SMALLEST_CUT = 1.0F / 64.0F;
+    private static float length(float[] p) {
+        return (float) Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    }
+
+    /// A flat piece, as squares fanned out from its first corner, both faces.
+    private static void piece(VertexConsumer out, org.joml.Matrix4f pose, float[][] p) {
+        for (int k = 1; k + 1 < p.length; k += 2) {
+            float[] a = p[0], b = p[k], c = p[k + 1], d = p[Math.min(k + 2, p.length - 1)];
+            corner(out, pose, a); corner(out, pose, b); corner(out, pose, c); corner(out, pose, d);
+            corner(out, pose, d); corner(out, pose, c); corner(out, pose, b); corner(out, pose, a);
+        }
+    }
+
+    private static void corner(VertexConsumer out, org.joml.Matrix4f pose, float[] p) {
+        out.addVertex(pose, p[0], p[1], p[2]).setUv(0.5F, 0.5F);
+    }
 }

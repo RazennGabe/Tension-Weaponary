@@ -31,14 +31,26 @@ public class CosmicSphereEntity extends Entity {
     public static final int INNER_FADES = 85;
     public static final int FADING = 20;
     public static final int GONE = INNER_FADES + FADING;
-    /// The blocks taken in so far (open to the air: the others can't be seen), nearest first; those before cleared
-    /// are put back.
-    public final List<BlockPos> blocks = new ArrayList<>();
-    public final List<BlockState> states = new ArrayList<>();
-    /// Each one's sides open to the air (a bit for each Direction, by its 3D data value), and FULL if it is a whole
-    /// block (drawn as a plain cube where its model can't be drawn through the starfield).
-    public final List<Integer> faces = new ArrayList<>();
-    public static final int FULL = 1 << 6;
+    /// The whole blocks taken in so far (those at the surface: the others can't be seen), nearest first; those before
+    /// cleared are put back. Where each is, how far out its middle is, and its sides open to the air (a bit for each
+    /// Direction, by its 3D data value).
+    public int[] xs = new int[1024], ys = new int[1024], zs = new int[1024];
+    public float[] distances = new float[1024];
+    public byte[] faces = new byte[1024];
+    public int count;
+    /// The others (plants and such), any order.
+    public final List<Odd> odd = new ArrayList<>();
+
+    public record Odd(BlockPos pos, BlockState state, float distance) {
+    }
+
+    private record Found(int x, int y, int z, float distance, byte faces, BlockState odd) {
+    }
+
+    /// Found in a column already swept, but further than the edge has got (well above or below the middle).
+    private List<Found> pending = new ArrayList<>();
+    /// How far down from the top of a column its open side is followed (blocks).
+    private static final int DEEP = 24;
     public int cleared;
     private float scanned = -1.0F;
     private static int nextId = -2_000_000;
@@ -92,62 +104,79 @@ public class CosmicSphereEntity extends Entity {
             this.takeIn(this.scanned, radius);
             this.scanned = radius;
         }
-        while (this.cleared < this.blocks.size() && this.distance(this.blocks.get(this.cleared)) < clear) this.cleared++;
+        while (this.cleared < this.count && this.distances[this.cleared] < clear) this.cleared++;
     }
 
-    private double distance(BlockPos pos) {
-        double ox = pos.getX() + 0.5 - this.getX(), oy = pos.getY() + 0.5 - this.getY(), oz = pos.getZ() + 0.5 - this.getZ();
-        return Math.sqrt(ox * ox + oy * oy + oz * oz);
+    private float distance(int x, int y, int z) {
+        double ox = x + 0.5 - this.getX(), oy = y + 0.5 - this.getY(), oz = z + 0.5 - this.getZ();
+        return (float) Math.sqrt(ox * ox + oy * oy + oz * oz);
     }
 
-    /// Takes in the open blocks from inner (exclusive) to outer blocks out, nearest first.
+    /// Takes in what can be seen of the ground from inner (exclusive) to outer blocks out, nearest first. Only the
+    /// columns between the two are looked at, each from its top down to the lowest of the ones next to it.
     private void takeIn(float inner, float outer) {
         BlockPos centre = this.blockPosition();
-        int reach = (int) Math.ceil(outer);
+        int reach = (int) Math.floor(outer);
         double in2 = inner < 0.0F ? -1.0 : inner * (double) inner, out2 = outer * (double) outer;
-        List<BlockPos> found = new ArrayList<>();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        List<Found> found = this.pending;
         for (int dx = -reach; dx <= reach; dx++) {
-            for (int dz = -reach; dz <= reach; dz++) {
-                double h2 = dx * (double) dx + dz * (double) dz;
-                if (h2 > out2) continue;
-                // (only where this client has the chunk: past its view the world isn't there)
-                if (!this.level().getChunkSource().hasChunk((centre.getX() + dx) >> 4, (centre.getZ() + dz) >> 4)) continue;
-                int high = (int) Math.floor(Math.sqrt(out2 - h2));
-                int low = in2 - h2 < 0.0 ? 0 : (int) Math.floor(Math.sqrt(in2 - h2)) + 1;
-                for (int dy = low; dy <= high; dy++) {
-                    double d2 = h2 + dy * (double) dy;
-                    if (d2 <= in2 || d2 > out2) continue;
-                    this.consider(pos.set(centre.getX() + dx, centre.getY() + dy, centre.getZ() + dz), found);
-                    if (dy != 0) this.consider(pos.set(centre.getX() + dx, centre.getY() - dy, centre.getZ() + dz), found);
-                }
+            int far = (int) Math.floor(Math.sqrt(out2 - dx * (double) dx));
+            int near = in2 < dx * (double) dx ? 0 : (int) Math.floor(Math.sqrt(in2 - dx * (double) dx)) + 1;
+            for (int dz = near; dz <= far; dz++) {
+                this.column(centre.getX() + dx, centre.getZ() + dz, found);
+                if (dz != 0) this.column(centre.getX() + dx, centre.getZ() - dz, found);
             }
         }
-        found.sort(java.util.Comparator.comparingDouble(this::distance));
-        for (BlockPos p : found) {
-            this.blocks.add(p);
-            BlockState state = this.level().getBlockState(p);
-            this.states.add(state);
-            int open = state.isCollisionShapeFullBlock(this.level(), p) ? FULL : 0;
-            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
-                if (this.level().getBlockState(p.relative(side)).isAir()) open |= 1 << side.get3DDataValue();
+        List<Found> now = new ArrayList<>(), later = new ArrayList<>();
+        for (Found f : found) (f.distance() <= outer ? now : later).add(f);
+        this.pending = later;
+        now.sort(java.util.Comparator.comparingDouble(Found::distance));
+        for (Found f : now) {
+            if (f.odd() != null) {
+                this.odd.add(new Odd(new BlockPos(f.x(), f.y(), f.z()), f.odd(), f.distance()));
+                continue;
             }
-            this.faces.add(open);
+            if (this.count == this.xs.length) {
+                int size = this.count * 2;
+                this.xs = java.util.Arrays.copyOf(this.xs, size);
+                this.ys = java.util.Arrays.copyOf(this.ys, size);
+                this.zs = java.util.Arrays.copyOf(this.zs, size);
+                this.distances = java.util.Arrays.copyOf(this.distances, size);
+                this.faces = java.util.Arrays.copyOf(this.faces, size);
+            }
+            this.xs[this.count] = f.x();
+            this.ys[this.count] = f.y();
+            this.zs[this.count] = f.z();
+            this.distances[this.count] = f.distance();
+            this.faces[this.count++] = f.faces();
         }
     }
 
-    private void consider(BlockPos.MutableBlockPos pos, List<BlockPos> found) {
-        BlockState state = this.level().getBlockState(pos);
-        if (state.isAir() || state.getRenderShape() != RenderShape.MODEL || !this.open(pos)) return;
-        found.add(pos.immutable());
+    private int top(int x, int z) {
+        return this.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z);
     }
 
-    /// Whether a block can be seen: something next to it is air.
-    private boolean open(BlockPos pos) {
-        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
-            if (this.level().getBlockState(pos.relative(side)).isAir()) return true;
+    private void column(int x, int z, List<Found> found) {
+        // (only where this client has the chunk: past its view the world isn't there)
+        if (!this.level().getChunkSource().hasChunk(x >> 4, z >> 4)) return;
+        int top = this.top(x, z);
+        int north = this.top(x, z - 1), south = this.top(x, z + 1), west = this.top(x - 1, z), east = this.top(x + 1, z);
+        int low = Math.min(Math.min(north, south), Math.min(west, east));
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        boolean ground = false, covered = false;
+        for (int y = top - 1; y >= top - DEEP && (!ground || y >= low); y--) {
+            BlockState state = this.level().getBlockState(pos.set(x, y, z));
+            boolean whole = !state.isAir() && state.isCollisionShapeFullBlock(this.level(), pos);
+            if (!state.isAir() && state.getRenderShape() == RenderShape.MODEL) {
+                if (whole) {
+                    // (up, north, south, west, east)
+                    int open = (covered ? 0 : 2) | (north <= y ? 4 : 0) | (south <= y ? 8 : 0) | (west <= y ? 16 : 0) | (east <= y ? 32 : 0);
+                    if (open != 0) found.add(new Found(x, y, z, this.distance(x, y, z), (byte) open, null));
+                } else found.add(new Found(x, y, z, this.distance(x, y, z), (byte) 0, state));
+            }
+            covered = whole;
+            ground |= whole;
         }
-        return false;
     }
 
     /// Drawn from any distance, whether its middle is in view or not (its spheres reach far round it).

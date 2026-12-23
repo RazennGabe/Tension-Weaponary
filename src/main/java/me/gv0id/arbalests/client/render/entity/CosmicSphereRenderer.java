@@ -11,17 +11,16 @@ import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
 /// Draws a CosmicSphereEntity: its spheres, and the blocks it has taken in over again, a hair bigger, through the
-/// end's starfield (on the versions before 1.21.9 for now).
+/// end's starfield.
 public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, CosmicSphereRenderer.State> {
     public static class State extends EntityRenderState {
-        public List<BlockPos> blocks = List.of();
-        public List<BlockState> states = List.of();
-        public List<Integer> faces = List.of();
+        public int[] xs = {}, ys = {}, zs = {};
+        public float[] distances = {};
+        public byte[] faces = {};
+        public List<CosmicSphereEntity.Odd> odd = List.of();
         public int from, to;
         public double cx, cy, cz;
         public float radius, clearRadius, outer, inner;
@@ -46,11 +45,14 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     @Override
     public void extractRenderState(CosmicSphereEntity entity, State state, float partialTick) {
         super.extractRenderState(entity, state, partialTick);
-        state.blocks = entity.blocks;
-        state.states = entity.states;
+        state.xs = entity.xs;
+        state.ys = entity.ys;
+        state.zs = entity.zs;
+        state.distances = entity.distances;
         state.faces = entity.faces;
+        state.odd = entity.odd;
         state.from = entity.cleared;
-        state.to = entity.blocks.size();
+        state.to = entity.count;
         state.radius = entity.radius(partialTick);
         state.clearRadius = entity.clearRadius(partialTick);
         state.outer = entity.outerShows(partialTick);
@@ -91,23 +93,22 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         // The band itself through our cosmic shader where it runs (vanilla's end portal otherwise); its edges white
         net.minecraft.client.renderer.RenderType band = me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
                 ? ClientCompat.endCutout(STARFIELD_MASK) : ClientCompat.endPortal();
+        cubes(state, poseStack.last().pose(), buffers.getBuffer(band), false);
+        cubes(state, poseStack.last().pose(), buffers.getBuffer(ClientCompat.lightning()), true);
+        // The plants and such, by their models (near enough to tell)
+        ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
         MultiBufferSource starfield = type -> buffers.getBuffer(band);
-        for (int k = state.from; k < state.to && k < state.blocks.size(); k++) {
-            BlockPos pos = state.blocks.get(k);
-            double ox = pos.getX() + 0.5 - state.cx, oy = pos.getY() + 0.5 - state.cy, oz = pos.getZ() + 0.5 - state.cz;
-            double distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
-            // White at the edges (fading with them): drawn added on, as bright as it still shows
-            float white = whiteness(state, distance);
+        for (CosmicSphereEntity.Odd odd : state.odd) {
+            if (odd.distance() < state.clearRadius || odd.distance() > state.radius) continue;
+            double ox = odd.pos().getX() + 0.5 - state.cx, oy = odd.pos().getY() + 0.5 - state.cy, oz = odd.pos().getZ() + 0.5 - state.cz;
+            if (sight.distance(ox, oy, oz) > ODD_SEEN || !sight.shows(ox, oy, oz)) continue;
+            float white = whiteness(state, odd.distance());
             poseStack.pushPose();
             poseStack.translate(ox, oy, oz);
             poseStack.scale(COVER, COVER, COVER);
             poseStack.translate(-0.5, -0.5, -0.5);
-            MultiBufferSource into = starfield;
-            if (white > 0.0F) {
-                float w = white;
-                into = type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), w);
-            }
-            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(state.states.get(k), poseStack, into, 0xF000F0, OverlayTexture.NO_OVERLAY);
+            MultiBufferSource into = white > 0.0F ? type -> new Tinted(buffers.getBuffer(ClientCompat.lightning()), white) : starfield;
+            net.minecraft.client.Minecraft.getInstance().getBlockRenderer().renderSingleBlock(odd.state(), poseStack, into, 0xF000F0, OverlayTexture.NO_OVERLAY);
             poseStack.popPose();
         }
         // The dark sphere just past the outer edge, its inside face showing too
@@ -134,32 +135,58 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         return white;
     }
 
-    /// The band's whole blocks, their open sides (1.21.9 on, where block models can't be drawn through the
-    /// starfield): the white edges' (white), or the rest (the starfield).
+    /// How far from the camera the band's plants and such are drawn (blocks).
+    private static final double ODD_SEEN = 64.0;
+
+    /// The band's whole blocks, those of their open sides the camera can see: the white edges' (white), or the rest (the
+    /// starfield).
     private static void cubes(State state, org.joml.Matrix4f pose, com.mojang.blaze3d.vertex.VertexConsumer out, boolean white) {
-        float g = (COVER - 1.0F) / 2.0F;
-        for (int k = state.from; k < state.to && k < state.blocks.size() && k < state.faces.size(); k++) {
-            int open = state.faces.get(k);
-            if ((open & CosmicSphereEntity.FULL) == 0) continue;
-            BlockPos pos = state.blocks.get(k);
-            float x = (float) (pos.getX() - state.cx), y = (float) (pos.getY() - state.cy), z = (float) (pos.getZ() - state.cz);
-            double distance = Math.sqrt((x + 0.5) * (x + 0.5) + (y + 0.5) * (y + 0.5) + (z + 0.5) * (z + 0.5));
-            float shows = whiteness(state, distance);
-            if (white != shows > 0.0F) continue;
-            int c = (int) (255 * shows);
-            float x0 = x - g, y0 = y - g, z0 = z - g, x1 = x + 1 + g, y1 = y + 1 + g, z1 = z + 1 + g;
-            // (down, up, north, south, west, east, by Direction's 3D data value; each wound to face out)
-            if ((open & 1) != 0) quad(out, pose, c, x0, y0, z0, x1, y0, z0, x1, y0, z1, x0, y0, z1);
-            if ((open & 2) != 0) quad(out, pose, c, x0, y1, z0, x0, y1, z1, x1, y1, z1, x1, y1, z0);
-            if ((open & 4) != 0) quad(out, pose, c, x0, y0, z0, x0, y1, z0, x1, y1, z0, x1, y0, z0);
-            if ((open & 8) != 0) quad(out, pose, c, x0, y0, z1, x1, y0, z1, x1, y1, z1, x0, y1, z1);
-            if ((open & 16) != 0) quad(out, pose, c, x0, y0, z0, x0, y0, z1, x0, y1, z1, x0, y1, z0);
-            if ((open & 32) != 0) quad(out, pose, c, x1, y0, z0, x1, y1, z0, x1, y1, z1, x1, y0, z1);
+        ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
+        if (!white) {
+            for (int k = state.from; k < state.to; k++) if (whiteness(state, state.distances[k]) <= 0.0F) cube(state, sight, pose, out, k, 0.0F);
+            return;
+        }
+        // (they go by distance, near enough: the edges are at its two ends)
+        int k = state.from;
+        for (; k < state.to && state.distances[k] < state.clearRadius + EDGE + 2.0; k++) {
+            float shows = whiteness(state, state.distances[k]);
+            if (shows > 0.0F) cube(state, sight, pose, out, k, shows);
+        }
+        for (int j = state.to - 1; j >= k && state.distances[j] > state.radius - EDGE - 2.0; j--) {
+            float shows = whiteness(state, state.distances[j]);
+            if (shows > 0.0F) cube(state, sight, pose, out, j, shows);
         }
     }
 
-    private static void quad(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, int c, float... p) {
-        for (int i = 0; i < 12; i += 3) out.addVertex(pose, p[i], p[i + 1], p[i + 2]).setColor(c, c, c, 255).setUv(0.5F, 0.5F);
+    private static void cube(State state, ClientCompat.Sight sight, org.joml.Matrix4f pose, com.mojang.blaze3d.vertex.VertexConsumer out, int k, float shows) {
+        float x = (float) (state.xs[k] - state.cx), y = (float) (state.ys[k] - state.cy), z = (float) (state.zs[k] - state.cz);
+        if (!sight.shows(x + 0.5, y + 0.5, z + 0.5)) return;
+        int open = state.faces[k];
+        int c = (int) (255 * shows);
+        // Further off it stands out more from the block (depth is told apart less finely there)
+        double away = sight.distance(x + 0.5, y + 0.5, z + 0.5);
+        float g = (COVER - 1.0F) / 2.0F + (float) (away * away * 2.0E-6);
+        float x0 = x - g, y0 = y - g, z0 = z - g, x1 = x + 1 + g, y1 = y + 1 + g, z1 = z + 1 + g;
+        // (up, north, south, west, east, by Direction's 3D data value; each wound to face out)
+        if ((open & 2) != 0 && sight.y() > y1) {
+            corner(out, pose, c, x0, y1, z0); corner(out, pose, c, x0, y1, z1); corner(out, pose, c, x1, y1, z1); corner(out, pose, c, x1, y1, z0);
+        }
+        if ((open & 4) != 0 && sight.z() < z0) {
+            corner(out, pose, c, x0, y0, z0); corner(out, pose, c, x0, y1, z0); corner(out, pose, c, x1, y1, z0); corner(out, pose, c, x1, y0, z0);
+        }
+        if ((open & 8) != 0 && sight.z() > z1) {
+            corner(out, pose, c, x0, y0, z1); corner(out, pose, c, x1, y0, z1); corner(out, pose, c, x1, y1, z1); corner(out, pose, c, x0, y1, z1);
+        }
+        if ((open & 16) != 0 && sight.x() < x0) {
+            corner(out, pose, c, x0, y0, z0); corner(out, pose, c, x0, y0, z1); corner(out, pose, c, x0, y1, z1); corner(out, pose, c, x0, y1, z0);
+        }
+        if ((open & 32) != 0 && sight.x() > x1) {
+            corner(out, pose, c, x1, y0, z0); corner(out, pose, c, x1, y1, z0); corner(out, pose, c, x1, y1, z1); corner(out, pose, c, x1, y0, z1);
+        }
+    }
+
+    private static void corner(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, int c, float x, float y, float z) {
+        out.addVertex(pose, x, y, z).setColor(c, c, c, 255).setUv(0.5F, 0.5F);
     }
 
     //? if <1.21.9 {

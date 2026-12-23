@@ -208,4 +208,36 @@ public final class ClientCompat {
         part.setRotation(euler.x, euler.y, euler.z);
         *///?}
     }
+
+    /// What the camera can see this frame, from (x, y, z): to leave out what is off the screen or turned away.
+    public record Sight(double x, double y, double z, double lookX, double lookY, double lookZ, double cos) {
+        /// Whether a block with its middle here could be on the screen (a little more than is).
+        public boolean shows(double bx, double by, double bz) {
+            double dx = bx - this.x, dy = by - this.y, dz = bz - this.z;
+            return dx * this.lookX + dy * this.lookY + dz * this.lookZ > this.cos * Math.sqrt(dx * dx + dy * dy + dz * dz) - 1.5;
+        }
+
+        public double distance(double bx, double by, double bz) {
+            double dx = bx - this.x, dy = by - this.y, dz = bz - this.z;
+            return Math.sqrt(dx * dx + dy * dy + dz * dz);
+        }
+    }
+
+    /// The camera's sight, measured from (ox, oy, oz).
+    public static Sight sight(double ox, double oy, double oz) {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        net.minecraft.client.Camera camera = minecraft.gameRenderer.getMainCamera();
+        //? if >=1.21.11 {
+        /*net.minecraft.world.phys.Vec3 eye = camera.position();
+        org.joml.Vector3fc look = camera.forwardVector();
+        *///?} else {
+        net.minecraft.world.phys.Vec3 eye = camera.getPosition();
+        org.joml.Vector3fc look = camera.getLookVector();
+        //?}
+        // (half as wide again, for sprinting and speed widening the view)
+        double tan = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0) * 1.5;
+        double aspect = minecraft.getWindow().getWidth() / (double) Math.max(1, minecraft.getWindow().getHeight());
+        double cos = 1.0 / Math.sqrt(1.0 + tan * tan * (1.0 + aspect * aspect));
+        return new Sight(eye.x - ox, eye.y - oy, eye.z - oz, look.x(), look.y(), look.z(), cos);
+    }
 }
