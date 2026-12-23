@@ -89,64 +89,62 @@ public final class QuakingGround {
         return COSMIC_FRONT * Math.max(0.0F, 1.0F - front / WAVE_REACH);
     }
 
-    /// The blocks right under the disc rise in a cluster, the strongest: how far round it (blocks), how high in the middle
-    /// with its owner right by, and how steeply it falls off outward.
-    private static final float CENTER_RADIUS = 2.9F;
+    /// The one block right under the disc is always up, this high (blocks, with its owner right by).
     private static final float CENTER_RISE = 0.95F;
-    private static final float CENTER_STEEP = 1.5F;
-    /// Not round: it reaches this much further out some ways, and as much less others (share of its size), those ways
-    /// shifting slowly; and each of its blocks but the one under the disc (always up) slowly rises and sinks on a time
-    /// of its own, flat for about this share of it.
-    private static final float CENTER_UNEVEN = 0.6F;
-    private static final float CENTER_FLAT = 0.4F;
+    /// Round it blocks pop up and sink again at random, by themselves or two or three side by side: how high at most (right
+    /// by the disc; less and less, along this curve, down to nothing this far out, blocks), how long one takes about
+    /// (ticks), and how likely each block is to set one off each time that comes round.
+    private static final float POP_RISE = 0.85F;
+    private static final float POP_REACH = 10.0F;
+    private static final float POP_STEEP = 1.2F;
+    private static final float POP_TIME = 45.0F;
+    private static final float POP_CHANCE = 0.13F;
 
-    /// How high the middle cluster is this many blocks from the disc's own (0 to 1).
-    private static float center(int dx, int dz, int seed, float time) {
-        if (dx == 0 && dz == 0) return 1.0F;
-        float way = (float) Mth.atan2(dz, dx);
-        float lobes = 0.5F * Mth.sin(2.0F * way + seed * 1.7F + time * 0.011F) + 0.3F * Mth.sin(3.0F * way + seed * 2.9F - time * 0.017F)
-                + 0.2F * Mth.sin(5.0F * way + seed * 4.3F + time * 0.007F);
-        float reach = CENTER_RADIUS * (1.0F + CENTER_UNEVEN * lobes), distance = Mth.sqrt(dx * dx + dz * dz);
-        if (distance >= reach) return 0.0F;
-        BlockPos pos = new BlockPos(dx, 0, dz);
-        float turn = picked(pos, seed) * Mth.TWO_PI + time * 0.015F * (0.6F + 0.8F * picked(pos, seed + 1));
-        // (flat while its sine is under this)
-        float flat = -Mth.cos(CENTER_FLAT * Mth.PI);
-        return (float) Math.pow(1.0F - distance / reach, CENTER_STEEP) * Math.max(0.0F, (Mth.sin(turn) - flat) / (1.0F - flat));
-    }
-    /// Smaller ones round it come up and sink again, each in its own time and then somewhere else: how many, how high at
-    /// most (weaker further out), how long one lasts (ticks), how far out they are and how big (blocks, from, to).
-    private static final int CLUSTERS = 7;
-    private static final float CLUSTER_RISE = 0.5F;
-    private static final float CLUSTER_TIME = 70.0F;
-    private static final float CLUSTER_FROM = 4.2F;
-    private static final float CLUSTER_TO = 9.5F;
-    private static final float CLUSTER_SMALL = 1.3F;
-    private static final float CLUSTER_BIG = 2.3F;
-
-    /// One of them now: where (from the disc), how big, how high, and which it is (for how uneven it is).
-    private record Cluster(float x, float z, float size, float high, int which) {
-    }
-
-    private static List<Cluster> clusters(int seed, float time) {
-        List<Cluster> clusters = new ArrayList<>(CLUSTERS);
-        for (int k = 0; k < CLUSTERS; k++) {
-            float turn = time / CLUSTER_TIME * (0.75F + 0.5F * Mth.frac(k * 0.7549F + 0.2F)) + Mth.frac(k * 0.618034F);
-            int which = (int) Math.floor(turn) * 64 + k + seed % 1000 * 7919;
-            float swell = Mth.sin((turn - (float) Math.floor(turn)) * Mth.PI);
-            // (each keeps to its own side of the disc, so they never pile up)
-            float angle = (k + 0.15F + 0.7F * chance(which, 1)) * Mth.TWO_PI / CLUSTERS;
-            float out = Mth.lerp(chance(which, 2), CLUSTER_FROM, CLUSTER_TO);
-            float high = CLUSTER_RISE * (1.0F - 0.5F * out / RADIUS) * (0.6F + 0.4F * chance(which, 3)) * swell * swell;
-            clusters.add(new Cluster(Mth.cos(angle) * out, Mth.sin(angle) * out, Mth.lerp(chance(which, 4), CLUSTER_SMALL, CLUSTER_BIG), high, which));
+    /// How high each block is popped up now, by how far from the disc's own it is (see pop).
+    private static float[][] pops(int seed, float time) {
+        int reach = (int) POP_REACH;
+        float[][] high = new float[reach * 2 + 5][reach * 2 + 5];
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                float distance = Mth.sqrt(dx * dx + dz * dz);
+                if (distance >= POP_REACH) continue;
+                int block = seed * 4096 + (dx + 32) * 64 + dz + 32;
+                float turn = time / (POP_TIME * (0.7F + 0.6F * chance(block, 0))) + chance(block, 1);
+                int which = block * 31 + (int) Math.floor(turn) * 7919;
+                if (chance(which, 2) >= POP_CHANCE) continue;
+                float swell = Mth.sin(Mth.frac(turn) * Mth.PI);
+                float up = POP_RISE * (float) Math.pow(1.0F - distance / POP_REACH, POP_STEEP) * (0.55F + 0.45F * chance(which, 3)) * swell * swell;
+                // (it, and up to two more: each beside the one before, a little lower)
+                int x = dx, z = dz, more = (int) (chance(which, 4) * 3.0F);
+                for (int k = 0; ; k++) {
+                    high[x + reach + 2][z + reach + 2] = Math.max(high[x + reach + 2][z + reach + 2], up);
+                    if (k == more) break;
+                    int way = (int) (chance(which, 5 + k) * 4.0F);
+                    x = x + (way == 0 ? 1 : way == 1 ? -1 : 0);
+                    z = z + (way == 2 ? 1 : way == 3 ? -1 : 0);
+                    up *= 0.65F + 0.35F * chance(which, 7 + k);
+                }
+            }
         }
-        return clusters;
+        return high;
     }
 
-    private static float chance(int which, int what) {
-        double x = Math.sin(which * 12.9898 + what * 37.719) * 43758.5453;
-        return (float) (x - Math.floor(x));
+    /// How high this block is popped up (blocks), so far from the disc's own.
+    private static float pop(float[][] high, int dx, int dz) {
+        if (dx == 0 && dz == 0) return CENTER_RISE;
+        int middle = high.length / 2;
+        return Math.abs(dx) > middle || Math.abs(dz) > middle ? 0.0F : high[dx + middle][dz + middle];
     }
+
+    /// A number from 0 to 1 of its own for each what of each of them.
+    private static float chance(int which, int what) {
+        long h = which * 0x9E3779B97F4A7C15L + what * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return (h >>> 40) / (float) (1L << 24);
+    }
+
     /// The push away from the disc on this client's player (speed added a tick, right by the disc; within how far):
     /// enough that they can't run in, only walk slowly. Each shockwave knocks them back a little on top (outward, up).
     private static final double PUSH = 0.09;
@@ -183,6 +181,8 @@ public final class QuakingGround {
         /// Whether every chunk its quaking blocks can be in was there when they were picked (if not, they are picked
         /// again once those chunks are in).
         boolean blocksWhole;
+        /// Where the disc was when they were picked.
+        BlockPos at = BlockPos.ZERO;
         /// The cracks running out now, each on a time of its own.
         final Crack[] cracks = new Crack[CRACKS];
         int lingering = -1;
@@ -192,6 +192,8 @@ public final class QuakingGround {
         /// The ground past the quaking blocks that the shockwaves lift (see ground), and when it was last looked over.
         List<Cracked> ground = List.of();
         int groundAt = Integer.MIN_VALUE;
+        /// Its blocks as they were last drawn.
+        List<Drawn> drawn = List.of();
         float nearness;
         /// How far the starfield has spread from the disc (eased toward where it should be).
         float cosmicRadius, cosmicRadiusO;
@@ -263,20 +265,15 @@ public final class QuakingGround {
         Quake quake = QUAKES.get(disc.getId());
         float nearness = waiting ? disc.ownerNearness() : 0.0F;
         if (nearness > 0.0F && (quake == null || quake.lingering >= 0)) {
-            quake = start(disc);
+            quake = start(disc, null);
             QUAKES.put(disc.getId(), quake);
         }
         if (quake == null) return;
         if (!quake.blocksWhole && quake.lingering < 0 && disc.tickCount % 10 == 0 && chunksIn(disc.level(), disc.blockPosition(), RADIUS + 1)) {
             // The chunks round it have come in since it started: its quaking blocks picked again, with them
-            unhide(disc.level(), quake);
-            Quake again = start(disc);
-            System.arraycopy(quake.waveAt, 0, again.waveAt, 0, quake.waveAt.length);
-            System.arraycopy(quake.waveNumber, 0, again.waveNumber, 0, quake.waveNumber.length);
-            again.cosmicRadius = quake.cosmicRadius;
-            again.cosmicRadiusO = quake.cosmicRadiusO;
-            QUAKES.put(disc.getId(), again);
-            quake = again;
+            quake = again(disc, quake);
+        } else if (quake.lingering < 0 && changed(disc.level(), quake)) {
+            quake = again(disc, quake);
         }
         // (not needed when the starfield is drawn over the whole screen)
         if (quake.lingering < 0 && !StarfieldPass.active()) findOpen(disc.level(), disc, quake, SLICES);
@@ -479,6 +476,36 @@ public final class QuakingGround {
         return discs;
     }
 
+    /// How far this block is lifted as it was last drawn (blocks; 0 if it isn't): for the outline of the one looked at.
+    public static float lifted(BlockPos pos) {
+        float lift = 0.0F;
+        for (Quake quake : QUAKES.values()) {
+            if (quake.lingering >= 0) continue;
+            for (Drawn block : quake.drawn) if (block.lift() > lift && block.pos().equals(pos)) lift = block.lift();
+        }
+        return lift;
+    }
+
+    /// What the player aims at (from the eye, this way, as far as they reach): a lifted block where it is seen, if that is
+    /// nearer than what was hit.
+    public static net.minecraft.world.phys.HitResult aimed(net.minecraft.world.phys.HitResult hit, net.minecraft.world.phys.Vec3 eye, net.minecraft.world.phys.Vec3 way, double reach) {
+        double nearest = hit == null || hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? reach * reach : Math.min(reach * reach, hit.getLocation().distanceToSqr(eye));
+        net.minecraft.world.phys.Vec3 end = eye.add(way.scale(reach));
+        for (Quake quake : QUAKES.values()) {
+            if (quake.lingering >= 0) continue;
+            for (Drawn block : quake.drawn) {
+                BlockPos pos = block.pos();
+                if (block.lift() < 0.02F || pos.distToCenterSqr(eye) > (reach + 3.0) * (reach + 3.0)) continue;
+                net.minecraft.world.phys.BlockHitResult on = net.minecraft.world.phys.AABB.clip(List.of(new net.minecraft.world.phys.AABB(0.0, block.lift(), 0.0, 1.0, 1.0 + block.lift(), 1.0)), eye, end, pos);
+                if (on == null || on.getLocation().distanceToSqr(eye) >= nearest) continue;
+                nearest = on.getLocation().distanceToSqr(eye);
+                // (the same spot on the block where it really is)
+                hit = new net.minecraft.world.phys.BlockHitResult(on.getLocation().subtract(0.0, block.lift(), 0.0), on.getDirection(), pos, false);
+            }
+        }
+        return hit;
+    }
+
     /// How much of this shockwave's lift is left this far out: less and less, gone nearer or further out by which way out it
     /// is and by the block, differently every wave.
     private static float left(BlockPos middle, BlockPos pos, float distance, int wave) {
@@ -538,7 +565,7 @@ public final class QuakingGround {
             }
             fronts[k] = run - crackWave * CRACK_REPEAT;
         }
-        List<Cluster> clusters = ramp > 0.0F ? clusters(disc.getId(), time) : List.of();
+        float[][] pops = pops(disc.getId() % 1000, time);
         for (Block block : quake.blocks) {
             boolean cosmic = block.distance() < cosmicRadius;
             // Its own flicker: two quicker waves of its own (so no two blocks move quite alike)
@@ -569,16 +596,8 @@ public final class QuakingGround {
                 lift += wave * left(disc.blockPosition(), block.pos(), block.distance(), quake.waveNumber[k]) * high * (float) Math.exp(-off * off);
             }
             if (landed) lift += landing(disc, block.pos(), block.distance(), claim);
-            // The clusters, the strongest under the disc, coming up as its owner closes in, every block moving on its own
-            float up = 0.0F;
-            if (block.distance() < CENTER_RADIUS * (1.0F + CENTER_UNEVEN)) {
-                up = CENTER_RISE * center(block.pos().getX() - disc.blockPosition().getX(), block.pos().getZ() - disc.blockPosition().getZ(), disc.getId() % 1000, time);
-            }
-            for (Cluster cluster : clusters) {
-                float x = block.pos().getX() - disc.blockPosition().getX() - cluster.x(), z = block.pos().getZ() - disc.blockPosition().getZ() - cluster.z();
-                float off = (x * x + z * z) / (cluster.size() * cluster.size());
-                if (off < 1.0F) up = Math.max(up, cluster.high() * (1.0F - off) * (0.55F + 0.45F * picked(block.pos(), cluster.which())));
-            }
+            // Those popping up, and the one under the disc, coming on as its owner closes in, every block moving on its own
+            float up = pop(pops, block.pos().getX() - disc.blockPosition().getX(), block.pos().getZ() - disc.blockPosition().getZ());
             lift += up * ramp * (0.4F + own * 0.6F);
             drawn.add(new Drawn(block.pos(), block.state(), lift, cosmic));
         }
@@ -625,7 +644,13 @@ public final class QuakingGround {
                 }
             }
         }
+        // (one broken or built over since: gone at once, and the ground out there looked over again)
+        if (lifted.values().removeIf(block -> !there(disc.level(), block.pos(), block.state()))) {
+            java.util.Arrays.fill(quake.cracks, null);
+            quake.groundAt = Integer.MIN_VALUE;
+        }
         drawn.addAll(lifted.values());
+        quake.drawn = drawn;
         return drawn;
     }
 
@@ -689,38 +714,94 @@ public final class QuakingGround {
         return (h >>> 40) / (float) (1L << 24);
     }
 
-    private static Quake start(MusicDiscEntity disc) {
+    /// The top of the ground in a column (from at): a full, plain block with air over it (null: none there).
+    private static BlockPos top(Level level, BlockPos at, int dx, int dz) {
+        for (int dy = 1; dy >= -DEPTH; dy--) {
+            BlockPos pos = at.offset(dx, dy, dz);
+            BlockState state = level.getBlockState(pos);
+            if (state.isAir()) continue;
+            return state.getRenderShape() == RenderShape.MODEL && state.isSolidRender(
+                    //? if <1.21.2 {
+                    /*level, pos
+                    *///?}
+            ) && level.getBlockState(pos.above()).isAir() ? pos : null;
+        }
+        return null;
+    }
+
+    /// Whether any of its quaking blocks was broken, changed or built over since they were picked, or a new one is there.
+    private static boolean changed(Level level, Quake quake) {
+        int found = 0;
+        for (int dx = -RADIUS; dx <= RADIUS; dx++) {
+            for (int dz = -RADIUS; dz <= RADIUS; dz++) {
+                if (dx * dx + dz * dz > RADIUS * RADIUS + 1) continue;
+                BlockPos pos = top(level, quake.at, dx, dz);
+                if (pos == null) continue;
+                Integer index = quake.quaking.get(pos.asLong());
+                if (index == null || quake.blocks.get(index).state() != level.getBlockState(pos)) return true;
+                found++;
+            }
+        }
+        return found != quake.blocks.size();
+    }
+
+    /// Its quaking blocks picked again, as the ground is now, everything else going on as it was.
+    private static Quake again(MusicDiscEntity disc, Quake quake) {
+        Quake again = start(disc, quake);
+        System.arraycopy(quake.waveAt, 0, again.waveAt, 0, quake.waveAt.length);
+        System.arraycopy(quake.waveNumber, 0, again.waveNumber, 0, quake.waveNumber.length);
+        again.cosmicRadius = quake.cosmicRadius;
+        again.cosmicRadiusO = quake.cosmicRadiusO;
+        again.nearness = quake.nearness;
+        QUAKES.put(disc.getId(), again);
+        // (those that aren't quaking any more go back into the terrain)
+        for (Block block : quake.blocks) if (!again.quaking.containsKey(block.pos().asLong())) HIDDEN.remove(block.pos().asLong());
+        dirty(disc.level(), quake);
+        return again;
+    }
+
+    /// Whether this block is still there, with nothing built over it.
+    private static boolean there(Level level, BlockPos pos, BlockState state) {
+        return level.getBlockState(pos) == state && level.getBlockState(pos.above()).isAir();
+    }
+
+    /// A disc's quaking blocks picked (before: as they were until now, if they are being picked again).
+    private static Quake start(MusicDiscEntity disc, Quake before) {
         Quake quake = new Quake();
         Level level = disc.level();
-        BlockPos at = disc.blockPosition();
+        BlockPos at = before == null ? disc.blockPosition() : before.at;
+        quake.at = at;
         RandomSource random = RandomSource.create(disc.getId() * 31L + level.getGameTime());
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             for (int dz = -RADIUS; dz <= RADIUS; dz++) {
                 if (dx * dx + dz * dz > RADIUS * RADIUS + 1) continue;
-                // The top of the ground there: a full, plain block with air over it
-                for (int dy = 1; dy >= -DEPTH; dy--) {
-                    BlockPos pos = at.offset(dx, dy, dz);
-                    BlockState state = level.getBlockState(pos);
-                    if (state.isAir()) continue;
-                    if (state.getRenderShape() == RenderShape.MODEL && state.isSolidRender(
-                            //? if <1.21.2 {
-                            /*level, pos
-                            *///?}
-                    ) && level.getBlockState(pos.above()).isAir()) {
-                        quake.blocks.add(new Block(pos.immutable(), state, Mth.sqrt(dx * dx + dz * dz),
-                                0.08F + random.nextFloat() * 0.15F, random.nextFloat() * Mth.TWO_PI,
-                                0.17F + random.nextFloat() * 0.2F, random.nextFloat() * Mth.TWO_PI,
-                                TURN_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI,
-                                COSMIC_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI));
-                    }
-                    break;
-                }
+                BlockPos pos = top(level, at, dx, dz);
+                if (pos == null) continue;
+                BlockState state = level.getBlockState(pos);
+                Block block = new Block(pos, state, Mth.sqrt(dx * dx + dz * dz),
+                        0.08F + random.nextFloat() * 0.15F, random.nextFloat() * Mth.TWO_PI,
+                        0.17F + random.nextFloat() * 0.2F, random.nextFloat() * Mth.TWO_PI,
+                        TURN_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI,
+                        COSMIC_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI);
+                // (one that was there already goes on moving as it did)
+                Integer was = before == null ? null : before.quaking.get(pos.asLong());
+                quake.blocks.add(was != null && before.blocks.get(was).state() == state ? before.blocks.get(was) : block);
             }
         }
         for (Block block : quake.blocks) HIDDEN.add(block.pos().asLong());
         quake.blocksWhole = chunksIn(level, at, RADIUS + 1);
         for (int k = 0; k < quake.blocks.size(); k++) quake.quaking.put(quake.blocks.get(k).pos().asLong(), k);
-        if (!StarfieldPass.active()) findOpen(level, disc, quake, Integer.MAX_VALUE);
+        if (before != null && !before.open.isEmpty()) {
+            // (what the starfield is over: as it was, but for what changed; gone through again over the next ticks)
+            for (Open open : before.open) {
+                Integer index = quake.quaking.get(open.pos().asLong());
+                if (!level.getBlockState(open.pos()).isAir()) quake.open.add(new Open(open.pos(), open.faces(), index == null ? -1 : index));
+            }
+            for (int k = 0; k < quake.blocks.size(); k++) {
+                BlockPos pos = quake.blocks.get(k).pos();
+                if (!before.quaking.containsKey(pos.asLong()) && before.open.stream().noneMatch(open -> open.pos().equals(pos))) quake.open.add(new Open(pos, 63, k));
+            }
+        } else if (!StarfieldPass.active()) findOpen(level, disc, quake, Integer.MAX_VALUE);
         dirty(level, quake);
         return quake;
     }
