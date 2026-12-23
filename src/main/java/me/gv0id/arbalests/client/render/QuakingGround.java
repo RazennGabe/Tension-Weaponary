@@ -17,24 +17,38 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /// The ground round a new Cosmic Disc waiting for its owner quakes as they come near: the top blocks of the ground
 /// round it are taken out of the terrain (see SectionCompilerMixin) and drawn by the disc instead (see
-/// MusicDiscEntityRenderer), each bobbing up a little on its own, all jumping up together with each of its shockwaves.
-/// Purely visual, on this client.
+/// MusicDiscEntityRenderer). Some of them at a time, changing as it goes, bob up a little each on its own; each of
+/// its shockwaves runs out through the ground as a wave, lifting the blocks it passes (not every one). Looking at the
+/// disc shakes the camera a little, a shockwave more. Purely visual, on this client.
 public final class QuakingGround {
     /// Blocks taken out of the terrain (BlockPos#asLong), read by the threads that build chunk meshes.
     public static final Set<Long> HIDDEN = ConcurrentHashMap.newKeySet();
     private static final Map<Integer, Quake> QUAKES = new HashMap<>();
 
-    /// How far round the disc the ground quakes (blocks), how far down from it the ground is looked for.
-    private static final int RADIUS = 3;
+    /// How far round the disc the ground quakes (blocks; its island reaches 7), how far down the ground is looked for.
+    private static final int RADIUS = 7;
     private static final int DEPTH = 3;
-    /// A block's own bobbing (blocks, with its owner right by it) and a shockwave's jump (blocks) and length (ticks).
-    private static final float JITTER = 0.07F;
-    private static final float WAVE = 0.28F;
-    private static final float WAVE_TICKS = 12.0F;
+    /// A block's own bobbing at most (blocks, with its owner right by it); how slowly blocks take turns at it (a
+    /// block's turn comes round every 2π / this ticks, give or take) and how much of the time one has a turn.
+    private static final float JITTER = 0.08F;
+    private static final float TURN_SPEED = 0.025F;
+    private static final float TURN_SHARE = 0.35F;
+    /// A shockwave's wave through the ground: how high (blocks, at most), how fast it runs out (blocks a tick), how
+    /// wide it is (blocks) and the share of blocks it lifts.
+    private static final float WAVE = 0.3F;
+    private static final float WAVE_SPEED = 0.45F;
+    private static final float WAVE_WIDTH = 1.1F;
+    private static final float WAVE_SHARE = 0.65F;
     /// Ticks the copies are still drawn after the blocks go back into the terrain (until its mesh is rebuilt).
     private static final int LINGER = 20;
+    /// The camera shake looking at the disc (degrees: far, right by it) and with a shockwave; within how far.
+    private static final float LOOK_SHAKE = 0.06F;
+    private static final float LOOK_SHAKE_NEAR = 0.18F;
+    private static final float WAVE_SHAKE = 0.15F;
+    private static final float WAVE_SHAKE_NEAR = 0.7F;
+    private static final double SHAKE_RANGE = 24.0;
 
-    public record Block(BlockPos pos, BlockState state, float speed, float phase, float speed2, float phase2) {
+    public record Block(BlockPos pos, BlockState state, float distance, float speed, float phase, float speed2, float phase2, float turnSpeed, float turnPhase) {
     }
 
     /// A block as drawn now: where it is and how far up.
@@ -44,27 +58,40 @@ public final class QuakingGround {
     private static final class Quake {
         final List<Block> blocks = new ArrayList<>();
         int lingering = -1;
-        long waveAt = Long.MIN_VALUE;
-        int heardWaves = -1;
+        /// The last few shockwaves: when each went off and which it was (to pick the blocks it lifts).
+        final long[] waveAt = {Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE, Long.MIN_VALUE};
+        final int[] waveNumber = new int[4];
         float nearness;
     }
+
+    private static final Map<Integer, Integer> HEARD_WAVES = new HashMap<>();
 
     private QuakingGround() {
     }
 
     /// Each client tick of a disc.
     public static void tick(MusicDiscEntity disc) {
+        boolean waiting = disc.isAlive() && disc.isInert() && disc.isCosmicDisc();
+        Integer heard = HEARD_WAVES.get(disc.getId());
+        int waves = disc.restingWaveCount();
+        boolean waved = waiting && heard != null && waves != heard;
+        if (waiting) HEARD_WAVES.put(disc.getId(), waves);
+        if (waiting) shake(disc, waved);
+
         Quake quake = QUAKES.get(disc.getId());
-        float nearness = disc.isAlive() && disc.isInert() && disc.isCosmicDisc() ? disc.ownerNearness() : 0.0F;
+        float nearness = waiting ? disc.ownerNearness() : 0.0F;
         if (nearness > 0.0F && (quake == null || quake.lingering >= 0)) {
             quake = start(disc);
             QUAKES.put(disc.getId(), quake);
         }
         if (quake == null) return;
         quake.nearness = nearness;
-        int waves = disc.restingWaveCount();
-        if (quake.heardWaves >= 0 && waves != quake.heardWaves) quake.waveAt = disc.level().getGameTime();
-        quake.heardWaves = waves;
+        if (waved) {
+            System.arraycopy(quake.waveAt, 0, quake.waveAt, 1, quake.waveAt.length - 1);
+            System.arraycopy(quake.waveNumber, 0, quake.waveNumber, 1, quake.waveNumber.length - 1);
+            quake.waveAt[0] = disc.level().getGameTime();
+            quake.waveNumber[0] = waves;
+        }
         if (nearness <= 0.0F && quake.lingering < 0) {
             // Owner gone off: the blocks go back into the terrain (drawn still a moment, until it is rebuilt)
             unhide(disc.level(), quake);
@@ -73,8 +100,23 @@ public final class QuakingGround {
         if (quake.lingering >= 0 && quake.lingering-- == 0) QUAKES.remove(disc.getId());
     }
 
+    /// A little shake while this client looks at the disc, more with a shockwave; less the further it is.
+    private static void shake(MusicDiscEntity disc, boolean waved) {
+        net.minecraft.client.player.LocalPlayer player = Minecraft.getInstance().player;
+        if (player == null) return;
+        double distance = player.distanceTo(disc);
+        if (distance > SHAKE_RANGE) return;
+        float close = (float) (1.0 - distance / SHAKE_RANGE);
+        if (waved) CameraShake.offer(Mth.lerp(close, WAVE_SHAKE, WAVE_SHAKE_NEAR), 0.45F);
+        else if (disc.tickCount % 4 == 0 && CameraShake.inView(disc.getX(), disc.getY() + MusicDiscEntity.RENDER_HEIGHT, disc.getZ())
+                && player.hasLineOfSight(disc)) {
+            CameraShake.offer(Mth.lerp(close, LOOK_SHAKE, LOOK_SHAKE_NEAR), 0.3F);
+        }
+    }
+
     /// The disc is gone from this client.
     public static void forget(MusicDiscEntity disc) {
+        HEARD_WAVES.remove(disc.getId());
         Quake quake = QUAKES.remove(disc.getId());
         if (quake != null && quake.lingering < 0) unhide(disc.level(), quake);
     }
@@ -83,29 +125,55 @@ public final class QuakingGround {
     public static List<Drawn> drawn(MusicDiscEntity disc, float partialTick) {
         Quake quake = QUAKES.get(disc.getId());
         if (quake == null) return List.of();
-        float time = disc.level().getGameTime() + partialTick;
-        float since = time - quake.waveAt;
-        float wave = since >= 0.0F && since < WAVE_TICKS ? Mth.sin((float) Math.PI * since / WAVE_TICKS) * WAVE * (0.5F + quake.nearness) : 0.0F;
-        float jitter = quake.lingering >= 0 ? 0.0F : JITTER * quake.nearness;
         List<Drawn> drawn = new ArrayList<>(quake.blocks.size());
+        if (quake.lingering >= 0) {
+            for (Block block : quake.blocks) drawn.add(new Drawn(block.pos(), block.state(), 0.0F));
+            return drawn;
+        }
+        float time = disc.level().getGameTime() + partialTick;
+        float jitter = JITTER * quake.nearness;
+        float wave = WAVE * (0.5F + quake.nearness);
         for (Block block : quake.blocks) {
-            // Its own bobbing: two slow waves of its own, up only (down would open the ground)
+            // Its turn at bobbing: a slow wave of its own, only its top part counts (so a few at a time, taking turns)
+            float turn = Mth.sin(time * block.turnSpeed() + block.turnPhase());
+            float on = Mth.clamp((turn - (1.0F - 2.0F * TURN_SHARE)) / (2.0F * TURN_SHARE) * 2.0F, 0.0F, 1.0F);
+            // Its own bobbing: two quicker waves of its own, up only (down would open the ground)
             float own = 0.5F + 0.25F * Mth.sin(time * block.speed() + block.phase()) + 0.25F * Mth.sin(time * block.speed2() + block.phase2());
-            drawn.add(new Drawn(block.pos(), block.state(), quake.lingering >= 0 ? 0.0F : own * jitter + wave));
+            float lift = on * on * own * jitter;
+            // The shockwaves running out through the ground
+            for (int k = 0; k < quake.waveAt.length; k++) {
+                float since = time - quake.waveAt[k];
+                if (quake.waveAt[k] == Long.MIN_VALUE || since < 0.0F) continue;
+                float off = (block.distance() - since * WAVE_SPEED) / WAVE_WIDTH;
+                if (off < -3.0F || off > 3.0F) continue;
+                if (picked(block.pos(), quake.waveNumber[k]) > WAVE_SHARE) continue;
+                float fade = 1.0F - block.distance() / (RADIUS + 2.0F);
+                lift += wave * fade * (float) Math.exp(-off * off);
+            }
+            drawn.add(new Drawn(block.pos(), block.state(), lift));
         }
         return drawn;
+    }
+
+    /// A number from 0 to 1 of its own for a block in a shockwave (the blocks under the share are lifted by it).
+    private static float picked(BlockPos pos, int wave) {
+        long h = pos.asLong() * 0x9E3779B97F4A7C15L + wave * 0xC2B2AE3D27D4EB4FL;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return (h >>> 40) / (float) (1L << 24);
     }
 
     private static Quake start(MusicDiscEntity disc) {
         Quake quake = new Quake();
         Level level = disc.level();
         BlockPos at = disc.blockPosition();
-        RandomSource random = RandomSource.create(disc.getId());
+        RandomSource random = RandomSource.create(disc.getId() * 31L + level.getGameTime());
         for (int dx = -RADIUS; dx <= RADIUS; dx++) {
             for (int dz = -RADIUS; dz <= RADIUS; dz++) {
                 if (dx * dx + dz * dz > RADIUS * RADIUS + 1) continue;
                 // The top of the ground there: a full, plain block with air over it
-                for (int dy = 0; dy >= -DEPTH; dy--) {
+                for (int dy = 1; dy >= -DEPTH; dy--) {
                     BlockPos pos = at.offset(dx, dy, dz);
                     BlockState state = level.getBlockState(pos);
                     if (state.isAir()) continue;
@@ -114,8 +182,10 @@ public final class QuakingGround {
                             /*level, pos
                             *///?}
                     ) && level.getBlockState(pos.above()).isAir()) {
-                        quake.blocks.add(new Block(pos.immutable(), state, 0.05F + random.nextFloat() * 0.15F, random.nextFloat() * Mth.TWO_PI,
-                                0.11F + random.nextFloat() * 0.2F, random.nextFloat() * Mth.TWO_PI));
+                        quake.blocks.add(new Block(pos.immutable(), state, Mth.sqrt(dx * dx + dz * dz),
+                                0.08F + random.nextFloat() * 0.15F, random.nextFloat() * Mth.TWO_PI,
+                                0.17F + random.nextFloat() * 0.2F, random.nextFloat() * Mth.TWO_PI,
+                                TURN_SPEED * (0.6F + random.nextFloat() * 0.8F), random.nextFloat() * Mth.TWO_PI));
                     }
                     break;
                 }

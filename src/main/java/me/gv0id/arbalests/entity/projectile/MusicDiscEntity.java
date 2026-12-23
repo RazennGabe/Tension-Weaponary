@@ -1314,10 +1314,12 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             return;
         }
         if (--this.restingWaveIn > 0) return;
-        this.restingWaveIn = Math.round(Mth.lerp(near, RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
-        Vec3 at = this.position().add(0.0, RENDER_HEIGHT, 0.0);
-        this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.6F), 0xFFFFFF);
-        this.cueShake();
+        // Coming on quicker and quicker as its owner gets nearer
+        this.restingWaveIn = Math.round(Mth.lerp((float) Math.sqrt(near), RESTING_WAVE_FAR, RESTING_WAVE_NEAR));
+        // Flat on the ground under it (at the disc's height it seemed to lift off as it spread)
+        Vec3 at = this.position().add(0.0, 0.04, 0.0);
+        // (the screen shake with it is the client's, see QuakingGround)
+        this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), at, RESTING_WAVE_SIZE * (0.6F + near * 0.9F), 0xFFFFFF);
         this.getEntityData().set(RESTING_WAVES, this.getEntityData().get(RESTING_WAVES) + 1);
         this.endFlashSound(0.3F + near * 0.5F);
     }
@@ -1335,7 +1337,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// How near its owner has to be for a resting Cosmic Disc to stir (blocks).
     private static final double OWNER_NEAR = 24.0;
     private static final int RESTING_WAVE_FAR = 80;
-    private static final int RESTING_WAVE_NEAR = 25;
+    private static final int RESTING_WAVE_NEAR = 14;
     private static final float RESTING_WAVE_SIZE = 1.5F;
 
     /// A cosmic disc sets off cosmic sonic booms now and then as it flies.
