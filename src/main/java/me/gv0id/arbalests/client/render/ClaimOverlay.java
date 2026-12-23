@@ -239,20 +239,32 @@ public final class ClaimOverlay {
     *///?} else {
     private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale) {
     //?}
-        // The innermost circle still closing: its colour within it, the next one's coming on all round it
-        int inner = -1;
-        while (inner < CosmicClaim.LAYERS && CosmicClaim.layer(t, inner) <= 0.0F) inner++;
-        if (inner >= CosmicClaim.LAYERS) return;
-        double r = CosmicClaim.layer(t, inner) * scale;
-        int within = CosmicClaim.filter(inner), round = CosmicClaim.mix(within, CosmicClaim.filter(inner + 1), CosmicClaim.layerShows(t, inner + 1));
+        // From the innermost circle still closing out: each one's colour within it, up to the one inside it
+        int k = -1;
+        while (k < CosmicClaim.LAYERS && CosmicClaim.layer(t, k) <= 0.0F) k++;
+        if (k >= CosmicClaim.LAYERS) return;
         // (to past the furthest corner)
-        double all = Math.abs(cx) + Math.abs(cy) + width + height;
-        if (within != 0xFFFFFF) circle(graphics, width, height, cx, cy, Math.min(r, all), 0.0, 0xFF000000 | within, false);
-        if (round != 0xFFFFFF) circle(graphics, width, height, cx, cy, all, r, 0xFF000000 | round, false);
-        // The colours turned round, the same way
-        boolean turned = inner == CosmicClaim.INVERTS;
-        float turning = inner + 1 == CosmicClaim.INVERTS ? CosmicClaim.layerShows(t, inner + 1) : turned ? 1.0F - CosmicClaim.layerShows(t, inner + 1) : 0.0F;
-        if (turned) circle(graphics, width, height, cx, cy, Math.min(r, all), 0.0, 0xFFFFFFFF, true);
-        if (turning > 0.0F) circle(graphics, width, height, cx, cy, all, r, 0xFF000000 | CosmicClaim.mix(0, 0xFFFFFF, turning), true);
+        double all = Math.abs(cx) + Math.abs(cy) + width + height, hole = 0.0;
+        while (true) {
+            double r = Math.min(all, CosmicClaim.layer(t, k) * scale);
+            ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS ? 1.0F : 0.0F);
+            hole = r;
+            if (k + 1 >= CosmicClaim.LAYERS || t <= CosmicClaim.shellCloses(k + 1)) break;
+            k++;
+        }
+        // All round the outermost, the next one's colour coming on
+        float next = CosmicClaim.layerShows(t, k + 1);
+        ring(graphics, width, height, cx, cy, all, hole, CosmicClaim.mix(CosmicClaim.filter(k), CosmicClaim.filter(k + 1), next),
+                k == CosmicClaim.INVERTS ? 1.0F - next : k + 1 == CosmicClaim.INVERTS ? next : 0.0F);
+    }
+
+    /// A ring of a colour (as a filter), its colours turned round this much (0 to 1).
+    //? if >=26.1 {
+    /*private static void ring(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned) {
+    *///?} else {
+    private static void ring(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned) {
+    //?}
+        if (colour != 0xFFFFFF) circle(graphics, width, height, cx, cy, r, hole, 0xFF000000 | colour, false);
+        if (turned > 0.0F) circle(graphics, width, height, cx, cy, r, hole, 0xFF000000 | CosmicClaim.mix(0, 0xFFFFFF, turned), true);
     }
 }

@@ -68,7 +68,7 @@ pre{background:#0a0711;border:1px solid var(--line);border-radius:8px;padding:10
 <span style="--c:#1f8a43">Green shell</span><span style="--c:#5a1a7a">Purple shell</span><span style="--c:#fff">Reverse colours</span><span style="--c:#0e5a22">Dark green shell</span>
 <span style="--c:#fff">Bloom rims</span><span style="--c:#000;outline:1px solid #555">Umbra</span><span style="--c:var(--stone)">Lifted blocks (brighter = higher)</span>
 </div>
-<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Only two colours are ever seen, the Veil counting as one: the one closing, and the next round it, which fades in as that one goes from 2X to X, and sets off itself once it has closed. Before the click, nearness comes from how far the dot is from the disc.</p>
+<p class="note">The Veil and the shells are circles on your screen (the view under the map): they take up as much of it wherever you stand, only getting smaller from far off. Two circles close at once: each sets off as the one before is halfway, and the next colour fades in all round the outer one. Before the click, nearness comes from how far the dot is from the disc.</p>
 </section>
 <aside>
 <div id="params"></div>
@@ -93,13 +93,13 @@ const P = [
   ['FADE_TIME','Settle length',1,100,1,30,'CosmicClaim']]],
  ['Veil, Core and shells', [
   ['SIZE','X: Core and Veil spread to (shells start at 2X)',4,200,1,80,'CosmicClaim'],
-  ['SECOND_GROW','Veil spread time',1,120,1,8,'CosmicClaim'],
+  ['SECOND_GROW','Veil spread time',1,120,1,16,'CosmicClaim'],
   ['CORE_AHEAD','Core ahead of the Veil by',0,30,0.5,8,'CosmicClaim'],
-  ['CLOSING','Veil closing time (on the ground)',5,150,1,22,'CosmicClaim'],
-  ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,30,'CosmicClaim'],
+  ['CLOSING','Veil closing time (on the ground)',5,150,1,14,'CosmicClaim'],
+  ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,19,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['SHELL_TIME','Closing time of every circle (the rest colours stay)',1,12,0.5,8,'CosmicClaim'],
-  ['SHELL_STAYS','Each colour stays this much of the last one\'s time',0.3,0.99,0.01,0.85,'CosmicClaim'],
+  ['SHELL_TIME','Closing time of every circle',1,30,0.5,8,'CosmicClaim'],
+  ['SHELL_NEXT','Next circle sets off after (half of that: two at once)',1,30,0.5,4,'CosmicClaim'],
   ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,2.1,'CosmicClaim'],
   ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
@@ -143,7 +143,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {CORE_CLOSING: [42, 56, 80, 90], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 7], SECOND_GROW: [12, 14, 16, 24, 30], CLOSING: [30, 40, 50, 60], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {CORE_CLOSING: [30, 42, 56, 80, 90], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08], CRACK_FADE: [6], CRACK_SPEED: [0.3], CRACK_REPEAT: [20], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [60, 80, 114, 120, 140], SHELL_TIME: [4, 7], SECOND_GROW: [8, 12, 14, 24, 30], CLOSING: [22, 30, 40, 50, 60], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -165,7 +165,7 @@ const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
 const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
-const shellCloses = k => (k + 1) * V.SHELL_TIME + Math.max(0, V.LAND - 5 * V.SHELL_TIME) * (1 - Math.pow(V.SHELL_STAYS, k + 1)) / (1 - Math.pow(V.SHELL_STAYS, 4));
+const shellCloses = k => V.LAND - V.SHELL_TIME - (3 - k) * V.SHELL_NEXT;
 const shellClosed = (t, k) => Math.max(0, Math.min(1, (t - shellCloses(k)) / V.SHELL_TIME));
 const veil = t => t < 0 ? 0 : t < shellCloses(0) ? V.SIZE * rising(Math.min(1, t / V.SECOND_GROW)) : V.SIZE * closing((t - shellCloses(0)) / V.CLOSING);
 const layerShows = (t, k) => Math.min(1, shellClosed(t, k - 1) / halved());
@@ -325,18 +325,17 @@ function draw() {
  e.fillStyle = '#e04cff'; e.fillRect(ex - 0.4 * view, ey - 0.08 * view, 0.8 * view, Math.max(3, 0.16 * view));
  if (tt >= 0 && tt < V.LAND) {
   const px = Math.min(V.SCREEN * Math.hypot(ew, eh) / 2 / V.SIZE, view);
-  // (only two ever seen: the innermost still closing, and the next coming on all round it)
+  // (from the innermost still closing out, then the next one's colour coming on all round)
   let k = -1; while (k < 4 && layer(tt, k) <= 0) k++;
   const white = [255, 255, 255], of = i => i < 0 || i > 3 ? white : mix(white, cols[i], V.LAYER_STRENGTH);
   if (k < 4) {
-   const r = layer(tt, k) * px, all = ew + eh, fill = (c, path, how = 'multiply') => { e.save(); e.beginPath(); path(); e.clip('evenodd'); e.globalCompositeOperation = how; e.fillStyle = `rgb(${c})`; e.fillRect(0, 0, ew, eh); e.restore(); };
-   fill(of(k), () => e.arc(ex, ey, r, 0, 2 * Math.PI));
-   const round = () => { e.rect(-all, -all, 3 * all, 3 * all); e.moveTo(ex + r, ey); e.arc(ex, ey, r, 0, 2 * Math.PI); };
-   fill(mix(of(k), of(k + 1), layerShows(tt, k + 1)), round);
-   // (the colours turned round, the same way)
-   const turning = k + 1 === 2 ? layerShows(tt, 2) : k === 2 ? 1 - layerShows(tt, 3) : 0;
-   if (k === 2) fill(white, () => e.arc(ex, ey, r, 0, 2 * Math.PI), 'exclusion');
-   if (turning > 0) fill(mix([0, 0, 0], white, turning), round, 'exclusion');
+   const all = 2 * (ew + eh);
+   const ring = (r, hole, c, turned) => { for (const [col, how, on] of [[c, 'multiply', true], [mix([0, 0, 0], white, turned), 'exclusion', turned > 0]]) if (on) {
+    e.save(); e.beginPath(); e.arc(ex, ey, r, 0, 2 * Math.PI); e.closePath(); e.moveTo(ex + hole, ey); e.arc(ex, ey, hole, 0, 2 * Math.PI); e.clip('evenodd'); e.globalCompositeOperation = how; e.fillStyle = `rgb(${col})`; e.fillRect(0, 0, ew, eh); e.restore(); } };
+   let hole = 0;
+   for (;; k++) { const r = layer(tt, k) * px; ring(r, hole, of(k), k === 2 ? 1 : 0); hole = r; if (k + 1 > 3 || tt <= shellCloses(k + 1)) break; }
+   const next = layerShows(tt, k + 1);
+   ring(all, hole, mix(of(k), of(k + 1), next), k === 2 ? 1 - next : k + 1 === 2 ? next : 0);
   }
  }
  e.fillStyle = '#fff'; e.font = '12px Outfit'; e.fillText('your screen', 10, 16);
