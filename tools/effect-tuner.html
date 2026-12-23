@@ -123,11 +123,11 @@ const P = [
   ['CENTER_RADIUS','Centre rise radius',0,8,0.1,2.6,'QuakingGround'],
   ['CENTER_RISE','Centre rise height',0,2,0.05,0.7,'QuakingGround'],
   ['CRACK_REACH','How far cracks run',5,160,1,80,'QuakingGround'],
-  ['CRACKS','Cracks (each on its own time)',0,24,1,18,'QuakingGround'],
+  ['CRACKS','Cracks (each on its own time)',0,24,1,7,'QuakingGround'],
   ['CRACK_WANDER','Wander',0,2,0.05,0.35,'QuakingGround'],
-  ['CRACK_BRANCHES','Branch chance per step (far out)',0,0.5,0.002,0.012,'QuakingGround'],
-  ['CRACK_BRANCHES_NEAR','Branch chance per step (right by the disc)',0,1,0.01,0.25,'QuakingGround'],
-  ['CRACK_NEAR','Extra branches within about (blocks)',1,40,0.5,7,'QuakingGround'],
+  ['CRACK_BRANCHES','Branch chance per step (far out)',0,0.5,0.002,0.006,'QuakingGround'],
+  ['CRACK_BRANCHES_NEAR','Branch chance per step (right by the disc)',0,1,0.01,0.35,'QuakingGround'],
+  ['CRACK_NEAR','Extra branches within about (blocks)',1,40,0.5,5,'QuakingGround'],
   ['CRACK_BRANCH_STRENGTH','Branch strength',0,1,0.05,0.7,'QuakingGround'],
   ['CRACK_FADE','Fade distance',1,60,0.5,40,'QuakingGround'],
   ['CRACK_LIFT','Crack wave lift',0,2,0.05,0.45,'QuakingGround'],
@@ -147,7 +147,7 @@ const D = {}; P.forEach(([, list]) => list.forEach(p => D[p[0]] = p[5]));
 let V = {...D};
 // Only what was changed here is kept, so new defaults show. (What an older copy of this page kept was everything: its
 // defaults back then are dropped)
-const PAST = {CRACKS: [5, 12], CRACK_REACH: [48], SHOCK_TIME: [12], SHOCK_SIZE: [32], SHOCK_THICK: [5], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08, 0.05], CRACK_FADE: [6, 24], CRACK_SPEED: [0.3], CRACK_REPEAT: [20, 52], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
+const PAST = {CRACKS: [5, 12, 18], CRACK_REACH: [48], SHOCK_TIME: [12], SHOCK_SIZE: [32], SHOCK_THICK: [5], SIZE: [32], CORE_AHEAD: [3], CRACK_WANDER: [0.5], CRACK_BRANCHES: [0.08, 0.05, 0.03, 0.012], CRACK_BRANCHES_NEAR: [0.3, 0.25], CRACK_NEAR: [7], CRACK_FADE: [6, 24], CRACK_SPEED: [0.3], CRACK_REPEAT: [20, 52], SPEED: [1.2, 1.9], MAX_RADIUS: [48, 96, 200], FADING: [20], LAND: [40, 60, 80, 114, 120, 140], SHELL_TIME: [4, 7, 8, 10, 13], SHELL_NEXT: [4, 5, 0.5], SECOND_GROW: [9, 10, 12, 14, 16, 24, 30], CLOSE_K: [4], SHELL_K: [-2.1, -1.2], SCREEN: [0.5]};
 try {
  const old = JSON.parse(localStorage.getItem('cosmic-tuner') || 'null'), kept = JSON.parse(localStorage.getItem('cosmic-tuner-changed') || 'null');
  if (kept) { for (const k in kept) if (k in V) V[k] = kept[k]; }
@@ -158,7 +158,7 @@ try {
 const $ = id => document.getElementById(id);
 $('params').innerHTML = P.map(([g, list], i) => `<details ${i < 3 ? 'open' : ''}><summary>${g}</summary>${list.map(([k, l, mn, mx, st]) =>
  `<label>${l}<output id="o-${k}"></output><input type="range" id="p-${k}" min="${mn}" max="${mx}" step="${st}" value="${V[k]}"></label>`).join('')}</details>`).join('');
-const fmt = (k, v) => Number.isInteger(+(P.flatMap(p => p[1]).find(p => p[0] === k)[4])) ? String(Math.round(v)) : (+v).toFixed(2).replace(/\.?0+$/, '');
+const fmt = (k, v) => Number.isInteger(+(P.flatMap(p => p[1]).find(p => p[0] === k)[4])) ? String(Math.round(v)) : (+v).toFixed(3).replace(/\.?0+$/, '');
 const sync = () => { for (const k in V) { $('o-' + k).textContent = fmt(k, V[k]); } writeOut(); save(); cracks = null; draw(); };
 document.querySelectorAll('[id^=p-]').forEach(e => e.addEventListener('input', () => { V[e.id.slice(2)] = +e.value; sync(); }));
 const save = () => { try { localStorage.setItem('cosmic-tuner-changed', JSON.stringify(Object.fromEntries(Object.entries(V).filter(([k, v]) => v !== D[k])))); } catch (e) {} };
@@ -212,7 +212,7 @@ function makeCrack(w, k) {
    if (!there || there[0] > along) map.set(key, [along, Math.max(here, there ? there[1] : 0)]);
    pts.push([x, z]);
    const close = Math.exp(-along / V.CRACK_NEAR);
-   if (depth < 2 && rnd() < V.CRACK_BRANCHES + (V.CRACK_BRANCHES_NEAR - V.CRACK_BRANCHES) * close) crack(x, z, h + (0.5 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), along, str * V.CRACK_BRANCH_STRENGTH, (len - w) * (0.95 - 0.7 * close), depth + 1);
+   if (depth < 2 && rnd() < V.CRACK_BRANCHES + (V.CRACK_BRANCHES_NEAR - V.CRACK_BRANCHES) * close) crack(x, z, h + (0.5 + rnd() * 0.5) * (rnd() < 0.5 ? 1 : -1), along, str * V.CRACK_BRANCH_STRENGTH, (len - w) * (0.95 - 0.87 * close), depth + 1);
   }
   lines.push([pts, str]);
  };

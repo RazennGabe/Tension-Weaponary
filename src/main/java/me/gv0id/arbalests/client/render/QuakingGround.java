@@ -528,7 +528,7 @@ public final class QuakingGround {
             float close = (float) Math.exp(-along / CRACK_NEAR);
             if (depth < 2 && random.nextFloat() < Mth.lerp(close, CRACK_BRANCHES, CRACK_BRANCHES_NEAR)) {
                 float turn = (0.5F + random.nextFloat() * 0.5F) * (random.nextBoolean() ? 1.0F : -1.0F);
-                crack(cracks, random, x, z, heading + turn, along, strength * CRACK_BRANCH_STRENGTH, (length - walked) * Mth.lerp(close, 0.95F, 0.25F), depth + 1);
+                crack(cracks, random, x, z, heading + turn, along, strength * CRACK_BRANCH_STRENGTH, (length - walked) * Mth.lerp(close, 0.95F, 0.08F), depth + 1);
             }
         }
     }
@@ -542,12 +542,12 @@ public final class QuakingGround {
     /// The cracks: how many run out, how much they wander (radians a step), the chance a step branches, how much weaker
     /// a branch is, and how far out a crack is down to a third (blocks). Their wave: how high (blocks, at most), how
     /// fast it runs out (blocks a tick), how wide it is (blocks), and how far it runs before that crack's next sets off (blocks).
-    private static final int CRACKS = 18;
+    private static final int CRACKS = 7;
     private static final float CRACK_WANDER = 0.35F;
-    private static final float CRACK_BRANCHES = 0.012F;
+    private static final float CRACK_BRANCHES = 0.006F;
     /// The same right by the disc, and how far out it is most of the way down to the other (blocks).
-    private static final float CRACK_BRANCHES_NEAR = 0.25F;
-    private static final float CRACK_NEAR = 7.0F;
+    private static final float CRACK_BRANCHES_NEAR = 0.35F;
+    private static final float CRACK_NEAR = 5.0F;
     private static final float CRACK_BRANCH_STRENGTH = 0.7F;
     private static final float CRACK_FADE = 40.0F;
     private static final float CRACK_LIFT = 0.45F;
