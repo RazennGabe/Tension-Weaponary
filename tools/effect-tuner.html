@@ -183,12 +183,13 @@ const P = [
   ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
   ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
-  ['BURNING','From far off: white edge of the holes as it dissolves (share of the wall)',0,0.3,0.005,0.06,'CosmicSphereRenderer'],
-  ['BURN_HOLES','From far off: holes across it, about',1,12,0.1,3.2,'CosmicSphereRenderer'],
+  ['BURNING','From far off: white edge of the holes as it dissolves (share of the wall)',0,0.3,0.005,0.05,'CosmicSphereRenderer'],
+  ['BURN_HOLES','From far off: holes across it, about',1,12,0.1,3.6,'CosmicSphereRenderer'],
   ['SPINS','From far off: turns as it dissolves (whole turns)',-4,4,0.05,0.8,'CosmicSphereEntity'],
   ['TWISTS','From far off: its top turns quicker than its foot by (share)',0,1,0.05,0.5,'CosmicSphereRenderer'],
-  ['DOWNWARD','From far off: dissolves from the top down (0: anywhere, more: straighter edge)',-2,3,0.05,0.7,'CosmicSphereRenderer'],
-  ['STREAKS','From far off: holes drawn out into streaks (1: round)',1,5,0.1,2,'CosmicSphereRenderer'],
+  ['ISLANDS','From far off: breaks up into islands (0: hardly, 1: all crumbs)',0,1,0.05,0.55,'CosmicSphereRenderer'],
+  ['DOWNWARD','From far off: dissolves from the top down (0: anywhere, more: straighter edge)',-2,3,0.05,0.4,'CosmicSphereRenderer'],
+  ['STREAKS','From far off: holes drawn out into streaks (1: round)',1,5,0.1,1.7,'CosmicSphereRenderer'],
   ['LEANS','From far off: streaks lean round it by (radians)',-4,4,0.1,1.2,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
   ['RIPPLES','From far off: soft ripples from the start, by at most (share of its size)',0,0.3,0.005,0.07,'CosmicSphereEntity'],
@@ -202,7 +203,7 @@ const P = [
   ['COLLAPSES','From far off: shrinks by in all as it flickers (share)',0,0.9,0.01,0.25,'CosmicSphereEntity'],
   ['BURST_FLUTTERS','From far off: tiny flickers as it bursts, by at most (share of its size)',0,0.3,0.005,0.03,'CosmicSphereEntity'],
   ['BURST_FLUTTER_TIME','From far off: a tiny flicker every, about, as it bursts (ticks)',0.5,15,0.1,2.8,'CosmicSphereEntity'],
-  ['BURN_TIME','From far off: bursts out and dissolves over (ticks)',1,60,1,14,'CosmicSphereEntity'],
+  ['BURN_TIME','From far off: bursts out and dissolves over (ticks)',1,80,1,26,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.3,1,0.005,1,'CosmicSphereEntity'],
   ['HELD','From far off: last burst held back under its full size over the last (share)',0.001,0.2,0.001,0.01,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
@@ -416,23 +417,23 @@ const BURN_N = 220; let burnt = {};
 const turned = (spin, sin) => 2 * Math.PI * spin * (1 + V.TWISTS * (2 * sin - 1));
 const spin = late => V.SPINS * burning(late - V.LINGERS) ** 2;
 function burnOrder() {
- const key = [unrest, V.BURN_HOLES, V.STREAKS, V.LEANS, V.DOWNWARD].join(' '); if (burnt.key === key) return burnt.order;
- const RI = 48, SE = 96, raw = new Float32Array((RI + 1) * (SE + 1)), above = [], k = V.BURN_HOLES;
+ const key = [unrest, V.BURN_HOLES, V.STREAKS, V.LEANS, V.DOWNWARD, V.ISLANDS].join(' '); if (burnt.key === key) return burnt.order;
+ const RI = 96, SE = 192, raw = new Float32Array((RI + 1) * (SE + 1)), above = [], k = V.BURN_HOLES;
  for (let i = 0; i <= RI; i++) for (let j = 0; j <= SE; j++) { const a = Math.PI * i / RI - Math.PI / 2, b = 2 * Math.PI * (j % SE) / SE - V.LEANS * Math.sin(a), x = Math.cos(a) * Math.cos(b), y = V.STREAKS * Math.sin(a), z = Math.cos(a) * Math.sin(b), at = i * (SE + 1) + j;
-  raw[at] = 0.62 * lumps(x, y, z, k, unrest) + 0.27 * lumps(x, y, z, k * 2.3, unrest + 1) + 0.11 * lumps(x, y, z, k * 5, unrest + 2) + V.DOWNWARD * Math.sin(a); if (i >= RI / 2 && j < SE) above.push([raw[at], Math.cos(a)]); }
+  raw[at] = (1 - V.ISLANDS) * lumps(x, y, z, k, unrest) + V.ISLANDS * lumps(x, y, z, k * 2.3, unrest + 1) + 0.06 * lumps(x, y, z, k * 5, unrest + 2) + V.DOWNWARD * Math.sin(a); if (i >= RI / 2 && j < SE) above.push([raw[at], Math.cos(a)]); }
  above.sort((a, b) => a[0] - b[0]); let all = 0; const shares = above.map(q => all += q[1]);
  const order = raw.map(v => { let lo = 0, hi = above.length; while (lo < hi) { const m = lo + hi >> 1; if (above[m][0] < v) lo = m + 1; else hi = m; } return shares[Math.min(above.length - 1, lo)] / all; });
  burnt = {key, order}; return order;
 }
 let looks = null; // (each spot of the picture: how far up it and round it that is)
 const looksAt = () => { if (looks) return looks; const N = BURN_N; looks = {i: new Float32Array(N * N), turn: new Float32Array(N * N), sin: new Float32Array(N * N)};
- for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let x = (i + 0.5) / N * 2 - 1, y = 1 - (j + 0.5) / N * 2; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), k = j * N + i; looks.i[k] = (Math.asin(y) / Math.PI + 0.5) * 48; looks.turn[k] = Math.atan2(z, x); looks.sin[k] = y; } return looks; };
+ for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let x = (i + 0.5) / N * 2 - 1, y = 1 - (j + 0.5) / N * 2; const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } const z = Math.sqrt(Math.max(0, 1 - x * x - y * y)), k = j * N + i; looks.i[k] = (Math.asin(y) / Math.PI + 0.5) * 96; looks.turn[k] = Math.atan2(z, x); looks.sin[k] = y; } return looks; };
 const layerOf = {}, scratch = (name, w, h) => { const c = layerOf[name] || (layerOf[name] = document.createElement('canvas')); if (c.width !== Math.ceil(w) || c.height !== Math.ceil(h)) { c.width = Math.ceil(w); c.height = Math.ceil(h); } const g = c.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, c.width, c.height); return [c, g]; };
 /// Leaves of g's drawing (a dome round cx, cy) only what hasn't burnt yet, with a white edge round the holes.
 function burn(g, cx, cy, R, shows, spun) {
  const N = BURN_N, grid = burnOrder(), at = looksAt(), white = shows - V.BURNING * Math.min(1, (1 - shows) / 0.15), [mc, m] = scratch('mask', N, N), [ec, w] = scratch('edge', N, N), a = m.createImageData(N, N), b = w.createImageData(N, N);
- for (let k = 0; k < N * N; k++) { const turn = (at.turn[k] - turned(spun, at.sin[k])) / (2 * Math.PI), jj = (turn - Math.floor(turn)) * 96, i0 = Math.min(47, Math.floor(at.i[k])), j0 = Math.min(95, Math.floor(jj)), u = at.i[k] - i0, v = jj - j0, c = i0 * 97 + j0;
-  const order = (grid[c] * (1 - v) + grid[c + 1] * v) * (1 - u) + (grid[c + 97] * (1 - v) + grid[c + 98] * v) * u;
+ for (let k = 0; k < N * N; k++) { const turn = (at.turn[k] - turned(spun, at.sin[k])) / (2 * Math.PI), jj = (turn - Math.floor(turn)) * 192, i0 = Math.min(95, Math.floor(at.i[k])), j0 = Math.min(191, Math.floor(jj)), u = at.i[k] - i0, v = jj - j0, c = i0 * 193 + j0;
+  const order = (grid[c] * (1 - v) + grid[c + 1] * v) * (1 - u) + (grid[c + 193] * (1 - v) + grid[c + 194] * v) * u;
   if (order < shows) a.data[k * 4 + 3] = 255; if (order < shows && order >= white) { b.data[k * 4] = 200; b.data[k * 4 + 1] = 205; b.data[k * 4 + 2] = 255; b.data[k * 4 + 3] = 255; } }
  m.putImageData(a, 0, 0); w.putImageData(b, 0, 0);
  g.globalCompositeOperation = 'source-atop'; g.drawImage(ec, cx - R, cy - R, 2 * R, 2 * R);

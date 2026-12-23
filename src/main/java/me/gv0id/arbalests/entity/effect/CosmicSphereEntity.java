@@ -74,7 +74,7 @@ public class CosmicSphereEntity extends Entity {
     public static final float BURST_FLUTTERS = 0.03F;
     public static final float BURST_FLUTTER_TIME = 2.8F;
     /// Its wall burns away from when it bursts, quicker and quicker, all gone after this many ticks.
-    public static final float BURN_TIME = 14.0F;
+    public static final float BURN_TIME = 26.0F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + BURN_TIME, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
