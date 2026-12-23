@@ -166,4 +166,25 @@ public class CosmicBoomParticle extends ArbParticle {
             return null;
         }
     }
+
+    /// A big cosmic spark, still, marking where a Cosmic Compass sent its disc.
+    public static class MarkFactory implements ParticleProvider<SimpleParticleType> {
+        private final SpriteSet spriteProvider;
+
+        public MarkFactory(SpriteSet spriteProvider) {
+            this.spriteProvider = spriteProvider;
+        }
+
+        //? if >=1.21.9 {
+        /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
+        *///?} else {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
+        //?}
+            CosmicBoomParticle mark = new CosmicBoomParticle(clientWorld, d, e, f, this.spriteProvider);
+            mark.scale(0.25F);
+            mark.setLifetime(14);
+            mark.setParticleSpeed(0.0, 0.0, 0.0);
+            return mark;
+        }
+    }
 }

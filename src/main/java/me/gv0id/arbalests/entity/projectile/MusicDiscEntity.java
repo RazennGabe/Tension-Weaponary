@@ -1496,7 +1496,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         this.overshootTurns = 0;
         this.sentOut = true;
         this.setDeltaMovement(way.scale(Math.max(this.getDeltaMovement().length(), TRACK_MIN_SPEED)));
-        this.cosmicStrike();
+        // A cosmic spark where they pointed (not a strike's burst at the disc)
+        if (this.level() instanceof ServerLevel server) {
+            Vec3 mark = target == null ? point : target.getBoundingBox().getCenter();
+            Compat.sendFar(server, ModParticles.COSMIC_MARK, mark.x, mark.y, mark.z, 1, 0, 0, 0, 0);
+        }
         this.markMoved();
     }
 
