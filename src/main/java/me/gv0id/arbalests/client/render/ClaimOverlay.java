@@ -82,14 +82,6 @@ public final class ClaimOverlay {
     private ClaimOverlay() {
     }
 
-    /// A shell's colour as a filter, showing this much (0 to 1): from white (nothing changed) to all of it.
-    private static int filter(int colour, float shows) {
-        int r = Math.round(255 - shows * (255 - (colour >> 16 & 255)));
-        int g = Math.round(255 - shows * (255 - (colour >> 8 & 255)));
-        int b = Math.round(255 - shows * (255 - (colour & 255)));
-        return 0xFF000000 | r << 16 | g << 8 | b;
-    }
-
     /// A circle of radius r round (cx, cy), but for the circle of radius hole in its middle, row by row
     /// (rows the same as the last drawn with it).
     //? if >=26.1 {
@@ -164,12 +156,11 @@ public final class ClaimOverlay {
             // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world, so X takes up as
             // much of it wherever they are seen from; only from far off are they as small as they would look)
             double scale = Math.min(CosmicClaim.SCREEN * Math.sqrt(width * (double) width + height * (double) height) / 2.0 / CosmicClaim.SIZE, height / 2.0 / tanY / ahead);
-            double hole = CosmicClaim.screenVeil(t) * scale;
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
-            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale, hole));
+            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale));
             *///?} else {
-            shells(graphics, width, height, cx, cy, t, scale, hole);
+            shells(graphics, width, height, cx, cy, t, scale);
             //?}
             //? if >=1.21.2 && <1.21.6 {
             graphics.flush();
@@ -178,17 +169,19 @@ public final class ClaimOverlay {
     }
 
     //? if >=26.1 {
-    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
+    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale) {
     *///?} else {
-    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, double hole) {
+    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale) {
     //?}
-        for (int layer = 0; layer < CosmicClaim.LAYERS; layer++) {
-            float shows = CosmicClaim.LAYER_STRENGTH * CosmicClaim.layerShows(t, layer);
-            if (shows <= 0.0F) continue;
-            // (each only outside the ones within it: they never add up)
-            double r = CosmicClaim.layer(t, layer) * scale;
-            circle(graphics, width, height, cx, cy, r, hole, filter(CosmicClaim.LAYER_COLOUR[layer], shows));
-            hole = Math.max(hole, r);
-        }
+        // The innermost circle still closing: its colour within it, the next one's coming on all round it
+        int inner = -1;
+        while (inner < CosmicClaim.LAYERS && CosmicClaim.layer(t, inner) <= 0.0F) inner++;
+        if (inner >= CosmicClaim.LAYERS) return;
+        double r = CosmicClaim.layer(t, inner) * scale;
+        int within = CosmicClaim.filter(inner), round = CosmicClaim.mix(within, CosmicClaim.filter(inner + 1), CosmicClaim.layerShows(t, inner + 1));
+        // (to past the furthest corner)
+        double all = Math.abs(cx) + Math.abs(cy) + width + height;
+        if (within != 0xFFFFFF) circle(graphics, width, height, cx, cy, Math.min(r, all), 0.0, 0xFF000000 | within);
+        if (round != 0xFFFFFF) circle(graphics, width, height, cx, cy, all, r, 0xFF000000 | round);
     }
 }
