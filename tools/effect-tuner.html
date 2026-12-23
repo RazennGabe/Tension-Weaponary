@@ -181,7 +181,7 @@ const P = [
   ['MAX_RADIUS','Max radius',4,500,1,300,'CosmicSphereEntity'],
   ['CLEAR_AFTER','Inner edge starts after',0,120,1,25,'CosmicSphereEntity'],
   ['FADING','Fade as the edges meet',1,30,1,5,'CosmicSphereEntity'],
-  ['WALL_PAST','Wall past the outer edge (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
+  ['WALL_PAST','Wall past the outer edge, seen from within (blocks)',0,6,0.25,1,'CosmicSphereRenderer'],
   ['EXAGGERATED','Bigger the further off you are (0: no, 1: same size from anywhere)',0,1,0.05,0.8,'CosmicSphereRenderer'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,20,'CosmicSphereEntity'],
   ['FAR_SIZE','Far shockwave runs (blocks)',100,10000,100,4000,'CosmicSphereEntity'],
@@ -464,11 +464,11 @@ function draw() {
  // (the Bloom's wall: the starfield from outside, black from within; made more of from far off, here with 12 chunks seen)
  const since = tt - EXPAND, off = V.TUNER_AWAY || yd;
  if (since > 0 && since < meetAt()) {
-  const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, (bloom(since) + V.WALL_PAST) * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since) + V.WALL_PAST;
+  const plain = V.MAX_RADIUS + 192, r = off > plain ? Math.min(off * 0.95, bloom(since) * Math.pow(off / plain, V.EXAGGERATED)) : bloom(since);
   if (off < r) { e.fillStyle = 'rgb(1,9,4)'; e.fillRect(0, 0, ew, ey); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, ey, ew, eh - ey); }
   else {
    const R = eh / 2 / Math.tan(35 * Math.PI / 180) * r / Math.sqrt(off * off - r * r);
-   e.save(); e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.restore();
+   e.save(); e.beginPath(); if (V.TUNER_AWAY) e.rect(0, 0, ew, ey + 1); else e.rect(0, 0, ew, eh); e.clip(); e.beginPath(); e.arc(ex, ey, R, 0, 7); e.clip(); e.fillStyle = 'rgb(40,10,70)'; e.fillRect(0, 0, ew, eh); stars(e, ex, ey, Math.min(R, ew), 5 + Math.floor(tt / 4)); e.strokeStyle = edgeWhite(e, ew, eh, tt); e.lineWidth = 4; e.beginPath(); e.arc(ex, ey, R, 0, 7); e.stroke(); e.restore();
   }
  }
  e.fillStyle = '#fff'; e.font = '12px Outfit'; e.fillText('your screen' + (V.TUNER_AWAY ? ' · Bloom seen from ' + V.TUNER_AWAY + ' blocks' : ''), 10, 16);
@@ -484,7 +484,7 @@ function draw() {
  const arc = (r, col, lw, dash) => { if (r <= 0) return; q.strokeStyle = col; q.lineWidth = lw; q.setLineDash(dash || []); q.beginPath(); q.ellipse(sx, gy, r * hs, r * hs, 0, Math.PI, 2 * Math.PI); q.stroke(); q.setLineDash([]); };
  if (tt >= 0 && tt < V.LAND) { arc(vR, '#9ad', 2, [6, 5]); [0, 1, 2, 3].forEach(k => arc(layer(tt, k), `rgb(${cols[k]})`, 2)); }
  if (cR > 0) arc(cR, '#b58bff', 2);
- if (since > 0 && since < meetAt()) { arc(bloom(since) + V.WALL_PAST, '#b58bff', 3); arc(Math.max(0, bloom(since) + V.WALL_PAST - 3 / hs), 'rgb(8,40,20)', 3); }
+ if (since > 0 && since < meetAt()) { arc(bloom(since), '#dfe0ff', 3); arc(Math.max(0, bloom(since) - 3 / hs), 'rgb(8,40,20)', 3); }
  q.fillStyle = '#fff'; q.beginPath(); q.arc(sx + yd * hs, gy - 1.6 * sk - 6, 5, 0, 7); q.fill();
  q.fillStyle = '#a397b8'; q.font = '12px Outfit'; q.fillText('side cut · disc height ' + hgt.toFixed(2) + ' blocks', 10, 16);
 

@@ -99,6 +99,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         if (state.outer > 0.0F) {
             boolean within = within(state);
             out.submitCustomGeometry(poseStack, within ? ClientCompat.darkQuads() : band, (pose, v) -> wall(v, pose.pose(), state, within));
+            if (!within) out.submitCustomGeometry(poseStack, ClientCompat.darkQuads(), (pose, v) -> outline(v, pose.pose(), state));
         }
     }
     *///?} else {
@@ -131,6 +132,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         if (state.outer > 0.0F) {
             boolean within = within(state);
             wall(buffers.getBuffer(within ? ClientCompat.darkQuads() : band), poseStack.last().pose(), state, within);
+            if (!within) outline(buffers.getBuffer(ClientCompat.darkQuads()), poseStack.last().pose(), state);
         }
     }
 
@@ -138,9 +140,16 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
 
     /// All black: the cosmic shader shows the starfield over all of it.
     private static final net.minecraft.resources.ResourceLocation STARFIELD_MASK = me.gv0id.arbalests.Arbalests.identifierOf("textures/misc/starfield_mask.png");
-    /// How deep the white edges are (blocks); how far past the outer edge its wall is.
+    /// How deep the white edges are (blocks); how far past the outer edge its wall is, from within
+    /// and from outside (just short of it, so the white of the ground's edge runs along its foot).
     private static final double EDGE = 1.2;
     private static final float WALL_PAST = 1.0F;
+    private static final float WALL_SHORT = 0.1F;
+    /// Its white outline from outside: how wide at least (blocks: a pixel of a block; pixels of the screen), and in how
+    /// many pieces.
+    private static final double OUTLINE = 1.0 / 16.0;
+    private static final double OUTLINE_PIXELS = 2.0;
+    private static final int OUTLINE_PIECES = 192;
     /// How much more is made of its wall far off (0: none, 1: as big on the screen however far).
     private static final double EXAGGERATED = 0.8;
     /// Its wall from within: black, a little green.
@@ -265,7 +274,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     /// Whether the camera is within its wall.
     private static boolean within(State state) {
         ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
-        double r = state.radius + WALL_PAST;
+        double r = state.radius;
         return sight.x() * sight.x() + sight.y() * sight.y() + sight.z() * sight.z() < r * r;
     }
 
@@ -273,13 +282,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     /// and smaller, looking the same: seen from anywhere. At the end it goes piece by piece.
     private static void wall(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state, boolean within) {
         ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
-        int chunks = net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
-        double r = state.radius + WALL_PAST, away = Math.sqrt(sight.x() * sight.x() + sight.y() * sight.y() + sight.z() * sight.z());
-        // (from too far off to see the ground it goes over, it is made more of, the more the further off)
-        double plain = CosmicSphereEntity.MAX_RADIUS + chunks;
-        if (away > plain) r = Math.min(away * 0.95, r * Math.pow(away / plain, EXAGGERATED));
-        // (what is drawn stops four times as far off as the chunks do)
-        double nearer = Math.min(1.0, chunks * 3.5 / (away + r));
+        double away = away(sight), r = within ? state.radius + WALL_PAST : shown(state, away), nearer = nearer(away, r);
         for (int i = 0; i < RINGS; i++) {
             double a0 = Math.PI * i / RINGS - Math.PI / 2, a1 = Math.PI * (i + 1) / RINGS - Math.PI / 2;
             for (int j = 0; j < SEGMENTS; j++) {
@@ -297,6 +300,57 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
                     if (within) out.addVertex(pose, p[0], p[1], p[2]).setColor(DARK_RED, DARK_GREEN, DARK_BLUE, (int) (255 * state.outer));
                     else corner(out, pose, 0, p[0], p[1], p[2]);
                 }
+            }
+        }
+    }
+
+    private static double away(ClientCompat.Sight sight) {
+        return Math.sqrt(sight.x() * sight.x() + sight.y() * sight.y() + sight.z() * sight.z());
+    }
+
+    private static int chunks() {
+        return net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance() * 16;
+    }
+
+    /// How big it is drawn from outside, this far off: from too far to see the ground it goes over, it is made more of,
+    /// the more the further off.
+    private static double shown(State state, double away) {
+        double r = Math.max(0.05, state.radius - WALL_SHORT), plain = CosmicSphereEntity.MAX_RADIUS + chunks();
+        return away > plain ? Math.min(away * 0.95, r * Math.pow(away / plain, EXAGGERATED)) : r;
+    }
+
+    /// How much nearer it is brought (what is drawn stops four times as far off as the chunks do).
+    private static double nearer(double away, double r) {
+        return Math.min(1.0, chunks() * 3.5 / (away + r));
+    }
+
+    /// The white line round it, as seen from outside: a ring where the camera's sight just touches it.
+    private static void outline(com.mojang.blaze3d.vertex.VertexConsumer out, org.joml.Matrix4f pose, State state) {
+        ClientCompat.Sight sight = ClientCompat.sight(state.cx, state.cy, state.cz);
+        double away = away(sight), r = shown(state, away), nearer = nearer(away, r);
+        if (away <= r) return;
+        double nx = sight.x() / away, ny = sight.y() / away, nz = sight.z() / away;
+        // (two ways across the way to it)
+        double ux = Math.abs(ny) > 0.9 ? 1.0 : 0.0, uy = 1.0 - ux, along = ux * nx + uy * ny;
+        double ax = ux - along * nx, ay = uy - along * ny, az = -along * nz, length = Math.sqrt(ax * ax + ay * ay + az * az);
+        ax /= length; ay /= length; az /= length;
+        double bx = ny * az - nz * ay, by = nz * ax - nx * az, bz = nx * ay - ny * ax;
+        double middle = r * r / away, round = r * Math.sqrt(1.0 - r * r / (away * away)), distance = Math.sqrt(away * away - r * r);
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        double pixel = 2.0 * Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0) / Math.max(1, minecraft.getWindow().getHeight());
+        // (from just within it: the wall is made of flat pieces)
+        double from = round * 0.999, to = round + Math.max(OUTLINE, OUTLINE_PIXELS * pixel * distance);
+        for (int k = 0; k < OUTLINE_PIECES; k++) {
+            if (state.outer < 1.0F && (k * 73856093 >>> 4) % 97 / 97.0F >= state.outer) continue;
+            double t0 = 2 * Math.PI * k / OUTLINE_PIECES, t1 = 2 * Math.PI * (k + 1) / OUTLINE_PIECES;
+            double[][] corners = {{t0, from}, {t0, to}, {t1, to}, {t1, from}};
+            for (int i = 0; i < 8; i++) {
+                double[] c = corners[i < 4 ? i : 7 - i];
+                double cos = Math.cos(c[0]) * c[1], sin = Math.sin(c[0]) * c[1];
+                double x = nx * middle + ax * cos + bx * sin - sight.x(), y = ny * middle + ay * cos + by * sin - sight.y(), z = nz * middle + az * cos + bz * sin - sight.z();
+                int white = white(x, y, z, 1.0F);
+                out.addVertex(pose, (float) (state.ox + sight.x() + x * nearer), (float) (state.oy + sight.y() + y * nearer), (float) (state.oz + sight.z() + z * nearer))
+                        .setColor(white >> 16 & 0xFF, white >> 8 & 0xFF, white & 0xFF, 255);
             }
         }
     }
