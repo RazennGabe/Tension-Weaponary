@@ -27,7 +27,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         public double ox, oy, oz;
         public float radius, clearRadius, outer, inner;
         /// How much of its wall shows, and how big it flickers (from far off).
-        public float wall, flicker;
+        public float wall, flicker, spin;
         /// The order it burns away in (see burns), once it does.
         public float[] burns;
     }
@@ -77,6 +77,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         state.flicker = far ? entity.flicker(partialTick) : 1.0F;
         if (state.wall < 1.0F && entity.burns == null) entity.burns = burns(entity.unrest());
         state.burns = entity.burns;
+        state.spin = far ? entity.spin(partialTick) : 0.0F;
         state.ox = state.cx - entity.getX();
         state.oy = state.cy - entity.getY();
         state.oz = state.cz - entity.getZ();
@@ -300,15 +301,17 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
         float burnt = state.wall, white = burnt - BURNING * Math.min(1.0F, (1.0F - burnt) / 0.15F);
         for (int i = 0; i < RINGS; i++) {
             double a0 = Math.PI * i / RINGS - Math.PI / 2, a1 = Math.PI * (i + 1) / RINGS - Math.PI / 2;
+            // (turning as it burns)
+            double t0 = burning ? turned(state.spin, a0) : 0.0, t1 = burning ? turned(state.spin, a1) : 0.0;
             for (int j = 0; j < SEGMENTS; j++) {
                 double b0 = 2 * Math.PI * j / SEGMENTS, b1 = 2 * Math.PI * (j + 1) / SEGMENTS;
                 if (!within) {
                     // (only what of it faces the camera)
-                    double a = (a0 + a1) / 2, b = (b0 + b1) / 2;
+                    double a = (a0 + a1) / 2, b = (b0 + b1 + t0 + t1) / 2;
                     if (Math.cos(a) * Math.cos(b) * sight.x() + Math.sin(a) * sight.y() + Math.cos(a) * Math.sin(b) * sight.z() < r - r * 0.01 - 1.0) continue;
                 }
-                float[][] piece = {point(state, sight, r, nearer, a0, b0), point(state, sight, r, nearer, a0, b1),
-                        point(state, sight, r, nearer, a1, b1), point(state, sight, r, nearer, a1, b0)};
+                float[][] piece = {point(state, sight, r, nearer, a0, b0 + t0), point(state, sight, r, nearer, a0, b1 + t0),
+                        point(state, sight, r, nearer, a1, b1 + t1), point(state, sight, r, nearer, a1, b0 + t1)};
                 if (burning) {
                     int at = i * (SEGMENTS + 1) + j, up = at + SEGMENTS + 1;
                     float[] burns = {state.burns[at], state.burns[at + 1], state.burns[up + 1], state.burns[up]};
@@ -351,6 +354,16 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     /// How wide the white edge of its burning holes is (share of the wall), and how many holes across it, about.
     private static final float BURNING = 0.06F;
     private static final double BURN_HOLES = 3.2;
+    /// Its holes are streaks winding round it: how much flatter than wide, and how far round they lean from its foot to
+    /// its top (radians); and how much quicker its top turns than halfway up (and its foot slower, share).
+    private static final double STREAKS = 2.0;
+    private static final double LEANS = 1.2;
+    private static final double TWISTS = 0.5;
+
+    /// How far round it has turned this high up (radians).
+    private static double turned(float spin, double a) {
+        return 2 * Math.PI * spin * (1.0 + TWISTS * (2.0 * Math.sin(a) - 1.0));
+    }
 
     /// The order its wall burns away in: for each corner of its pieces, how much of the wall is left when it goes (0 to 1).
     /// In patches, from random spots outward.
@@ -361,7 +374,8 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
             double a = Math.PI * i / RINGS - Math.PI / 2;
             for (int j = 0; j <= SEGMENTS; j++) {
                 double b = 2 * Math.PI * (j % SEGMENTS) / SEGMENTS;
-                double x = Math.cos(a) * Math.cos(b), y = Math.sin(a), z = Math.cos(a) * Math.sin(b);
+                double lean = b - LEANS * Math.sin(a);
+                double x = Math.cos(a) * Math.cos(lean), y = STREAKS * Math.sin(a), z = Math.cos(a) * Math.sin(lean);
                 burns[i * (SEGMENTS + 1) + j] = (float) (0.62 * lumps(x, y, z, BURN_HOLES, seed) + 0.27 * lumps(x, y, z, BURN_HOLES * 2.3, seed + 1) + 0.11 * lumps(x, y, z, BURN_HOLES * 5.0, seed + 2));
                 if (i >= RINGS / 2 && j < SEGMENTS) above.add(i * (SEGMENTS + 1) + j);
             }
@@ -382,8 +396,9 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
     }
 
     /// When the wall goes that way from its middle.
-    private static float burnsAt(float[] burns, double x, double y, double z) {
-        double i = (Math.asin(Math.max(-1.0, Math.min(1.0, y))) / Math.PI + 0.5) * RINGS, j = (Math.atan2(z, x) / (2 * Math.PI) + 1.0) % 1.0 * SEGMENTS;
+    private static float burnsAt(float[] burns, float spin, double x, double y, double z) {
+        double a = Math.asin(Math.max(-1.0, Math.min(1.0, y))), turn = (Math.atan2(z, x) - turned(spin, a)) / (2 * Math.PI);
+        double i = (a / Math.PI + 0.5) * RINGS, j = (turn - Math.floor(turn)) * SEGMENTS;
         int i0 = Math.min(RINGS - 1, (int) i), j0 = Math.min(SEGMENTS - 1, (int) j), at = i0 * (SEGMENTS + 1) + j0, up = at + SEGMENTS + 1;
         double s = i - i0, t = j - j0;
         return (float) ((burns[at] * (1 - t) + burns[at + 1] * t) * (1 - s) + (burns[up] * (1 - t) + burns[up + 1] * t) * s);
@@ -447,7 +462,7 @@ public class CosmicSphereRenderer extends EntityRenderer<CosmicSphereEntity, Cos
             if (state.wall < 1.0F) {
                 // (gone where the wall under it has burnt away)
                 double cos = Math.cos((t0 + t1) / 2) * round, sin = Math.sin((t0 + t1) / 2) * round;
-                if (burnsAt(state.burns, (nx * middle + ax * cos + bx * sin) / r, (ny * middle + ay * cos + by * sin) / r, (nz * middle + az * cos + bz * sin) / r) >= state.wall) continue;
+                if (burnsAt(state.burns, state.spin, (nx * middle + ax * cos + bx * sin) / r, (ny * middle + ay * cos + by * sin) / r, (nz * middle + az * cos + bz * sin) / r) >= state.wall) continue;
             }
             double[][] corners = {{t0, from}, {t0, to}, {t1, to}, {t1, from}};
             for (int i = 0; i < 8; i++) {
