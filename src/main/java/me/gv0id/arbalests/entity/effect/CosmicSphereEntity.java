@@ -167,6 +167,30 @@ public class CosmicSphereEntity extends Entity {
         if (me.gv0id.arbalests.client.render.CameraShake.eye().distanceTo(entity.centre) > FAR_HEARD) me.gv0id.arbalests.client.sound.ClaimBoomSound.far(x, y, z);
     }
 
+    /// Only tells of a claim going on, for the screens of those too far off for the disc itself to be there (see
+    /// ClaimOverlay): from the click on, until all of that is over. Nothing to see or hear itself.
+    private boolean tells;
+    /// (or only sounds, in the End, as an explosion elsewhere does from far off)
+    private boolean sounds;
+    private static final List<CosmicSphereEntity> TOLD = new ArrayList<>();
+
+    public static void tell(net.minecraft.client.multiplayer.ClientLevel level, double x, double y, double z, boolean sounds) {
+        CosmicSphereEntity entity = new CosmicSphereEntity(ModEntityType.COSMIC_SPHERE, level);
+        entity.setId(nextId--);
+        if (nextId > -1_000_100) nextId = -2_000_000;
+        entity.tells = true;
+        entity.sounds = sounds;
+        entity.centre = new net.minecraft.world.phys.Vec3(x, y, z);
+        entity.follow();
+        level.addEntity(entity);
+        if (!sounds) TOLD.add(entity);
+    }
+
+    public static List<CosmicSphereEntity> told(Level level) {
+        TOLD.removeIf(entity -> entity.isRemoved() || entity.level() != level);
+        return TOLD;
+    }
+
     /// Those there are now.
     private static final List<CosmicSphereEntity> ALIVE = new ArrayList<>();
 
@@ -285,7 +309,7 @@ public class CosmicSphereEntity extends Entity {
     /// Whether its sound and shake have got to the camera: they come with the far shockwave.
     private boolean heard;
 
-    /// What it sounds like looked at from far off (a client's only: a StareSound.Watch).
+    /// What it sounds like from far off (a client's only: a StareSound.Watch).
     private Object watch;
 
     private me.gv0id.arbalests.client.sound.StareSound.Watch watch() {
@@ -326,6 +350,12 @@ public class CosmicSphereEntity extends Entity {
 
     @Override
     public void tick() {
+        if (this.tells) {
+            this.follow();
+            if (this.sounds) this.watch().tick(this.centre, this.tickCount, this.tickCount / (float) GONE);
+            if (this.tickCount >= (this.sounds ? GONE : me.gv0id.arbalests.entity.projectile.CosmicClaim.FLASH_OVER)) this.discard();
+            return;
+        }
         this.arrive();
         float clear = this.clearRadius(0.0F);
         if (this.tickCount >= GONE && (!this.level().isClientSide() || this.heard && this.farPast() > sight())) {
@@ -395,7 +425,7 @@ public class CosmicSphereEntity extends Entity {
     /// Drawn from any distance, whether its middle is in view or not (its spheres reach far round it).
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
-        return true;
+        return !this.tells;
     }
 
     //? if <1.21.2 {

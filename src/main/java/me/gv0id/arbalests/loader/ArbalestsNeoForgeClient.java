@@ -48,7 +48,9 @@ public class ArbalestsNeoForgeClient {
         });
         me.gv0id.arbalests.client.render.item.LegacyItemModels.modelLookup = id -> net.minecraft.client.Minecraft.getInstance()
                 .getModelManager().getModel(net.minecraft.client.resources.model.ModelResourceLocation.standalone(id));
-        // The cosmic shader (from 1.21.2 on it is loaded through its render type)
+        ^///?}
+        //? if <1.21.2 {
+        /^// The cosmic shader (from 1.21.2 on it is loaded through its render type)
         modBus.addListener(net.neoforged.neoforge.client.event.RegisterShadersEvent.class, event -> {
             try {
                 event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),

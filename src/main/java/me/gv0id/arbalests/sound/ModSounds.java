@@ -43,7 +43,7 @@ public final class ModSounds {
     public static final SoundEvent COSMIC_BLAST_NEAR = register("entity.cosmic_blast.near");
     /// The flash of it, heard at once from far off: the End's sky flash, made much louder.
     public static final SoundEvent COSMIC_BLAST_FAR_FLASH = register("entity.cosmic_blast.far_flash");
-    /// Heard only while looking at it from far off (see StareSound): glitches, and what is eerier.
+    /// Heard of it from far off (see StareSound): glitches, and what is eerier.
     public static final SoundEvent COSMIC_BLAST_STARE_GLITCH = register("entity.cosmic_blast.stare_glitch");
     public static final SoundEvent COSMIC_BLAST_STARE = register("entity.cosmic_blast.stare");
     /// A waiting Cosmic Disc: the void breathing round it all the time, the glitches heard now and then, and the build-up as

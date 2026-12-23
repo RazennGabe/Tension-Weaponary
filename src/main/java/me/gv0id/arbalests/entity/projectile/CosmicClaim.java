@@ -48,6 +48,28 @@ public final class CosmicClaim {
     /// fading in round the Veil.
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
+    /// From further off than SEEN_FULL (blocks) only the middle of it all is there in full, round where the disc is on the
+    /// screen, and it fades away round that; both smaller the further off, down to nothing at SEEN_LAST. How far out it is
+    /// there in full as that starts, and how much further it fades over (against half the screen's diagonal), and how
+    /// steeply the first gets smaller.
+    public static final float SEEN_FULL = 64.0F;
+    public static final float SEEN_LAST = 700.0F;
+    public static final float SEEN_MIDDLE = 2.0F;
+    public static final float SEEN_FADES = 0.6F;
+    public static final double SEEN_STEEP = 3.0;
+
+    private static double seen(double distance) {
+        return Math.max(0.0, Math.min(1.0, (SEEN_LAST - distance) / (SEEN_LAST - SEEN_FULL)));
+    }
+
+    /// How far out it is all there from this far off, and where it is gone (against half the screen's diagonal).
+    public static double seenFull(double distance) {
+        return SEEN_MIDDLE * Math.expm1(SEEN_STEEP * seen(distance)) / Math.expm1(SEEN_STEEP);
+    }
+
+    public static double seenOut(double distance) {
+        return seenFull(distance) + SEEN_FADES * seen(distance);
+    }
     /// The shockwaves as it lands, no two alike and in no order: how long before the big one goes off (ticks); how far each
     /// runs (blocks), how long after landing it sets off and how long it takes to get there (ticks); how thick a ring of
     /// starfield it is as it sets off (blocks), and how long until it has thinned away to nothing (ticks). Some are still
@@ -62,6 +84,18 @@ public final class CosmicClaim {
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
     public static final int OVER = FADE + FADE_TIME;
+
+    /// As it goes off, one quick ring that turns the colours round runs out over the screen: how long it takes to its
+    /// corners, and how long after its outer edge the inner one sets off (ticks); and when it is gone.
+    public static final float FLASH_TIME = 9.0F;
+    public static final float FLASH_BEHIND = 4.0F;
+    public static final float FLASH_OVER = EXPAND + FLASH_TIME + FLASH_BEHIND;
+
+    /// How far out its outer or inner edge is (0 to 1: at the corners).
+    public static float flash(float t, boolean inner) {
+        float s = (t - EXPAND - (inner ? FLASH_BEHIND : 0.0F)) / FLASH_TIME;
+        return opening(Math.max(0.0F, Math.min(1.0F, s)));
+    }
 
     private CosmicClaim() {
     }

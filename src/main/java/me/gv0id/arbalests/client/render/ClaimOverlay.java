@@ -1,5 +1,6 @@
 package me.gv0id.arbalests.client.render;
 
+import me.gv0id.arbalests.entity.effect.CosmicSphereEntity;
 import me.gv0id.arbalests.entity.projectile.CosmicClaim;
 import me.gv0id.arbalests.entity.projectile.MusicDiscEntity;
 import net.minecraft.client.Camera;
@@ -193,9 +194,20 @@ public final class ClaimOverlay {
     *///?} else {
     public static void render(net.minecraft.client.gui.GuiGraphics graphics, float partialTick) {
     //?}
-        if (QuakingGround.CLAIMING.isEmpty()) return;
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.level == null) return;
+        // Each claim there is: the disc's own, or, where that is too far off to be here, what this client was told
+        java.util.List<Claim> claims = new java.util.ArrayList<>();
+        for (MusicDiscEntity disc : QuakingGround.CLAIMING.values()) {
+            if (disc.level() == minecraft.level) claims.add(new Claim(disc.getPosition(partialTick).add(0.0, 0.5, 0.0), disc.claimTime(partialTick)));
+        }
+        int here = claims.size();
+        for (CosmicSphereEntity told : CosmicSphereEntity.told(minecraft.level)) {
+            boolean known = false;
+            for (Claim claim : claims.subList(0, here)) known |= Math.hypot(claim.at().x - told.centre.x, claim.at().z - told.centre.z) < SAME;
+            if (!known) claims.add(new Claim(told.centre, told.tickCount + partialTick));
+        }
+        if (claims.isEmpty()) return;
         Camera camera = minecraft.gameRenderer.getMainCamera();
         //? if >=1.21.11 {
         /*Vec3 eye = camera.position();
@@ -207,12 +219,12 @@ public final class ClaimOverlay {
         int width = graphics.guiWidth(), height = graphics.guiHeight();
         double tanY = Math.tan(Math.toRadians(minecraft.options.fov().get()) / 2.0);
         double tanX = tanY * width / (double) height;
-        for (MusicDiscEntity disc : QuakingGround.CLAIMING.values()) {
-            if (disc.level() != minecraft.level) continue;
-            float t = disc.claimTime(partialTick);
-            if (t >= CosmicClaim.LAND) continue;
-            Vec3 at = disc.getPosition(partialTick);
-            double ox = eye.x - at.x, oy = eye.y - (at.y + 0.5), oz = eye.z - at.z;
+        for (Claim claim : claims) {
+            float t = claim.t();
+            if (t >= CosmicClaim.LAND && (t < CosmicClaim.EXPAND || t >= CosmicClaim.FLASH_OVER)) continue;
+            Vec3 at = claim.at();
+            double ox = eye.x - at.x, oy = eye.y - at.y, oz = eye.z - at.z, distance = Math.sqrt(ox * ox + oy * oy + oz * oz);
+            if (distance >= CosmicClaim.SEEN_LAST) continue;
             // Where the disc is on the screen, and how far ahead of the view (none of it with the disc behind)
             double rx = -ox, ry = -oy, rz = -oz;
             double ahead = rx * look.x() + ry * look.y() + rz * look.z();
@@ -222,11 +234,15 @@ public final class ClaimOverlay {
             // (blocks to GUI pixels: the Veil and the shells belong to the screen, not the world, so X takes up as
             // much of it wherever they are seen from; only from far off are they as small as they would look)
             double scale = Math.min(CosmicClaim.SCREEN * Math.sqrt(width * (double) width + height * (double) height) / 2.0 / CosmicClaim.SIZE, height / 2.0 / tanY / ahead);
+            // (from far off only the middle of it is there, fading away round that)
+            double half = Math.sqrt(width * (double) width + height * (double) height) / 2.0;
+            Seen seen = new Seen(CosmicClaim.seenFull(distance) * half, CosmicClaim.seenOut(distance) * half,
+                    Math.hypot(Math.max(Math.abs(cx), Math.abs(width - cx)), Math.max(Math.abs(cy), Math.abs(height - cy))));
             //? if <1.21.2 {
             /*// (all in one go, not each stretch drawn on its own)
-            graphics.drawManaged(() -> shells(graphics, width, height, cx, cy, t, scale));
+            graphics.drawManaged(() -> screen(graphics, width, height, cx, cy, t, scale, seen));
             *///?} else {
-            shells(graphics, width, height, cx, cy, t, scale);
+            screen(graphics, width, height, cx, cy, t, scale, seen);
             //?}
             //? if >=1.21.2 && <1.21.6 {
             graphics.flush();
@@ -234,10 +250,148 @@ public final class ClaimOverlay {
         }
     }
 
+    /// A claim going on: where, and since when (ticks).
+    private record Claim(Vec3 at, float t) {
+    }
+
+    /// A claim this client was told of this near a disc being claimed is that one's (blocks).
+    private static final double SAME = 8.0;
+
+    /// How far out round the disc all of it is there, where it has faded away, and the furthest corner (GUI pixels).
+    private record Seen(double full, double out, double corner) {
+        /// How much of it there is this far out (0 to 1).
+        private float at(double r) {
+            double s = Math.max(0.0, Math.min(1.0, (this.out - r) / Math.max(1.0E-3, this.out - this.full)));
+            return (float) (s * s * (3.0 - 2.0 * s));
+        }
+    }
+
+    /// In how many pieces a soft ring is drawn: round it, and outward over where it fades.
+    private static final int AROUND = 96;
+    private static final int FADES = 10;
+
+    /// A ring as ring() draws, fading away outward as much as is seen of it.
     //? if >=26.1 {
-    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale) {
+    /*private static void soft(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned, Seen seen) {
     *///?} else {
-    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale) {
+    private static void soft(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned, Seen seen) {
+    //?}
+        double to = Math.min(r, seen.out());
+        if (to <= hole) return;
+        // (from its inner edge to its outer one, by where the fading changes)
+        double[] radii = new double[FADES + 3];
+        int count = 0;
+        radii[count++] = hole;
+        for (int k = 0; k <= FADES; k++) {
+            double at = seen.full() + (seen.out() - seen.full()) * k / FADES;
+            if (at > hole && at < to) radii[count++] = at;
+        }
+        radii[count++] = to;
+        radii = java.util.Arrays.copyOf(radii, count);
+        int[] filter = new int[count], turn = new int[count];
+        for (int k = 0; k < count; k++) {
+            float shows = seen.at(radii[k]);
+            filter[k] = 0xFF000000 | CosmicClaim.mix(0xFFFFFF, colour, shows);
+            turn[k] = 0xFF000000 | CosmicClaim.mix(0, 0xFFFFFF, turned * shows);
+        }
+        if (colour != 0xFFFFFF) draw(graphics, width, height, new Soft(cx, cy, radii, filter), false);
+        if (turned > 0.0F) draw(graphics, width, height, new Soft(cx, cy, radii, turn), true);
+    }
+
+    /// Rings one round the other, their colours going over into each other.
+    private record Soft(double cx, double cy, double[] radii, int[] colours) {
+        private void into(com.mojang.blaze3d.vertex.VertexConsumer out, float z) {
+            for (int k = 0; k + 1 < this.radii.length; k++) for (int j = 0; j < AROUND; j++) {
+                this.corner(out, z, k, j);
+                this.corner(out, z, k, j + 1);
+                this.corner(out, z, k + 1, j + 1);
+                this.corner(out, z, k + 1, j);
+            }
+        }
+
+        private void corner(com.mojang.blaze3d.vertex.VertexConsumer out, float z, int k, int j) {
+            double a = 2.0 * Math.PI * (j % AROUND) / AROUND;
+            out.addVertex((float) (this.cx + Math.cos(a) * this.radii[k]), (float) (this.cy + Math.sin(a) * this.radii[k]), z).setColor(this.colours[k]);
+        }
+    }
+
+    //? if >=26.1 {
+    /*private static void draw(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, Soft soft, boolean invert) {
+        ((me.gv0id.arbalests.mixin.client.GuiStateAccessor) graphics).arbalests$state().addGuiElement(new Element(soft, invert, new net.minecraft.client.gui.navigation.ScreenRectangle(0, 0, width, height)));
+    }
+    *///?} else if >=1.21.6 {
+    /*private static void draw(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, Soft soft, boolean invert) {
+        ((me.gv0id.arbalests.mixin.client.GuiStateAccessor) graphics).arbalests$state().submitGuiElement(new Element(soft, invert, new net.minecraft.client.gui.navigation.ScreenRectangle(0, 0, width, height)));
+    }
+    *///?} else if >=1.21.2 {
+    private static void draw(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, Soft soft, boolean invert) {
+        graphics.drawSpecial(buffers -> soft.into(buffers.getBuffer(invert ? INVERT : FILTER), 0.0F));
+    }
+    //?} else {
+    /*private static void draw(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, Soft soft, boolean invert) {
+        soft.into(graphics.bufferSource().getBuffer(invert ? INVERT : FILTER), 0.0F);
+    }
+    *///?}
+
+    //? if >=1.21.6 {
+    /*private record Element(Soft soft, boolean invert, net.minecraft.client.gui.navigation.ScreenRectangle bounds)
+            //? if >=26.1 {
+            /^implements net.minecraft.client.renderer.state.gui.GuiElementRenderState {
+            ^///?} else {
+            implements net.minecraft.client.gui.render.state.GuiElementRenderState {
+            //?}
+        @Override
+        //? if >=1.21.9 {
+        /^public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer out) {
+            this.soft.into(out, 0.0F);
+        }
+        ^///?} else {
+        public void buildVertices(com.mojang.blaze3d.vertex.VertexConsumer out, float z) {
+            this.soft.into(out, z);
+        }
+        //?}
+
+        @Override
+        //? if >=26.4 {
+        /^public net.minecraft.client.gui.GuiPipeline pipeline() {
+        ^///?} else if >=26.3 {
+        /^public com.mojang.renderpearl.api.pipeline.RenderPipeline pipeline() {
+        ^///?} else {
+        public com.mojang.blaze3d.pipeline.RenderPipeline pipeline() {
+        //?}
+            return this.invert ? INVERT : FILTER;
+        }
+
+        @Override
+        public net.minecraft.client.gui.render.TextureSetup textureSetup() {
+            return net.minecraft.client.gui.render.TextureSetup.noTexture();
+        }
+
+        @Override
+        public net.minecraft.client.gui.navigation.ScreenRectangle scissorArea() {
+            return null;
+        }
+    }
+    *///?}
+
+    /// The shells as it comes down, or the one ring as it goes off.
+    //? if >=26.1 {
+    /*private static void screen(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
+    *///?} else {
+    private static void screen(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
+    //?}
+        if (t < CosmicClaim.LAND) {
+            shells(graphics, width, height, cx, cy, t, scale, seen);
+            return;
+        }
+        double reach = Math.min(seen.corner(), seen.out()) + 1.0;
+        ring(graphics, width, height, cx, cy, reach * CosmicClaim.flash(t, false), reach * CosmicClaim.flash(t, true), 0xFFFFFF, 1.0F, seen);
+    }
+
+    //? if >=26.1 {
+    /*private static void shells(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
+    *///?} else {
+    private static void shells(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, float t, double scale, Seen seen) {
     //?}
         // From the innermost circle still closing out: each one's colour within it, up to the one inside it
         int k = -1;
@@ -247,7 +401,7 @@ public final class ClaimOverlay {
         double all = Math.abs(cx) + Math.abs(cy) + width + height, hole = 0.0;
         while (true) {
             double r = Math.min(all, CosmicClaim.layer(t, k) * scale);
-            ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS ? 1.0F : 0.0F);
+            ring(graphics, width, height, cx, cy, r, hole, CosmicClaim.filter(k), k == CosmicClaim.INVERTS ? 1.0F : 0.0F, seen);
             hole = r;
             if (k + 1 >= CosmicClaim.LAYERS || t <= CosmicClaim.shellCloses(k + 1)) break;
             k++;
@@ -255,15 +409,19 @@ public final class ClaimOverlay {
         // All round the outermost, the next one's colour coming on
         float next = CosmicClaim.layerShows(t, k + 1);
         ring(graphics, width, height, cx, cy, all, hole, CosmicClaim.mix(CosmicClaim.filter(k), CosmicClaim.filter(k + 1), next),
-                k == CosmicClaim.INVERTS ? 1.0F - next : k + 1 == CosmicClaim.INVERTS ? next : 0.0F);
+                k == CosmicClaim.INVERTS ? 1.0F - next : k + 1 == CosmicClaim.INVERTS ? next : 0.0F, seen);
     }
 
     /// A ring of a colour (as a filter), its colours turned round this much (0 to 1).
     //? if >=26.1 {
-    /*private static void ring(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned) {
+    /*private static void ring(net.minecraft.client.gui.GuiGraphicsExtractor graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned, Seen seen) {
     *///?} else {
-    private static void ring(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned) {
+    private static void ring(net.minecraft.client.gui.GuiGraphics graphics, int width, int height, double cx, double cy, double r, double hole, int colour, float turned, Seen seen) {
     //?}
+        if (seen.full() < seen.corner()) {
+            soft(graphics, width, height, cx, cy, r, hole, colour, turned, seen);
+            return;
+        }
         if (colour != 0xFFFFFF) circle(graphics, width, height, cx, cy, r, hole, 0xFF000000 | colour, false);
         if (turned > 0.0F) circle(graphics, width, height, cx, cy, r, hole, 0xFF000000 | CosmicClaim.mix(0, 0xFFFFFF, turned), true);
     }

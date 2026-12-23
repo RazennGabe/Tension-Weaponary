@@ -83,6 +83,10 @@ public class ModParticles{
     public static final ModParticleType COSMIC_RESTING_SPARK = register("cosmic_resting_spark", true);
     /// Sets off a CosmicSphereEntity where it is sent (a Cosmic Disc claimed); nothing of its own.
     public static final ModParticleType COSMIC_SPHERE = register("cosmic_sphere", true);
+    /// Tells of a Cosmic Disc claimed where it is sent, however far off (see CosmicSphereEntity.told); nothing of its own.
+    public static final ModParticleType COSMIC_CLAIM = register("cosmic_claim", true);
+    /// The far-off sounds of a claimed disc's explosion, in the End, where it would be there; nothing of its own.
+    public static final ModParticleType COSMIC_CLAIM_ECHO = register("cosmic_claim_echo", true);
     /// A big cosmic spark marking where a Cosmic Compass sent its disc.
     public static final ModParticleType COSMIC_MARK = register("cosmic_mark", true);
     public static final ModParticleType SMALL_COSMIC_BOOM = register("small_cosmic_boom", true);

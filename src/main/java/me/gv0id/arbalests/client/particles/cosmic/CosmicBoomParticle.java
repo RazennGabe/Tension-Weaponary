@@ -187,6 +187,36 @@ public class CosmicBoomParticle extends ArbParticle {
         }
     }
 
+    /// Tells of a claim (see CosmicSphereEntity.told).
+    public static class ClaimFactory implements ParticleProvider<SimpleParticleType> {
+        public ClaimFactory(SpriteSet spriteProvider) {
+        }
+
+        //? if >=1.21.9 {
+        /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
+        *///?} else {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
+        //?}
+            me.gv0id.arbalests.entity.effect.CosmicSphereEntity.tell(clientWorld, d, e, f, false);
+            return null;
+        }
+    }
+
+    /// A claim's explosion heard in the End (see CosmicSphereEntity.tell).
+    public static class ClaimEchoFactory implements ParticleProvider<SimpleParticleType> {
+        public ClaimEchoFactory(SpriteSet spriteProvider) {
+        }
+
+        //? if >=1.21.9 {
+        /*public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i, net.minecraft.util.RandomSource random) {
+        *///?} else {
+        public Particle createParticle(SimpleParticleType simpleParticleType, ClientLevel clientWorld, double d, double e, double f, double g, double h, double i) {
+        //?}
+            me.gv0id.arbalests.entity.effect.CosmicSphereEntity.tell(clientWorld, d, e, f, true);
+            return null;
+        }
+    }
+
     /// A big cosmic spark, still, marking where a Cosmic Compass sent its disc.
     public static class MarkFactory implements ParticleProvider<SimpleParticleType> {
         private final SpriteSet spriteProvider;

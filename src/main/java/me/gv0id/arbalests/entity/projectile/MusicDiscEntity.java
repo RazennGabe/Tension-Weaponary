@@ -3212,6 +3212,8 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     /// What happens when, as it is claimed (see CosmicClaim).
     private void tickClaim(ServerLevel level, int t) {
+        // (all there know of it, for their screens, however far off)
+        if (this.claimGets(0, t)) me.gv0id.arbalests.util.CosmicPortal.send(level, ModParticles.COSMIC_CLAIM, this.position().add(0.0, 0.5, 0.0), -1.0);
         if (this.claimGets(CosmicClaim.LAND, t)) {
             // Touching down: a shockwave (the little bounce is the client's)
             this.sendShockwave(ModParticles.COSMIC_RESTING_RING, new Vec3(0.0, 1.0, 0.0), this.position().add(0.0, 0.04, 0.0), RESTING_WAVE_SIZE * 2.5F, 0xFFFFFF);
@@ -3222,6 +3224,10 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             // (for everyone there, however far, its sound with it: see ClaimBoomSound)
             Vec3 middle = this.position().add(0.0, 0.5, 0.0);
             me.gv0id.arbalests.util.CosmicPortal.send(level, ModParticles.COSMIC_SPHERE, middle, -1.0);
+            // (heard in the End as well, as from far off)
+            ServerLevel end = me.gv0id.arbalests.util.CosmicPortal.end(level);
+            Vec3 there = end == null ? null : me.gv0id.arbalests.util.CosmicPortal.endPos(level, middle);
+            if (there != null) me.gv0id.arbalests.util.CosmicPortal.send(end, ModParticles.COSMIC_CLAIM_ECHO, there, -1.0);
         }
         // It is theirs as that goes off (no room, or not there: as soon as there is, while it lasts)
         if (t >= CosmicClaim.EXPAND && !this.isGiven() && (this.isShow() || this.give(level))) this.getEntityData().set(GIVEN, true);
