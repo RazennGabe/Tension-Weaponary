@@ -12,7 +12,8 @@ package me.gv0id.arbalests.entity.projectile;
 ///    Veil, slower.
 /// 3. LAND: shockwaves of starfield run out over the ground, and a little bounce; then EXPAND: a band of starfield sweeps out over the ground (see
 ///    CosmicSphereEntity).
-/// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
+/// 4. FADE: the disc's own effects die away, its sparks stop. OVER: all of it is
+///    over, and nothing left there (its owner has had it in their inventory since EXPAND).
 public final class CosmicClaim {
     public static final int LAND = 48;
     public static final int BOUNCE = 12;
@@ -60,7 +61,7 @@ public final class CosmicClaim {
     public static final int EXPAND = LAND + SHOCK_TIME;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
-    public static final int FLY = FADE + FADE_TIME;
+    public static final int OVER = FADE + FADE_TIME;
 
     private CosmicClaim() {
     }
@@ -262,7 +263,7 @@ public final class CosmicClaim {
         return t < LAND ? 1.0F - t / LAND : 0.0F;
     }
 
-    /// How strong the disc's own effects still are (1 until FADE, down to 0 by FLY).
+    /// How strong the disc's own effects still are (1 until FADE, down to 0 by OVER).
     public static float fade(float t) {
         if (t < FADE) return 1.0F;
         return Math.max(0.0F, 1.0F - (t - FADE) / FADE_TIME);

@@ -49,7 +49,7 @@ public final class CosmicPortal {
                         && e instanceof me.gv0id.arbalests.entity.projectile.MusicDiscEntity)) {
             me.gv0id.arbalests.entity.projectile.MusicDiscEntity disc = (me.gv0id.arbalests.entity.projectile.MusicDiscEntity) entity;
             net.minecraft.world.item.ItemStack stack = disc.getStack();
-            if (disc.isCosmicDisc() && disc.isInert() && !disc.isShow() && causer instanceof ServerPlayer by
+            if (disc.isCosmicDisc() && disc.isInert() && !disc.isShow() && !disc.isGiven() && causer instanceof ServerPlayer by
                     && me.gv0id.arbalests.entity.projectile.CosmicDiscs.canTurn(level.getServer(), stack, by)) {
                 boom(level, disc.position());
                 disc.discard();

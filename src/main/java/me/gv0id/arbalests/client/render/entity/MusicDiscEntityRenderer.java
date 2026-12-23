@@ -78,7 +78,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         Vec3 normal = musicDiscEntityState.normal;
         matrixStack.mulPose(new Quaternionf().rotationTo(0.0F, 0.0F, 1.0F, (float) normal.x, (float) normal.y, (float) normal.z));
 
-        if (!musicDiscEntityState.itemRenderState.isEmpty()) {
+        if (!musicDiscEntityState.given && !musicDiscEntityState.itemRenderState.isEmpty()) {
             matrixStack.mulPose(Axis.ZP.rotationDegrees(musicDiscEntityState.rotation));
             int j = this.getLight(musicDiscEntityState.glow, 15728880, i);
             matrixStack.scale(0.5F, 0.5F, 0.5F);
@@ -96,7 +96,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
 
 
         // The halo; gone once instability has broken it
-        if (!musicDiscEntityState.onGround && !musicDiscEntityState.broken){
+        if (!musicDiscEntityState.given && !musicDiscEntityState.onGround && !musicDiscEntityState.broken){
             Camera camera = ClientCompat.camera();
             float mod = 0.8f;
             float p = (float) Math.sin(musicDiscEntityState.ageInTicks * mod);
@@ -228,6 +228,7 @@ public class MusicDiscEntityRenderer extends EntityRenderer<MusicDiscEntity,Musi
         musicDiscEntityState.glow = musicDiscEntity.getType() == EntityType.GLOW_ITEM_FRAME;
         musicDiscEntityState.owner = musicDiscEntity.getOwner();
         musicDiscEntityState.onGround = musicDiscEntity.ground;
+        musicDiscEntityState.given = musicDiscEntity.isGiven();
         musicDiscEntityState.instability = musicDiscEntity.instabilityFraction();
         musicDiscEntityState.broken = musicDiscEntity.isUnstable();
         musicDiscEntityState.special = musicDiscEntity.isSpecial();

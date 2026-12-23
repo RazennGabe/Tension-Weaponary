@@ -15,6 +15,8 @@ public class MusicDiscEntityState extends EntityRenderState {
     public Vec3 normal;
     public Entity owner;
     public boolean onGround;
+    /// Its owner has it already: only its effects are left here.
+    public boolean given;
     /// How unstable the disc is (0 to 1), and whether its halo has broken.
     public float instability;
     public boolean broken;

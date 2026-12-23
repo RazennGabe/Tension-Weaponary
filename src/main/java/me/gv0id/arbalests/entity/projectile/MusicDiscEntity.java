@@ -109,12 +109,17 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// ticks, and is gone at the end. Never kept track of, saved or anyone's.
     private static final EntityDataAccessor<Boolean> SHOW = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int SHOW_WAITS = 60;
-    /// How near its maker has to be for it to fly to them at the end (blocks).
-    private static final double SHOW_FLIES = 64.0;
+    /// Claimed, and its owner has it (or it was only for show): what is left here is not to be seen or taken, only there for
+    /// the rest of the claim's effects to go by. Never kept track of or saved.
+    private static final EntityDataAccessor<Boolean> GIVEN = SynchedEntityData.defineId(MusicDiscEntity.class, EntityDataSerializers.BOOLEAN);
     private int showTicks;
 
     public boolean isShow() {
         return this.getEntityData().get(SHOW);
+    }
+
+    public boolean isGiven() {
+        return this.getEntityData().get(GIVEN);
     }
 
     /// Plays all of a Cosmic Disc's claim at pos, for show.
@@ -137,7 +142,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
 
     @Override
     public boolean shouldBeSaved() {
-        return !this.isShow() && super.shouldBeSaved();
+        return !this.isShow() && !this.isGiven() && super.shouldBeSaved();
     }
 
     /// Client: the ground round a waiting Cosmic Disc quakes (set by the client, a no-op on servers).
@@ -730,7 +735,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             this.discard();
             return true;
         }
-        if (this.tickCount % 10 == 1 && !this.isShow()) CosmicDiscs.track(this);
+        if (this.tickCount % 10 == 1 && !this.isShow() && !this.isGiven()) CosmicDiscs.track(this);
         if (this.outOfOwnersSight(level)) {
             // Flying out of its owner's render distance (or off in another dimension): it can't be out of sight while
             // active, so it comes back through a portal to hang before them
@@ -1793,8 +1798,14 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     public void tick() {
         this.movedAt = this.level().getGameTime();
         if (this.level().isClientSide() && this.getEntityData().get(CLAIMED_AT) != NOT_CLAIMED) this.claimTicks++;
-        if (this.isInert() && this.claimTime(0.0F) >= CosmicClaim.FLY) {
-            this.flyToOwner();
+        if (this.isInert() && this.claimTime(0.0F) >= CosmicClaim.OVER) {
+            if (!this.level().isClientSide()) this.claimOver();
+            return;
+        }
+        if (this.isGiven() && this.level() instanceof ServerLevel server) {
+            // (nothing more happens to it: whatever did could make a second one)
+            this.setDeltaMovement(Vec3.ZERO);
+            Compat.loadChunksAround(server, this);
             return;
         }
         if (!this.level().isClientSide() && this.isCosmicDisc() && this.tickCosmicDisc()) return;
@@ -3144,7 +3155,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// A new Cosmic Disc waiting where it was made can be aimed at (to claim it with a right click).
     @Override
     public boolean isPickable() {
-        return this.isInert() && this.isCosmicDisc() || super.isPickable();
+        return !this.isGiven() && (this.isInert() && this.isCosmicDisc() || super.isPickable());
     }
 
     //? if >=26.1 {
@@ -3154,7 +3165,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     @Override
     public net.minecraft.world.InteractionResult interact(Player player, net.minecraft.world.InteractionHand hand) {
     //?}
-        if (!this.isInert() || !this.isCosmicDisc() || this.isShow() || !CosmicDiscs.ownedBy(this.getStack(), player)) {
+        if (!this.isInert() || !this.isCosmicDisc() || this.isShow() || this.isGiven() || !CosmicDiscs.ownedBy(this.getStack(), player)) {
             return net.minecraft.world.InteractionResult.PASS;
         }
         if (!this.level().isClientSide() && this.claimTime(0.0F) < 0.0F) {
@@ -3201,52 +3212,31 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
             Vec3 middle = this.position().add(0.0, 0.5, 0.0);
             me.gv0id.arbalests.util.CosmicPortal.send(level, ModParticles.COSMIC_SPHERE, middle, -1.0);
         }
-        if (!this.isShow() && this.claimGets(CosmicClaim.FLY - 1, t)) {
-            // About to come to them: only if they are here (else it goes back to waiting)
-            ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
-            if (owner == null || owner.level() != level || owner.isSpectator()) this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
-        }
+        // It is theirs as that goes off (no room, or not there: as soon as there is, while it lasts)
+        if (t >= CosmicClaim.EXPAND && !this.isGiven() && (this.isShow() || this.give(level))) this.getEntityData().set(GIVEN, true);
         this.claimTicked = t;
     }
 
-    /// Claimed: it floats to its owner, through anything, and into their inventory as it gets to them.
-    private void flyToOwner() {
-        this.tickCount++;
-        this.xo = this.getX();
-        this.yo = this.getY();
-        this.zo = this.getZ();
-        java.util.UUID id = CosmicDiscs.owner(this.getStack());
-        Player owner = id == null ? null : this.level().getPlayerByUUID(id);
-        if (this.isShow() && !this.level().isClientSide() && (owner == null || !owner.isAlive() || owner.isSpectator()
-                || owner.distanceTo(this) > SHOW_FLIES || returnSpot(owner).distanceTo(this.position().add(0.0, RENDER_HEIGHT, 0.0)) < CLAIM_REACHED)) {
-            // Only for show: gone, nothing given
+    /// Puts it into its owner's inventory, wherever they are. Whether it did.
+    private boolean give(ServerLevel level) {
+        ServerPlayer owner = CosmicDiscs.onlineOwner(level.getServer(), this.getStack());
+        // (a copy: the inventory empties the stack it takes)
+        ItemStack taken = this.getPickupItem().copy();
+        if (owner == null || !owner.isAlive() || owner.isSpectator() || !hasRoom(owner, taken)) return false;
+        CosmicDiscs.claim(level.getServer(), taken);
+        return owner.getInventory().add(taken);
+    }
+
+    /// The claim's effects are over: gone, or, never given, back to waiting (throwing its owner back if they had no room).
+    private void claimOver() {
+        if (this.isGiven() || this.isShow()) {
             this.discard();
             return;
         }
-        if (owner == null) {
-            if (!this.level().isClientSide()) this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
-            return;
-        }
-        Vec3 to = returnSpot(owner).subtract(this.position().add(0.0, RENDER_HEIGHT, 0.0));
-        double distance = to.length();
-        if (distance < CLAIM_REACHED) {
-            if (this.level().isClientSide()) return;
-            ItemStack taken = this.getPickupItem();
-            if (this.level().getServer() != null) CosmicDiscs.claim(this.level().getServer(), taken);
-            if (hasRoom(owner, taken) && owner.getInventory().add(taken)) {
-                owner.take(this, 1);
-                this.discard();
-            } else {
-                // Filled up on the way: it throws them back, and waits
-                this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
-                this.reject(owner);
-            }
-            return;
-        }
-        double speed = Math.min(CLAIM_FLY_FASTEST, CLAIM_FLY_SPEED + distance * 0.06);
-        Vec3 step = to.scale(Math.min(1.0, speed / distance));
-        this.setDeltaMovement(step);
-        this.setPos(this.getX() + step.x, this.getY() + step.y, this.getZ() + step.z);
+        this.getEntityData().set(CLAIMED_AT, NOT_CLAIMED);
+        java.util.UUID id = CosmicDiscs.owner(this.getStack());
+        Player owner = id == null ? null : this.level().getPlayerByUUID(id);
+        if (owner != null && owner.isAlive() && !owner.isSpectator() && !hasRoom(owner, this.getPickupItem())) this.reject(owner);
     }
 
     /// Clicked by its owner with no room for it: its strongest shockwave, throwing them back.
@@ -3268,10 +3258,6 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     private int rejectCooldown;
     private static final double REJECT_KNOCKBACK = 1.6;
     private static final double REJECT_LIFT = 0.55;
-    /// How near its owner a claimed disc floats before it is theirs (blocks), and how fast it floats (blocks a tick).
-    private static final double CLAIM_REACHED = 0.8;
-    private static final double CLAIM_FLY_SPEED = 0.08;
-    private static final double CLAIM_FLY_FASTEST = 0.6;
 
     private void touchedBy(Player player) {
         if (this.isRevengeful()) {
@@ -3551,6 +3537,7 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         builder.define(RESTING_WAVES, 0);
         builder.define(CLAIMED_AT, NOT_CLAIMED);
         builder.define(SHOW, false);
+        builder.define(GIVEN, false);
         builder.define(COMING_BACK_COSMIC, false);
     }
 

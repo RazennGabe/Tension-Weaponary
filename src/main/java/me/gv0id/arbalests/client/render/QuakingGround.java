@@ -368,7 +368,7 @@ public final class QuakingGround {
     /// Each client tick of a disc.
     public static void tick(MusicDiscEntity disc) {
         float claim = disc.claimTime(0.0F);
-        boolean waiting = disc.isAlive() && disc.isInert() && disc.isCosmicDisc() && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.FLY;
+        boolean waiting = disc.isAlive() && disc.isInert() && disc.isCosmicDisc() && claim < me.gv0id.arbalests.entity.projectile.CosmicClaim.OVER;
         if (waiting && claim >= 0.0F) CLAIMING.put(disc.getId(), disc);
         else CLAIMING.remove(disc.getId());
         Integer heard = HEARD_WAVES.get(disc.getId());
