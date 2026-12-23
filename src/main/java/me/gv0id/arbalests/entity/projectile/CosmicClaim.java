@@ -25,7 +25,7 @@ public final class CosmicClaim {
     /// How long the Veil takes to close in over the ground (ticks), and how steeply (fast, then slow).
     public static final int CLOSING = 60;
     /// How long the Core takes (ticks): setting off with the Veil, slower, so a ring of starfield is left between them.
-    public static final int CORE_CLOSING = 90;
+    public static final int CORE_CLOSING = 80;
     public static final double CLOSE_K = 2.0;
     /// The circles on the screen: the Veil (nothing on it), then the shells, inside out (green, really dark purple, really
     /// dark green). Each closes in from 2X once the one inside it has closed, the last meeting the disc as it lands. Only
@@ -34,13 +34,13 @@ public final class CosmicClaim {
     /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
     public static final int LAYERS = 3;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0x2A7A42};
-    /// How long each circle takes to close in (ticks; all of them one after the other in LAND), and how steeply (below
-    /// 0: slow, then faster and faster).
-    public static final int SHELL_CLOSING = LAND / (LAYERS + 1);
-    public static final double SHELL_K = -2.1;
-    /// How far X reaches on the screen (from its middle to its corners: 1): halfway, so the circles set off, at 2X, right
-    /// from the corners.
-    public static final float SCREEN = 0.5F;
+    /// How long each circle takes to close in, of what the one before it took: quicker and quicker, all of them one after
+    /// the other in LAND. And how steeply each does (fast, then slow).
+    public static final double SHELL_QUICKENS = 0.7;
+    public static final double SHELL_K = 2.1;
+    /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
+    /// fading in round the Veil.
+    public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
     public static final int EXPAND = LAND + 2;
     public static final int FADE = EXPAND + 60;
@@ -66,12 +66,18 @@ public final class CosmicClaim {
         return (float) ((Math.exp(-k * s) - Math.exp(-k)) / (1.0 - Math.exp(-k)));
     }
 
-    /// How long closing takes to halve (ticks): a circle from 2X to X, while the next one fades in.
-    private static final float HALVED = (float) (-Math.log(0.5 + 0.5 * Math.exp(-SHELL_K)) / SHELL_K) * SHELL_CLOSING;
+    /// How much of its closing it takes to halve (0 to 1): a circle from 2X to X, while the next one fades in.
+    private static final float HALVED = (float) (-Math.log(0.5 + 0.5 * Math.exp(-SHELL_K)) / SHELL_K);
 
     /// When shell k starts closing in (-1: the Veil on the screen; over the ground it sets off with the first): the last is closed as the disc lands.
     public static float shellCloses(int k) {
-        return LAND - (LAYERS - k) * SHELL_CLOSING;
+        return (float) (LAND * (1.0 - Math.pow(SHELL_QUICKENS, k + 1)) / (1.0 - Math.pow(SHELL_QUICKENS, LAYERS + 1)));
+    }
+
+    /// How much of its closing a shell has done (0 to 1).
+    private static float shellClosed(float t, int k) {
+        float from = shellCloses(k);
+        return Math.max(0.0F, Math.min(1.0F, (t - from) / (shellCloses(k + 1) - from)));
     }
 
     /// The Veil's radius (blocks): spreading out to X, then closing in with the first shell (at half its size).
@@ -83,13 +89,12 @@ public final class CosmicClaim {
 
     /// A shell's radius (blocks; -1: the Veil's, on the screen).
     public static float layer(float t, int k) {
-        if (t < shellCloses(k)) return 2.0F * SIZE;
-        return 2.0F * SIZE * closing((t - shellCloses(k)) / SHELL_CLOSING, SHELL_K);
+        return 2.0F * SIZE * closing(shellClosed(t, k), SHELL_K);
     }
 
     /// How far a shell has faded in (0 to 1), taking over from the one inside it all round that one's circle.
     public static float layerShows(float t, int k) {
-        return Math.max(0.0F, Math.min(1.0F, (t - shellCloses(k - 1)) / HALVED));
+        return Math.min(1.0F, shellClosed(t, k - 1) / HALVED);
     }
 
     /// A shell's filter (RGB; the Veil's, and what is past the last: white, nothing changed).

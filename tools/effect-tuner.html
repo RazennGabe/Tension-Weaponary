@@ -96,11 +96,11 @@ const P = [
   ['SECOND_GROW','Veil spread time',1,120,1,30,'CosmicClaim'],
   ['CORE_AHEAD','Core ahead of the Veil by',0,30,0.5,8,'CosmicClaim'],
   ['CLOSING','Veil closing time (on the ground)',5,150,1,60,'CosmicClaim'],
-  ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,90,'CosmicClaim'],
+  ['CORE_CLOSING','Core closing time (starts with the Veil)',5,150,1,80,'CosmicClaim'],
   ['CLOSE_K','Closing curve steepness',0.5,10,0.1,2,'CosmicClaim'],
-  ['SHELL_CLOSING','Screen circle closing time (each, one after the other)',5,60,1,35,'CosmicClaim'],
-  ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,-2.1,'CosmicClaim'],
-  ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.5,'CosmicClaim'],
+  ['SHELL_QUICKENS','Each circle takes this much of the last one\'s time',0.3,0.99,0.01,0.7,'CosmicClaim'],
+  ['SHELL_K','Screen circle curve (above 0: fast then slow, below: speeds up)',-5.1,5.1,0.2,2.1,'CosmicClaim'],
+  ['SCREEN','Veil size on your screen (1 = to the corners)',0.2,1.5,0.05,0.7,'CosmicClaim'],
   ['LAYER_STRENGTH','Shell filter strength (0-1)',0,1,0.05,0.9,'CosmicClaim'],
   ['COSMIC_REACH','Core while waiting (max)',0,12,0.1,5.5,'QuakingGround'],
   ['COSMIC_BREATH','Core breathing',0,2,0.05,0.5,'QuakingGround']]],
@@ -158,11 +158,12 @@ const ramp = x => x <= 0 ? 0 : x >= 1 ? 1 : (Math.exp(V.RAMP * x) - 1) / (Math.e
 const rising = s => s <= 0 ? 0 : s >= 1 ? 1 : (Math.exp(4 * s) - 1) / (Math.exp(4) - 1);
 const closing = (s, k = V.CLOSE_K) => { return s <= 0 ? 1 : s >= 1 ? 0 : (Math.exp(-k * s) - Math.exp(-k)) / (1 - Math.exp(-k)); };
 const T = () => { const EXPAND = V.LAND + V.EXPAND_AFTER, FADE = EXPAND + V.FADE_AFTER; return {EXPAND, FADE, FLY: FADE + V.FADE_TIME}; };
-const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K * V.SHELL_CLOSING;
-const shellCloses = k => V.LAND - (3 - k) * V.SHELL_CLOSING;
+const halved = () => -Math.log(0.5 + 0.5 * Math.exp(-V.SHELL_K)) / V.SHELL_K;
+const shellCloses = k => V.LAND * (1 - Math.pow(V.SHELL_QUICKENS, k + 1)) / (1 - Math.pow(V.SHELL_QUICKENS, 4));
+const shellClosed = (t, k) => Math.max(0, Math.min(1, (t - shellCloses(k)) / (shellCloses(k + 1) - shellCloses(k))));
 const veil = t => t < 0 ? 0 : t < shellCloses(0) ? V.SIZE * rising(Math.min(1, t / V.SECOND_GROW)) : V.SIZE * closing((t - shellCloses(0)) / V.CLOSING);
-const layerShows = (t, k) => Math.max(0, Math.min(1, (t - shellCloses(k - 1)) / halved()));
-const layer = (t, k) => t < shellCloses(k) ? 2 * V.SIZE : 2 * V.SIZE * closing((t - shellCloses(k)) / V.SHELL_CLOSING, V.SHELL_K);
+const layerShows = (t, k) => Math.min(1, shellClosed(t, k - 1) / halved());
+const layer = (t, k) => 2 * V.SIZE * closing(shellClosed(t, k), V.SHELL_K);
 const mix = (a, b, s) => a.map((x, i) => Math.round(x + s * (b[i] - x)));
 const coreR = (t, waiting) => {
  if (t < 0) return waiting;
