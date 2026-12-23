@@ -21,7 +21,7 @@ import net.minecraft.nbt.CompoundTag;
 public class CosmicSphereEntity extends Entity {
     /// How fast the first sphere grows and how far (blocks a tick, blocks); when the second sets off after it (ticks).
     public static final float SPEED = 4.0F;
-    public static final float MAX_RADIUS = 200.0F;
+    public static final float MAX_RADIUS = 300.0F;
     public static final int CLEAR_AFTER = 25;
     /// When the second catches the first up, as far out as it goes (ticks), and how fast that makes it (blocks a tick).
     public static final float MEET = Math.max(CLEAR_AFTER + 1.0F, MAX_RADIUS / SPEED);
