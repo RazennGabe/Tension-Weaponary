@@ -236,8 +236,8 @@ public final class QuakingGround {
             int which = id * 131 + n;
             float lasts = Mth.lerp(chance(which, 1), SPOT_SHORTEST, SPOT_LONGEST);
             // (each crack's one after the other, and still each at a time of its own)
-            // (more and more of them, until all of it stops)
-            float s = (Math.min(claim, me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS) - me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS * (float) Math.pow((n + chance(which, 2)) / SPOTS, SPOT_RAMP)) / lasts;
+            // (more and more of them, until no more come)
+            float s = (claim - me.gv0id.arbalests.entity.projectile.CosmicClaim.PULL_STOPS * (float) Math.pow((n + chance(which, 2)) / SPOTS, SPOT_RAMP)) / lasts;
             if (s <= 0.0F || s >= 1.0F) continue;
             float at = Mth.lerp((float) Math.pow(chance(which, 3), 1.4), SPOT_NEAREST, SPOT_FURTHEST) - Mth.lerp(chance(which, 4), SPOT_SLOWEST, SPOT_QUICKEST) * lasts * s;
             waves.add(new Wave(at, (float) Math.sqrt(Mth.sin(s * Mth.PI)), 1.0F, id + (n + 1) * 1009));
@@ -252,11 +252,11 @@ public final class QuakingGround {
 
     /// The short waves as the disc comes down: how many each crack has in all, how long each lasts (ticks), how far out they
     /// come up (blocks) and how fast they run in (blocks a tick).
-    private static final int SPOTS = 11;
+    private static final int SPOTS = 15;
     /// How they come on: 1 evenly, less more and more toward the end.
     private static final double SPOT_RAMP = 0.45;
-    private static final float SPOT_SHORTEST = 8.0F;
-    private static final float SPOT_LONGEST = 15.0F;
+    private static final float SPOT_SHORTEST = 5.0F;
+    private static final float SPOT_LONGEST = 9.0F;
     private static final float SPOT_NEAREST = 7.0F;
     private static final float SPOT_FURTHEST = 60.0F;
     private static final float SPOT_SLOWEST = 0.8F;
@@ -725,7 +725,7 @@ public final class QuakingGround {
                 waves.add(run);
             }
         }
-        // (what the big wave has gone over is cleared)
+        // (nothing of the cracks is left where the big wave has gone over)
         float cleared = pulled && me.gv0id.arbalests.entity.projectile.CosmicClaim.bigAlong(claim) > 0.0F ? CRACK_REACH * me.gv0id.arbalests.entity.projectile.CosmicClaim.bigLeft(claim) : Float.MAX_VALUE;
         float[][] pops = pops(disc.getId() % 1000, time);
         for (Block block : quake.blocks) {
