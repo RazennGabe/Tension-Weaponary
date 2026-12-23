@@ -1268,19 +1268,21 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
         }
     }
 
-    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks float up out of it now and then,
+    /// A new Cosmic Disc waiting where it was made (on its island): cosmic sparks fly up and away from the ground round it now and then,
     /// more the nearer its owner is.
     private void restingSparks() {
         float near = this.ownerNearness();
         float chance = RESTING_SPARK_CHANCE + near * (RESTING_SPARK_NEAR - RESTING_SPARK_CHANCE);
         for (; chance > 0.0F; chance -= 1.0F) {
             if (this.random.nextFloat() > chance) return;
-            Vec3 at = this.position().add((this.random.nextDouble() - 0.5) * 0.4, RENDER_HEIGHT, (this.random.nextDouble() - 0.5) * 0.4);
-            // Slowly up, drifting a little
-            this.level().addParticle(ModParticles.COSMIC_SPARK, at.x, at.y, at.z,
-                    (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT,
+            // From the ground round it, up and away from it
+            double angle = this.random.nextDouble() * Mth.TWO_PI;
+            double reach = RESTING_SPARK_INNER + this.random.nextDouble() * (RESTING_SPARK_OUTER - RESTING_SPARK_INNER);
+            double cos = Math.cos(angle), sin = Math.sin(angle);
+            this.level().addParticle(ModParticles.COSMIC_SPARK, this.getX() + cos * reach, this.getY() + 0.05, this.getZ() + sin * reach,
+                    cos * RESTING_SPARK_DRIFT * (0.5 + this.random.nextDouble()),
                     RESTING_SPARK_RISE * (0.6 + this.random.nextDouble() * 0.8),
-                    (this.random.nextDouble() - 0.5) * RESTING_SPARK_DRIFT);
+                    sin * RESTING_SPARK_DRIFT * (0.5 + this.random.nextDouble()));
         }
     }
 
@@ -1315,8 +1317,11 @@ public class MusicDiscEntity extends AbstractArrow implements RibbonTrailEffect.
     /// than one a tick); how fast one rises and drifts (blocks per tick).
     private static final float RESTING_SPARK_CHANCE = 0.35F;
     private static final float RESTING_SPARK_NEAR = 3.0F;
-    private static final double RESTING_SPARK_RISE = 0.08;
-    private static final double RESTING_SPARK_DRIFT = 0.02;
+    private static final double RESTING_SPARK_RISE = 0.3;
+    private static final double RESTING_SPARK_DRIFT = 0.12;
+    /// The ring of ground round it the sparks come from (blocks from it).
+    private static final double RESTING_SPARK_INNER = 0.3;
+    private static final double RESTING_SPARK_OUTER = 1.2;
     /// How near its owner has to be for a resting Cosmic Disc to stir (blocks).
     private static final double OWNER_NEAR = 24.0;
     private static final int RESTING_WAVE_FAR = 80;
