@@ -44,11 +44,15 @@ public class CosmicSphereEntity extends Entity {
     private static final float FAR_STEADY = (float) Math.log(FAR_FASTEST / FAR_FIRST) / FAR_QUICKENS;
     private static final float FAR_STEADY_AT = (FAR_FASTEST - FAR_FIRST) / FAR_QUICKENS;
     public static final float FAR_TIME = FAR_STEADY + (FAR_SIZE - FAR_STEADY_AT) / FAR_FASTEST;
-    /// Seen from far off, its wall stays a while at its full size, flickering (ticks; how much of its size), then fades
-    /// (ticks).
-    public static final float LINGERS = 26.0F;
-    public static final float FLICKERS = 0.07F;
+    /// Seen from far off, its wall flickers hard once at its full size, a little smaller with every flicker, as if about to
+    /// collapse on itself (ticks; how much of its size it flickers by, one way or the other every FLICKER_TIME ticks; how
+    /// much smaller it gets in all); then it bursts out to this many times its full size, fading as it does (ticks).
+    public static final float LINGERS = 34.0F;
+    public static final float FLICKERS = 0.12F;
+    public static final float FLICKER_TIME = 1.5F;
+    public static final float COLLAPSES = 0.25F;
     public static final float LINGER_FADES = 14.0F;
+    public static final float BURSTS = 1.6F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + LINGERS + LINGER_FADES, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
@@ -142,7 +146,7 @@ public class CosmicSphereEntity extends Entity {
         return Math.max(0.0F, Math.min(1.0F, (MEET - this.tickCount - partialTick) / FADING));
     }
 
-    /// How much of its wall still shows from far off (1 to 0), and how big it flickers there (1: as it is).
+    /// How much of its wall still shows from far off (1 to 0), and how big it is there against its size (1: as it is).
     public float farShows(float partialTick) {
         return Math.max(0.0F, Math.min(1.0F, (MEET + LINGERS + LINGER_FADES - this.tickCount - partialTick) / LINGER_FADES));
     }
@@ -150,7 +154,19 @@ public class CosmicSphereEntity extends Entity {
     public float flicker(float partialTick) {
         float since = this.tickCount + partialTick - MEET;
         if (since <= 0.0F) return 1.0F;
-        return 1.0F + FLICKERS * Math.min(1.0F, since / 3.0F) * (float) (0.6 * Math.sin(since * 2.1) + 0.4 * Math.sin(since * 3.7));
+        float left = 1.0F - COLLAPSES;
+        if (since >= LINGERS) return left + (BURSTS - left) * me.gv0id.arbalests.entity.projectile.CosmicClaim.opening((since - LINGERS) / LINGER_FADES);
+        float at = since / FLICKER_TIME;
+        int k = (int) at;
+        float jolt = jolt(k) + (jolt(k + 1) - jolt(k)) * (at - k);
+        // (harder as it goes, still again just as it bursts)
+        return 1.0F - COLLAPSES * since / LINGERS + FLICKERS * jolt * (0.5F + 0.5F * since / LINGERS) * Math.min(1.0F, Math.min(since, LINGERS - since) / 2.0F);
+    }
+
+    /// In and out by turns, no two as far.
+    private static float jolt(int k) {
+        double x = Math.sin(k * 12.9898) * 43758.5453;
+        return (k % 2 == 0 ? -1.0F : 1.0F) * (0.45F + 0.55F * (float) (x - Math.floor(x)));
     }
 
     public float innerShows(float partialTick) {
