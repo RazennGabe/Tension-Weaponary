@@ -10,7 +10,7 @@ package me.gv0id.arbalests.entity.projectile;
 ///    with the green one; as it gets down to X the purple starts closing in from 2X, then likewise the last, which
 ///    meets the disc at the very spot it lands just as it touches down: LAND. The Core sets off with the
 ///    Veil, slower.
-/// 3. LAND: a shockwave and a little bounce; EXPAND: a band of starfield sweeps out over the ground (see
+/// 3. LAND: a shockwave of starfield runs out over the ground, and a little bounce; then EXPAND: a band of starfield sweeps out over the ground (see
 ///    CosmicSphereEntity).
 /// 4. FADE: the disc's own effects die away, its sparks stop. FLY: it floats to its owner, into their inventory.
 public final class CosmicClaim {
@@ -46,7 +46,12 @@ public final class CosmicClaim {
     /// fading in round the Veil.
     public static final float SCREEN = 0.7F;
     public static final float LAYER_STRENGTH = 0.9F;
-    public static final int EXPAND = LAND + 2;
+    /// The shockwave as it lands: how long it runs before the big one goes off (ticks), how far, and how thick a ring of
+    /// starfield it is as it sets off (blocks; down to nothing as it gets there).
+    public static final int SHOCK_TIME = 12;
+    public static final float SHOCK_SIZE = 32.0F;
+    public static final float SHOCK_THICK = 5.0F;
+    public static final int EXPAND = LAND + SHOCK_TIME;
     public static final int FADE = EXPAND + 60;
     public static final int FADE_TIME = 30;
     public static final int FLY = FADE + FADE_TIME;
@@ -131,6 +136,17 @@ public final class CosmicClaim {
         float ahead = waiting + (CORE_AHEAD - waiting) * Math.max(0.0F, Math.min(1.0F, t / 10.0F));
         float core = Math.min(SIZE, veil + ahead);
         return core * closing((t - shellCloses(-1)) / (LAND - shellCloses(-1)));
+    }
+
+    /// The outer edge of the landing's shockwave (blocks): fast, then slow. 0 when there is none.
+    public static float shock(float t) {
+        if (t < LAND || t >= EXPAND) return 0.0F;
+        return SHOCK_SIZE * (1.0F - closing((t - LAND) / SHOCK_TIME));
+    }
+
+    /// Its inner edge.
+    public static float shockInner(float t) {
+        return Math.max(0.0F, shock(t) - SHOCK_THICK * (1.0F - (t - LAND) / SHOCK_TIME));
     }
 
     /// How high the disc is, from how high it floated as it waited: floating slowly down, then a little bounce.

@@ -248,7 +248,10 @@ public final class QuakingGround {
             // Claimed: the second circle clears it, the first closes in with the third sphere, the shockwaves' rings stop
             float clear = me.gv0id.arbalests.entity.projectile.CosmicClaim.second(claim);
             radius = me.gv0id.arbalests.entity.projectile.CosmicClaim.first(claim, radius);
-            if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND) return new Starfield(0.0F, new float[0], 0.0F);
+            if (claim >= me.gv0id.arbalests.entity.projectile.CosmicClaim.LAND) {
+                // Landed: its shockwave, a ring of it running out
+                return new Starfield(me.gv0id.arbalests.entity.projectile.CosmicClaim.shock(claim), new float[0], me.gv0id.arbalests.entity.projectile.CosmicClaim.shockInner(claim));
+            }
             return new Starfield(radius, new float[0], clear);
         }
         float[] fronts = new float[quake.waveAt.length];
