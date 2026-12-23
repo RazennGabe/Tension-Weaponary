@@ -209,7 +209,6 @@ const P = [
   ['BURST_TIME','From far off: bursts out over (ticks)',1,60,1,14,'CosmicSphereEntity'],
   ['COMPRESS_TIME','From far off: then falls back in on itself over (ticks)',1,120,1,30,'CosmicSphereEntity'],
   ['COMPRESS_QUICKENS','From far off: falls in quicker and quicker by',0.1,8,0.1,2.4,'CosmicSphereEntity'],
-  ['FADES_FROM','From far off: fades away from (share of falling in)',0,0.95,0.05,0.3,'CosmicSphereEntity'],
   ['BURSTS','From far off: bursts out to (times its full size)',0.3,1,0.005,1,'CosmicSphereEntity'],
   ['HELD','From far off: last burst held back under its full size over the last (share)',0.001,0.2,0.001,0.01,'CosmicSphereEntity'],
   ['FAR_AFTER','Far shockwave sets off after (ticks)',0,200,1,0,'CosmicSphereEntity'],
@@ -266,7 +265,7 @@ const lurch = at => { at += chance(0, 7); const k = Math.floor(at); if (chance(k
 // (the end of the preview: long enough to see all of the Bloom from far off)
 const endAt = () => Math.ceil(Math.max(T().FLY + 40, V.TUNER_AWAY ? T().EXPAND + meetAt() + V.HOLDS + V.LINGERS + V.BURST_TIME + V.COMPRESS_TIME + 10 : 0));
 const compressing = p => Math.max(0, Math.min(1, (p - V.LINGERS - V.BURST_TIME) / V.COMPRESS_TIME));
-const farShows = p => 1 - easing((compressing(p) - V.FADES_FROM) / (1 - V.FADES_FROM));
+const farShows = p => compressing(p) < 1 ? 1 : 0;
 const collapse = (p, age) => { const size = unheld(p, age), over = size - 1 + V.HELD; return p >= V.LINGERS && over > 0 ? 1 - V.HELD * Math.exp(-over / V.HELD) : size; };
 const unheld = (p, age) => { const left = 1 - V.COLLAPSES, on = p / V.LINGERS, ripple = V.RIPPLES * easing(age / 12) * flutter(age / V.RIPPLE_TIME, 6);
  if (p <= 0) return 1 + ripple; if (p >= V.LINGERS) return (left + (V.BURSTS - left) * (1 - (1 - Math.min(1, (p - V.LINGERS) / V.BURST_TIME)) ** 3) + V.BURST_FLUTTERS * easing((p - V.LINGERS) / 3) * flutter(p / V.BURST_FLUTTER_TIME, 9)) * (1 - Math.expm1(V.COMPRESS_QUICKENS * compressing(p)) / Math.expm1(V.COMPRESS_QUICKENS));

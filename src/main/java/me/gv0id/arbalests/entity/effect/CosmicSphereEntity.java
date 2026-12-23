@@ -57,7 +57,7 @@ public class CosmicSphereEntity extends Entity {
     /// size, and ticks each) and now and then a big lurch, mostly inward (how much of its size at most; one in most
     /// stretches of LURCH_EVERY ticks), no two booms the same. COLLAPSES: how much smaller it gets in all; then it bursts
     /// out to BURSTS times its full size (BURST_TIME ticks), slowing as it gets there, and falls back in on itself, slowly
-    /// at first and quicker and quicker, down to nothing, fading away as it does (COMPRESS_TIME ticks).
+    /// at first and quicker and quicker, down to nothing (COMPRESS_TIME ticks), solid to the last.
     /// From its very start, though, it ripples a little, slowly and softly (RIPPLES of its size, RIPPLE_TIME ticks each).
     public static final float RIPPLES = 0.07F;
     public static final float RIPPLE_TIME = 6.0F;
@@ -76,9 +76,8 @@ public class CosmicSphereEntity extends Entity {
     public static final float BURST_FLUTTER_TIME = 2.8F;
     public static final float BURST_TIME = 14.0F;
     public static final float COMPRESS_TIME = 30.0F;
-    /// How much quicker it falls in at the end than at first, and how much of that is over when it starts to fade (share).
+    /// How much quicker it falls in at the end than at first.
     private static final float COMPRESS_QUICKENS = 2.4F;
-    private static final float FADES_FROM = 0.3F;
     public static final int GONE = (int) Math.ceil(Math.max(MEET + HOLDS + LINGERS + BURST_TIME + COMPRESS_TIME, FAR_AFTER + FAR_TIME));
     /// The furthest its blocks are looked for, where they are drawn one by one.
     private static final float SCANNED = MAX_RADIUS;
@@ -175,9 +174,9 @@ public class CosmicSphereEntity extends Entity {
         return Math.max(0.0F, Math.min(1.0F, (MEET - this.tickCount - partialTick) / FADING));
     }
 
-    /// How much of its wall still shows from far off (1 to 0: see-through).
+    /// How much of its wall shows from far off: all of it, until it has fallen in to nothing.
     public float farShows(float partialTick) {
-        return 1.0F - smooth((this.compressing(partialTick) - FADES_FROM) / (1.0F - FADES_FROM));
+        return this.compressing(partialTick) < 1.0F ? 1.0F : 0.0F;
     }
 
     /// How far along falling back in on itself it is (0 to 1).
