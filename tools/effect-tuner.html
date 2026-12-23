@@ -163,7 +163,7 @@ const P = [
   ['CENTER_RISE','Middle cluster: height',0,2,0.05,0.95,'QuakingGround'],
   ['CENTER_STEEP','Middle cluster: how concentrated',0.3,5,0.1,1.5,'QuakingGround'],
   ['CENTER_UNEVEN','Middle cluster: how uneven its outline is (0: round)',0,0.95,0.05,0.6,'QuakingGround'],
-  ['CENTER_ROUGH','Middle cluster: how uneven its blocks\u2019 heights are',0,1,0.05,0.55,'QuakingGround'],
+  ['CENTER_FLAT','Middle cluster: its blocks are flat for (share of the time, not the middle one)',0,0.95,0.05,0.4,'QuakingGround'],
   ['CLUSTERS','Clusters round it',0,16,1,7,'QuakingGround'],
   ['CLUSTER_RISE','Clusters: height',0,2,0.05,0.5,'QuakingGround'],
   ['CLUSTER_TIME','Clusters: each lasts about (ticks)',10,300,5,70,'QuakingGround'],
@@ -373,7 +373,8 @@ function lift(x, z, d, tt, nearness) {
  }
  // (not round: reaching further some ways than others, its blocks uneven)
  const ways = 0.5 * Math.sin(2 * a + V.SEED * 1.7 + tt * 0.011) + 0.3 * Math.sin(3 * a + V.SEED * 2.9 - tt * 0.017) + 0.2 * Math.sin(5 * a + V.SEED * 4.3 + tt * 0.007), size = V.CENTER_RADIUS * (1 + V.CENTER_UNEVEN * ways);
- let mid = x === 0 && z === 0 ? V.CENTER_RISE : d < size ? V.CENTER_RISE * (1 - d / size) ** V.CENTER_STEEP * (1 - V.CENTER_ROUGH * hash(x * 19 + V.SEED, z * 37 - V.SEED)) : 0;
+ const flat = -Math.cos(V.CENTER_FLAT * Math.PI);
+ let mid = x === 0 && z === 0 ? V.CENTER_RISE : d < size ? V.CENTER_RISE * (1 - d / size) ** V.CENTER_STEEP * Math.max(0, (Math.sin(hash(x * 19 + V.SEED, z * 37 - V.SEED) * 2 * Math.PI + tt * 0.015 * (0.6 + 0.8 * hash(x * 23 - V.SEED, z * 41 + V.SEED))) - flat) / (1 - flat)) : 0;
  if (d <= V.RADIUS + 0.05) for (const c of clustersAt(tt)) { const off = ((x - c.x) ** 2 + (z - c.z) ** 2) / (c.size * c.size); if (off < 1) mid = Math.max(mid, c.high * (1 - off) * (0.55 + 0.45 * hash(x * 13 + c.which, z * 29 - c.which))); }
  if (mid > 0) { const p = hash(x * 3 + 1, z * 5 + 2) * 6.283, q = hash(x * 7 - 1, z * 11 + 4), own = 0.6 + 0.2 * Math.sin(tt * (0.08 + 0.15 * q) + p) + 0.2 * Math.sin(tt * (0.17 + 0.2 * (1 - q)) + p * 2); l += mid * r * (0.4 + own * 0.6); }
  return l;

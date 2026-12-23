@@ -95,9 +95,10 @@ public final class QuakingGround {
     private static final float CENTER_RISE = 0.95F;
     private static final float CENTER_STEEP = 1.5F;
     /// Not round: it reaches this much further out some ways, and as much less others (share of its size), those ways
-    /// shifting slowly; and its blocks (not the one under the disc) rise by up to this much less each (share).
+    /// shifting slowly; and each of its blocks but the one under the disc (always up) slowly rises and sinks on a time
+    /// of its own, flat for about this share of it.
     private static final float CENTER_UNEVEN = 0.6F;
-    private static final float CENTER_ROUGH = 0.55F;
+    private static final float CENTER_FLAT = 0.4F;
 
     /// How high the middle cluster is this many blocks from the disc's own (0 to 1).
     private static float center(int dx, int dz, int seed, float time) {
@@ -107,7 +108,11 @@ public final class QuakingGround {
                 + 0.2F * Mth.sin(5.0F * way + seed * 4.3F + time * 0.007F);
         float reach = CENTER_RADIUS * (1.0F + CENTER_UNEVEN * lobes), distance = Mth.sqrt(dx * dx + dz * dz);
         if (distance >= reach) return 0.0F;
-        return (float) Math.pow(1.0F - distance / reach, CENTER_STEEP) * (1.0F - CENTER_ROUGH * picked(new BlockPos(dx, 0, dz), seed));
+        BlockPos pos = new BlockPos(dx, 0, dz);
+        float turn = picked(pos, seed) * Mth.TWO_PI + time * 0.015F * (0.6F + 0.8F * picked(pos, seed + 1));
+        // (flat while its sine is under this)
+        float flat = -Mth.cos(CENTER_FLAT * Mth.PI);
+        return (float) Math.pow(1.0F - distance / reach, CENTER_STEEP) * Math.max(0.0F, (Mth.sin(turn) - flat) / (1.0F - flat));
     }
     /// Smaller ones round it come up and sink again, each in its own time and then somewhere else: how many, how high at
     /// most (weaker further out), how long one lasts (ticks), how far out they are and how big (blocks, from, to).
