@@ -34,13 +34,13 @@ public final class CosmicClaim {
     /// one is multiplied by it, as through coloured glass) and how strong (0 to 1).
     public static final int LAYERS = 3;
     public static final int[] LAYER_COLOUR = {0x4FBF63, 0x6B3F9C, 0x2A7A42};
-    /// How long each circle takes to close in (ticks; all of them one after the other in LAND), and how steeply (fast,
-    /// then slow).
+    /// How long each circle takes to close in (ticks; all of them one after the other in LAND), and how steeply (below
+    /// 0: slow, then faster and faster).
     public static final int SHELL_CLOSING = LAND / (LAYERS + 1);
-    public static final double SHELL_K = 2.1;
-    /// How far X reaches on the screen (from its middle to its corners: 1): short of them, so the first shell is seen
-    /// fading in round the Veil.
-    public static final float SCREEN = 0.7F;
+    public static final double SHELL_K = -2.1;
+    /// How far X reaches on the screen (from its middle to its corners: 1): halfway, so the circles set off, at 2X, right
+    /// from the corners.
+    public static final float SCREEN = 0.5F;
     public static final float LAYER_STRENGTH = 0.9F;
     public static final int EXPAND = LAND + 2;
     public static final int FADE = EXPAND + 60;
