@@ -35,9 +35,10 @@ public final class ClaimBoomSound extends AbstractSoundInstance {
         Minecraft.getInstance().getSoundManager().play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 0.35F, 1.2F, x, y, z));
     }
 
-    public static void play(double x, double y, double z) {
+    /// The whole boom (flash: with the End's sky flash; not right by it, where it is too much).
+    public static void play(double x, double y, double z, boolean flash) {
         var sounds = Minecraft.getInstance().getSoundManager();
-        sounds.play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 1.0F, 1.0F, x, y, z));
+        if (flash) sounds.play(new ClaimBoomSound(ModSounds.COPPER_DISC_COSMIC_BOOM, 1.0F, 1.0F, x, y, z));
         sounds.play(new ClaimBoomSound(ModSounds.COSMIC_WAVE_HIT, 0.8F, 0.6F, x, y, z));
         sounds.play(new ClaimBoomSound(ModSounds.COSMIC_WAVE_BLAST, 1.0F, 0.5F, x, y, z));
         // (one roll of it into the next, each softer; at half speed each goes on for about fifteen seconds)
