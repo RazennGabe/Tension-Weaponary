@@ -12,7 +12,7 @@
 #define SMALLEST 0.0625
 // Thinner than this many of those pixels a band has no edges (one each side, and starfield between them); and in blocks
 #define MIN_PIXELS 3.0
-#define THIN (MIN_PIXELS / PIXELS)
+#define THIN (1.0 / PIXELS * MIN_PIXELS)
 
 // The world's depth, the end sky, the stars, how far off the grid what shows is lifted (red: a pixel's share, green: whole
 // ones) and up to which of its pixels a side of it shows the starfield anyway (blue)
