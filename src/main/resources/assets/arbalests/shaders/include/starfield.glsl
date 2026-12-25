@@ -5,11 +5,12 @@
 // How near each other two bands run together (blocks): they are one once half this apart, so no two edges ever lie side
 // by side, and the corners where they cross are rounded off
 #define JOIN 0.4
-// Thinner than this a band has no edges (blocks): three pixels of a block, an edge each side and starfield between them
-#define THIN 0.1875
 // Pixels a block's side is across, and how small one may look (blocks a screen pixel covers) before they are let go
 #define PIXELS 16.0
 #define SMALLEST 0.0625
+// Thinner than this many of those pixels a band has no edges (one each side, and starfield between them); and in blocks
+#define MIN_PIXELS 3.0
+#define THIN (MIN_PIXELS / PIXELS)
 
 // The world's depth, the end sky, the stars, how far off the grid what shows is lifted (red: a pixel's share, green: whole
 // ones) and up to which of its pixels a side of it shows the starfield anyway (blue)
