@@ -5,8 +5,8 @@
 // How near each other two bands run together (blocks): they are one once half this apart, so no two edges ever lie side
 // by side, and the corners where they cross are rounded off
 #define JOIN 0.4
-// Thinner than this a band has no edges (blocks): there is no room for two with starfield between them
-#define THIN 0.25
+// Thinner than this a band has no edges (blocks): three pixels of a block, an edge each side and starfield between them
+#define THIN 0.1875
 // Pixels a block's side is across, and how small one may look (blocks a screen pixel covers) before they are let go
 #define PIXELS 16.0
 #define SMALLEST 0.0625
@@ -150,7 +150,7 @@ vec2 inside(vec3 place, float join) {
         }
         if (here > nearest) {
             nearest = here;
-            white = to - from < max(THIN, join * 0.6) ? 0.0 : edge;
+            white = to - from < max(THIN, join * 0.45) ? 0.0 : edge;
         }
         float both = max(join - abs(all - here), 0.0) / join;
         all = max(all, here) + both * both * join * 0.25;
