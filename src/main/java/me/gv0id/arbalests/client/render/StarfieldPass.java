@@ -35,10 +35,21 @@ public final class StarfieldPass {
 
     private static boolean failed;
 
+    private static boolean runs(net.minecraft.client.Minecraft minecraft) {
+        return minecraft.level != null && me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
+                && !me.gv0id.arbalests.client.particles.CosmicParticles.shaderPackInUse() && loaded();
+    }
+
+    /// Whether there may be any starfield to draw this frame.
+    static boolean wanted() {
+        net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
+        if (failed || minecraft.level == null) return false;
+        return (me.gv0id.arbalests.entity.effect.CosmicSphereEntity.alive(minecraft.level).iterator().hasNext() || !QuakingGround.discs(minecraft.level).isEmpty()) && runs(minecraft);
+    }
+
     private static void all(net.minecraft.client.Camera camera, float partialTick) {
         net.minecraft.client.Minecraft minecraft = net.minecraft.client.Minecraft.getInstance();
-        active = minecraft.level != null && me.gv0id.arbalests.client.particles.CosmicParticles.useShader()
-                && !me.gv0id.arbalests.client.particles.CosmicParticles.shaderPackInUse() && loaded();
+        active = runs(minecraft);
         if (!active) return;
         net.minecraft.world.phys.Vec3 eye = ClientCompat.position(camera);
         java.util.List<me.gv0id.arbalests.entity.projectile.MusicDiscEntity> discs = QuakingGround.discs(minecraft.level);
@@ -97,8 +108,13 @@ public final class StarfieldPass {
             LiftedBlock.draw(minecraft.level, block.pos(), block.state(), poseStack, buffers);
             poseStack.popPose();
         }
-        // (drawn now: the starfield goes by their depth)
-        buffers.endBatch();
+        // (drawn now: the starfield goes by their depth, and their own pixels)
+        TerrainPixels.again();
+        try {
+            buffers.endBatch();
+        } finally {
+            TerrainPixels.end();
+        }
     }
 
     /// How far off its place in the texture's grid each lifted block is, into the colour of the depth's copy: a pixel's
@@ -276,6 +292,7 @@ public final class StarfieldPass {
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, net.minecraft.client.renderer.blockentity.TheEndPortalRenderer.END_SKY_LOCATION);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(2, RenderLayer.STARS);
         com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(3, depth.getColorTextureId());
+        TerrainPixels.sample(4, net.minecraft.client.renderer.blockentity.TheEndPortalRenderer.END_SKY_LOCATION);
         shader.safeGetUniform("Forward").set(forward);
         shader.safeGetUniform("Inverse").set(inverse);
         // (where the camera is in its block)
@@ -310,7 +327,7 @@ public final class StarfieldPass {
     private static com.mojang.blaze3d.pipeline.RenderPipeline.Builder over(com.mojang.blaze3d.pipeline.RenderPipeline.Builder pipeline, String shader) {
         return pipeline.withVertexShader(me.gv0id.arbalests.Arbalests.identifierOf("core/" + shader))
                 .withFragmentShader(me.gv0id.arbalests.Arbalests.identifierOf("core/" + shader))
-                .withSampler("Sampler0").withSampler("Sampler1").withSampler("Sampler2").withSampler("Sampler3")
+                .withSampler("Sampler0").withSampler("Sampler1").withSampler("Sampler2").withSampler("Sampler3").withSampler("Sampler4")
                 .withCull(false)
                 //? if >=26.1 {
                 /^.withDepthStencilState(java.util.Optional.empty())
@@ -429,11 +446,13 @@ public final class StarfieldPass {
                 pass.bindTexture("Sampler1", sky.getTextureView(), sky.getSampler());
                 pass.bindTexture("Sampler2", stars.getTextureView(), stars.getSampler());
                 pass.bindTexture("Sampler3", depth.getColorTextureView(), plain);
+                pass.bindTexture("Sampler4", TerrainPixels.sampled(sky.getTextureView()), plain);
                 ^///?} else {
                 pass.bindSampler("Sampler0", depth.getDepthTextureView());
                 pass.bindSampler("Sampler1", sky.getTextureView());
                 pass.bindSampler("Sampler2", stars.getTextureView());
                 pass.bindSampler("Sampler3", depth.getColorTextureView());
+                pass.bindSampler("Sampler4", TerrainPixels.sampled(sky.getTextureView()));
                 //?}
                 draw(pass, mesh, vertices);
             }
@@ -498,6 +517,7 @@ public final class StarfieldPass {
                 pass.bindSampler("Sampler1", textures.getTexture(net.minecraft.client.renderer.blockentity.TheEndPortalRenderer.END_SKY_LOCATION).getTexture());
                 pass.bindSampler("Sampler2", textures.getTexture(RenderLayer.STARS).getTexture());
                 pass.bindSampler("Sampler3", depth.getColorTexture());
+                pass.bindSampler("Sampler4", TerrainPixels.sampled(textures.getTexture(net.minecraft.client.renderer.blockentity.TheEndPortalRenderer.END_SKY_LOCATION).getTexture()));
                 draw(pass, mesh, vertices);
             }
         }

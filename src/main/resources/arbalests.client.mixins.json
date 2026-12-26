@@ -24,7 +24,9 @@
     "GuiStateAccessor",
     "ShaderProgramKeysMixin",
     "SoundManagerMixin",
-    "StarfieldPassMixin"
+    "StarfieldPassMixin",
+    "TerrainPixelsMixin",
+    "TerrainShaderMixin"
   ],
   "injectors": {
     "defaultRequire": 1

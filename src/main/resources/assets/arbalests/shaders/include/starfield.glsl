@@ -5,9 +5,8 @@
 // How near each other two bands run together (blocks): they are one once half this apart, so no two edges ever lie side
 // by side, and the corners where they cross are rounded off
 #define JOIN 0.4
-// Pixels a block's side is across, and how small one may look (blocks a screen pixel covers) before they are let go
+// Pixels a block's side is across
 #define PIXELS 16.0
-#define SMALLEST 0.0625
 // Thinner than this many of those pixels a band has no edges (one each side, and starfield between them); and in blocks
 #define MIN_PIXELS 3.0
 #define THIN (1.0 / PIXELS * MIN_PIXELS)
@@ -18,6 +17,9 @@ uniform sampler2D Sampler0;
 uniform sampler2D Sampler1;
 uniform sampler2D Sampler2;
 uniform sampler2D Sampler3;
+// The middle of the pixel of its own texture each pixel of the screen shows (from the camera) and how big that is (blocks; 0:
+// not known), as the terrain's shader drew it (see TerrainPixels). As big as the depth, or it isn't there at all
+uniform sampler2D Sampler4;
 
 #define BANDS 12
 // Inverse: from the screen back to the world, round the camera; Forward: and from there to the screen
@@ -132,6 +134,19 @@ vec3 snapped(ivec2 pixel, vec3 here, vec3 across, vec3 up, out vec3 ways) {
     middle = mix(middle, floor(grid + 0.5), flat_on);
     ways = 1.0 - flat_on;
     return middle / PIXELS - Eye + lift;
+}
+
+// The same by the block's own texture, wherever the block is, however it is tilted and however fine its texture (size: how big
+// its pixels are, blocks). A plain block on the grid keeps to the grid: that is the same, and exact.
+vec3 own_pixel(ivec2 pixel, vec3 here, vec3 by_grid, out float size) {
+    size = 1.0 / PIXELS;
+    if (textureSize(Sampler4, 0) != textureSize(Sampler0, 0)) return by_grid;
+    vec4 own = texelFetch(Sampler4, pixel, 0);
+    // (not known there, or of something else that has been drawn over since)
+    if (!(own.w > 0.0) || distance(own.xyz, here) > own.w + 0.002 + dot(here, here) * 3.0e-6) return by_grid;
+    if (abs(own.w * PIXELS - 1.0) < 0.1 && distance(own.xyz, by_grid) < own.w * 0.1) return by_grid;
+    size = own.w;
+    return own.xyz;
 }
 
 // How far inside the starfield a place is, all its bands as one shape (below 0: outside, about that far from it), and how
@@ -260,12 +275,14 @@ void main() {
     // (to the pixels of the screen beside it)
     vec3 across = along(pixel, depth, place, ivec2(1, 0)), up = along(pixel, depth, place, ivec2(0, 1));
     vec2 seen = screen;
-    vec3 ways = vec3(0.0), raw = place, sides;
-    vec3 middle_of = snapped(pixel, place, across, up, sides);
-    bool whole = length(place) * 0.0015 < SMALLEST;
+    vec3 raw = place, sides;
+    vec3 by_grid = snapped(pixel, place, across, up, sides);
+    float size;
+    vec3 middle_of = own_pixel(pixel, place, by_grid, size);
+    // (unless a pixel of the screen is the bigger)
+    bool whole = length(place) * 0.0015 < size;
     if (whole) {
         place = middle_of;
-        ways = sides;
         vec4 middle = Forward * vec4(place, 1.0);
         if (middle.w > 0.01) seen = middle.xy / middle.w * 0.5 + 0.5;
     }
@@ -276,29 +293,34 @@ void main() {
     // All of a pixel, or none of it
     vec2 here = inside(place, join);
     bool alone = here.x < 0.0;
-    if (alone && !(whole && gap(pixel, place))) discard;
+    if (alone && !(whole && gap(pixel, by_grid))) discard;
 
     // The white edge, one pixel wide, all white or not at all: the pixels with one beside them, on the same side of the
     // block, that the starfield doesn't cover (the block's pixels, or the screen's where those are the bigger)
     float white = 0.0;
     if (!alone && here.y > 0.0) {
         float least = here.x;
-        for (int k = 0; k < 3; k++) {
-            if (ways[k] < 0.5) continue;
-            vec3 beside = vec3(0.0);
-            beside[k] = 1.0 / PIXELS;
+        // (which ways the pixels go on the side it is on: straight along the block, or level and up it if it is tilted)
+        vec3 one = sides.x > 0.5 ? vec3(1.0, 0.0, 0.0) : vec3(0.0, 1.0, 0.0), two = sides.z > 0.5 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+        if (sides.x + sides.y + sides.z > 2.5) {
+            vec3 facing = cross(across, up);
+            one = normalize(vec3(-facing.z, 0.0, facing.x) + vec3(1.0e-9, 0.0, 0.0));
+            two = normalize(cross(facing, one));
+        }
+        for (int k = 0; whole && k < 2; k++) {
+            vec3 beside = (k == 0 ? one : two) * size;
             least = min(least, min(inside(place + beside, join).x, inside(place - beside, join).x));
         }
         for (int k = 0; k < 2; k++) {
             vec3 beside = k == 0 ? across : up;
             float far = length(beside);
             // (a long way off: another block altogether, past the edge of this one)
-            if (far < 1.0 / PIXELS || far > soft * 60.0) continue;
+            if (far < size || far > soft * 60.0) continue;
             least = min(least, min(inside(place + beside, join).x, inside(place - beside, join).x));
         }
         if (least < 0.0) white = 1.0;
     }
-    if (!alone && white < 1.0 && pokes(pixel, raw, place, sides)) {
+    if (!alone && white < 1.0 && pokes(pixel, raw, whole ? by_grid : raw, sides)) {
         white = 1.0;
         if (Edges.y != 0.0) seen = screen;
     }
